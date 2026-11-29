@@ -61,6 +61,10 @@ export default function ProduccionClient(p: Props) {
   const mes = p.hoy.slice(0, 7);
   const delMes = p.consolidado[Number(mes.slice(5)) - 1];
   const donacionesMes = p.movimientos.filter((m) => !m.anulado && m.tipo === "donacion" && m.fecha.startsWith(mes));
+  const huevosDonados = donacionesMes.filter((d) => d.producto === "HUEVOS").reduce((t, d) => t + d.cantidad, 0);
+  // Otros productos donados (queso, suero…), sumados por producto.
+  const otrasDonaciones = [...donacionesMes.filter((d) => d.producto !== "HUEVOS").reduce((m, d) => m.set(d.producto, { c: (m.get(d.producto)?.c ?? 0) + d.cantidad, u: d.unidad }), new Map<string, { c: number; u: string }>())]
+    .map(([n, x]) => `${n} ${formatearCantidad(x.c, x.u)}`);
   const productosConsolidado = useMemo(() => [...new Set([...activos.map((x) => x.nombre), ...p.consolidado.flatMap((m) => Object.keys(m.ingresos))])], [activos, p.consolidado]);
   const total = (k: (m: MesConsolidado) => number) => p.consolidado.reduce((t, m) => t + k(m), 0);
   const valorVenta = (() => {
@@ -104,7 +108,7 @@ export default function ProduccionClient(p: Props) {
         {activos.map((x) => (
           <div key={x.id} className={`${card} p-3 text-center`}>
             <p className="text-2xl font-black text-ranch-marron">{ICONO[x.nombre] ?? "📦"} {formatearCantidad(x.existencia)}</p>
-            <p className="text-xs uppercase text-ranch-marron/60">{x.nombre} en existencia ({x.unidad})</p>
+            <p className="text-xs uppercase text-ranch-marron/60">{x.nombre} en existencia ({x.unidad === "huevo" ? "unidades" : x.unidad})</p>
           </div>
         ))}
         <div className={`${card} p-3 text-center`}>
@@ -113,9 +117,12 @@ export default function ProduccionClient(p: Props) {
           <p className="text-[11px] text-ranch-marron/50">ventas {formatearCOP(delMes?.totalIngresos ?? 0)} · egresos {formatearCOP(delMes?.totalEgresos ?? 0)}</p>
         </div>
         <div className={`${card} p-3 text-center`}>
-          <p className="text-2xl font-black text-ranch-marron">{donacionesMes.length}</p>
-          <p className="text-xs uppercase text-ranch-marron/60">Donaciones del mes</p>
-          <p className="text-[11px] text-ranch-marron/50">{donacionesMes.map((d) => `${d.producto} ${formatearCantidad(d.cantidad)}`).slice(0, 3).join(" · ")}</p>
+          <p className="text-2xl font-black text-ranch-marron">🎁 {formatearCantidad(huevosDonados)}</p>
+          <p className="text-xs uppercase text-ranch-marron/60">Huevos donados este mes</p>
+          <p className="text-[11px] text-ranch-marron/50">
+            {huevosDonados ? `${formatearCantidad(huevosDonados / 20)} bolsas de 20 · ${donacionesMes.filter((d) => d.producto === "HUEVOS").length} donaciones` : "Sin donaciones"}
+            {otrasDonaciones.length > 0 && <span className="block">{otrasDonaciones.join(" · ")}</span>}
+          </p>
         </div>
       </div>
 
