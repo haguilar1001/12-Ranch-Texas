@@ -42,8 +42,10 @@ export default async function TrazabilidadPage({ searchParams }: { searchParams:
     porTrabajador.set(k, (porTrabajador.get(k) ?? 0) + Number(m.cantidad));
   }
 
-  const q2 = (n: number) => (n ? formatearCantidad(n) : "—");
-  const conHuevos = (n: number) => (huevos && n ? ` (${enHuevos(n).toLocaleString("es-CO")} h)` : "");
+  // Los huevos se ven en UNIDADES (huevos); internamente se llevan en anaqueles de 30.
+  const cant = (n: number) => (huevos ? enHuevos(n).toLocaleString("es-CO") : formatearCantidad(n));
+  const unidadVista = huevos ? "huevos" : prod.unidad;
+  const q2 = (n: number) => (n ? cant(n) : "—");
   const card = "rounded-2xl border-2 border-ranch-marron/15 bg-white";
   const input = "rounded-lg border border-ranch-marron/30 px-3 py-2 text-sm";
   const fechaCorta = (f: string) => new Date(`${f}T12:00:00-05:00`).toLocaleDateString("es-CO", { weekday: "short", day: "2-digit", month: "short" });
@@ -62,8 +64,8 @@ export default async function TrazabilidadPage({ searchParams }: { searchParams:
     <main className="mx-auto max-w-6xl p-4 sm:p-6">
       <h1 className="text-3xl font-black text-ranch-marron">Trazabilidad de {prod.nombre.toLowerCase()}</h1>
       <p className="mb-4 text-sm text-ranch-marron/60">
-        De dónde salió y a dónde fue cada {prod.unidad} en el período: lo producido entra; ventas, donaciones, consumo y pérdidas salen; el conteo físico muestra lo que no cuadra.
-        {huevos && " Las cantidades van en anaqueles de 30; entre paréntesis, en huevos."}
+        De dónde salió y a dónde fue cada {huevos ? "huevo" : prod.unidad} en el período: lo producido entra; ventas, donaciones, consumo y pérdidas salen; el conteo físico muestra lo que no cuadra.
+        {huevos && " Todo va en huevos (unidades): una venta de 1 anaquel son 30 huevos y una donación de 1 bolsa son 20."}
       </p>
 
       <form className="mb-4 flex flex-wrap items-end gap-2" method="get">
@@ -79,14 +81,14 @@ export default async function TrazabilidadPage({ searchParams }: { searchParams:
         {kpis.map(([l, v, nota]) => (
           <div key={l} className={`${card} p-3 ${l === "Diferencia de conteo" && v < 0 ? "border-red-300" : ""}`}>
             <p className="text-xs uppercase text-ranch-marron/60">{l}</p>
-            <p className={`text-xl font-black ${l === "Diferencia de conteo" && v < 0 ? "text-red-700" : "text-ranch-marron"}`}>{formatearCantidad(v)} <span className="text-sm font-semibold">{prod.unidad}</span></p>
-            {huevos && <p className="text-xs text-ranch-marron/60">≈ {enHuevos(v).toLocaleString("es-CO")} huevos</p>}
+            <p className={`text-xl font-black ${l === "Diferencia de conteo" && v < 0 ? "text-red-700" : "text-ranch-marron"}`}>{cant(v)} <span className="text-sm font-semibold">{unidadVista}</span></p>
+            {huevos && v !== 0 && <p className="text-xs text-ranch-marron/60">= {formatearCantidad(v)} anaqueles</p>}
             {nota && <p className="text-xs text-ranch-marron/60">{nota}</p>}
           </div>
         ))}
       </div>
 
-      <h2 className="mb-2 font-bold text-ranch-marron">Día a día</h2>
+      <h2 className="mb-2 font-bold text-ranch-marron">Día a día{huevos ? " (en huevos)" : ` (en ${prod.unidad})`}</h2>
       <div className={`${card} mb-5 overflow-x-auto`}>
         <table className="w-full text-sm tabular-nums">
           <thead>
@@ -101,26 +103,26 @@ export default async function TrazabilidadPage({ searchParams }: { searchParams:
             {t.dias.map((d) => (
               <tr key={d.fecha} className="border-b border-ranch-marron/10">
                 <td className="px-3 py-1.5">{fechaCorta(d.fecha)}</td>
-                <td className="px-3 py-1.5 text-right text-ranch-marron/60">{formatearCantidad(d.inicial)}</td>
-                <td className="px-3 py-1.5 text-right text-green-700">{q2(d.produccion)}{conHuevos(d.produccion)}</td>
+                <td className="px-3 py-1.5 text-right text-ranch-marron/60">{cant(d.inicial)}</td>
+                <td className="px-3 py-1.5 text-right text-green-700">{q2(d.produccion)}</td>
                 <td className="px-3 py-1.5 text-right">{q2(d.venta)}</td>
-                <td className="px-3 py-1.5 text-right">{q2(d.donacion)}{conHuevos(d.donacion)}</td>
+                <td className="px-3 py-1.5 text-right">{q2(d.donacion)}</td>
                 <td className="px-3 py-1.5 text-right">{q2(d.consumo_interno)}</td>
                 <td className="px-3 py-1.5 text-right">{q2(d.perdida)}</td>
-                <td className={`px-3 py-1.5 text-right ${d.ajuste < 0 ? "font-bold text-red-700" : d.ajuste > 0 ? "text-green-700" : ""}`}>{d.ajuste ? `${d.ajuste > 0 ? "+" : ""}${formatearCantidad(d.ajuste)}` : "—"}</td>
-                <td className={`px-3 py-1.5 text-right font-bold ${d.final < 0 ? "text-red-700" : ""}`}>{formatearCantidad(d.final)}{conHuevos(d.final)}</td>
+                <td className={`px-3 py-1.5 text-right ${d.ajuste < 0 ? "font-bold text-red-700" : d.ajuste > 0 ? "text-green-700" : ""}`}>{d.ajuste ? `${d.ajuste > 0 ? "+" : ""}${cant(d.ajuste)}` : "—"}</td>
+                <td className={`px-3 py-1.5 text-right font-bold ${d.final < 0 ? "text-red-700" : ""}`}>{cant(d.final)}</td>
               </tr>
             ))}
             {t.dias.length > 0 && (
               <tr className="bg-ranch-crema/50 font-bold">
-                <td className="px-3 py-2">Total</td><td className="px-3 py-2 text-right">{formatearCantidad(t.inicial)}</td>
-                <td className="px-3 py-2 text-right">{q2(t.totales.produccion)}{conHuevos(t.totales.produccion)}</td>
+                <td className="px-3 py-2">Total</td><td className="px-3 py-2 text-right">{cant(t.inicial)}</td>
+                <td className="px-3 py-2 text-right">{q2(t.totales.produccion)}</td>
                 <td className="px-3 py-2 text-right">{q2(t.totales.venta)}</td>
                 <td className="px-3 py-2 text-right">{q2(t.totales.donacion)}</td>
                 <td className="px-3 py-2 text-right">{q2(t.totales.consumo_interno)}</td>
                 <td className="px-3 py-2 text-right">{q2(t.totales.perdida)}</td>
-                <td className="px-3 py-2 text-right">{t.totales.ajuste ? formatearCantidad(t.totales.ajuste) : "—"}</td>
-                <td className="px-3 py-2 text-right">{formatearCantidad(t.final)}{conHuevos(t.final)}</td>
+                <td className="px-3 py-2 text-right">{t.totales.ajuste ? cant(t.totales.ajuste) : "—"}</td>
+                <td className="px-3 py-2 text-right">{cant(t.final)}</td>
               </tr>
             )}
           </tbody>
@@ -137,7 +139,7 @@ export default async function TrazabilidadPage({ searchParams }: { searchParams:
                 <span><span className="text-xs text-ranch-marron/60">{fechaCorta(iso(m.fecha))}</span> · <b>{ETIQUETA_MOV_PRODUCTO[m.tipo as TipoMovProducto]}</b>
                   {[m.cliente, m.empleado?.nombre, m.motivo].filter(Boolean).length > 0 && <span className="block text-xs text-ranch-marron/60">{[m.cliente, m.empleado?.nombre, m.motivo].filter(Boolean).join(" · ")}</span>}
                 </span>
-                <span className="whitespace-nowrap text-right tabular-nums">{m.tipo === "ajuste" ? "= " : "− "}{formatearCantidad(Number(m.cantidad), prod.unidad)}{m.valor ? <span className="block text-xs">{formatearCOP(m.valor)}</span> : null}</span>
+                <span className="whitespace-nowrap text-right tabular-nums">{m.tipo === "ajuste" ? "= " : "− "}{cant(Number(m.cantidad))} {unidadVista}{m.valor ? <span className="block text-xs">{formatearCOP(m.valor)}</span> : null}</span>
               </li>
             ))}
           </ul>
@@ -149,7 +151,7 @@ export default async function TrazabilidadPage({ searchParams }: { searchParams:
             {[...porTrabajador].sort((a, b) => b[1] - a[1]).map(([n, c]) => (
               <li key={n} className="flex justify-between gap-2 px-3 py-1.5">
                 <span>{n}</span>
-                <b className="tabular-nums">{huevos ? `${Math.round(enHuevos(c) / 20).toLocaleString("es-CO")} bolsas · ${enHuevos(c)} h` : formatearCantidad(c, prod.unidad)}</b>
+                <b className="tabular-nums">{huevos ? `${enHuevos(c).toLocaleString("es-CO")} huevos (${formatearCantidad(enHuevos(c) / 20)} bolsas)` : formatearCantidad(c, prod.unidad)}</b>
               </li>
             ))}
           </ul>
