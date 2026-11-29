@@ -93,6 +93,7 @@ export function construirMenu(rol: string): SeccionMenu[] {
           titulo: "Producción",
           filas: [
             ["🥚", "Producción y ventas", "/admin/granja/produccion", "Huevos, queso y suero: producción, ventas, donaciones y egresos", granja],
+            ["🔎", "Trazabilidad", "/admin/granja/trazabilidad", "Día a día: producción, ventas, donaciones, consumo, faltantes y saldo", granja],
           ],
         },
         {

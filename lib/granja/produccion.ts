@@ -47,6 +47,8 @@ function pesosEnteros(v: unknown): number | null | "error" {
 export interface EntradaMovProducto {
   tipo: string; cantidad: string | number; fecha?: string | null; precio_unitario?: string | number | null;
   cliente?: string | null; empleado_id?: string | null; motivo?: string | null;
+  /** Cómo se contó (huevos: anaquel, huevo, bolsa). Vacío = la unidad del producto. */
+  presentacion?: string | null;
 }
 export interface DatosMovProducto {
   tipo: TipoMovProducto; cantidad: number; fecha: string; precio_unitario: number | null; valor: number | null;
@@ -193,4 +195,103 @@ export function consolidarAnio(
   }
   for (const m of meses) m.neto = m.totalIngresos - m.totalEgresos;
   return meses;
+}
+
+// ------------------------------------------------------------------ presentaciones
+
+/**
+ * Formas de contar un producto. Los huevos se llevan en ANAQUELES de 30 (así se venden), pero se
+ * recogen por unidad y se regalan en bolsas de 20: cada presentación dice cuántos anaqueles vale una.
+ */
+export interface Presentacion { id: string; label: string; factor: number; huevos?: number }
+const HUEVOS_POR_ANAQUEL = 30;
+const PRES_HUEVOS: Presentacion[] = [
+  { id: "anaquel", label: "anaqueles de 30", factor: 1, huevos: 30 },
+  { id: "huevo", label: "huevos (por unidad)", factor: 1 / HUEVOS_POR_ANAQUEL, huevos: 1 },
+  { id: "bolsa", label: "bolsas de 20", factor: 20 / HUEVOS_POR_ANAQUEL, huevos: 20 },
+];
+export const esHuevos = (p: { nombre: string; unidad: string }) => normalizar(p.nombre) === "huevos" && ["anaquel", "cubeta"].includes(normalizar(p.unidad));
+
+export function presentaciones(p: { nombre: string; unidad: string }): Presentacion[] {
+  return esHuevos(p) ? PRES_HUEVOS : [{ id: p.unidad, label: p.unidad, factor: 1 }];
+}
+
+/** Presentación que sale por defecto en cada registro (huevos: se recogen sueltos y se regalan en bolsas). */
+export function presentacionPorDefecto(p: { nombre: string; unidad: string }, tipo: string): string {
+  if (!esHuevos(p)) return p.unidad;
+  return tipo === "produccion" ? "huevo" : tipo === "donacion" ? "bolsa" : "anaquel";
+}
+
+/**
+ * Convierte lo que escribió la persona a la unidad del producto. Devuelve la cantidad (3 decimales)
+ * y el texto de detalle ("3 BOLSAS DE 20 = 60 HUEVOS"), o null si la presentación no aplica.
+ */
+export function convertirPresentacion(p: { nombre: string; unidad: string }, presentacion: string | null | undefined, cantidadTexto: string | number):
+  { cantidad: number | null | "error"; detalle: string | null } {
+  const c = cantidad(cantidadTexto);
+  const pres = presentaciones(p).find((x) => x.id === (presentacion || p.unidad)) ?? presentaciones(p)[0];
+  if (c === null || c === "error") return { cantidad: c, detalle: null };
+  if (pres.factor === 1) return { cantidad: c, detalle: null };
+  const huevos = pres.huevos ? r3(c * pres.huevos) : null;
+  return {
+    cantidad: huevos !== null ? r3(huevos / HUEVOS_POR_ANAQUEL) : r3(c * pres.factor),
+    detalle: `${formatearCantidad(c)} ${pres.label.toUpperCase()}${huevos !== null && pres.id !== "huevo" ? ` = ${formatearCantidad(huevos)} HUEVOS` : ""}`,
+  };
+}
+
+/** Equivalencia legible en huevos de una cantidad en anaqueles (solo para HUEVOS). */
+export const enHuevos = (anaqueles: number) => Math.round(anaqueles * HUEVOS_POR_ANAQUEL);
+
+// ------------------------------------------------------------------ trazabilidad
+
+export interface MovTraza { tipo: TipoMovProducto; cantidad: number; fecha: string; creado_en?: string; anulado?: boolean }
+export interface DiaTraza {
+  fecha: string; inicial: number; produccion: number; venta: number; donacion: number; consumo_interno: number; perdida: number;
+  /** Diferencia del conteo físico contra lo que decía la app (negativo = faltante). */
+  ajuste: number; final: number;
+}
+export interface Trazabilidad {
+  inicial: number; final: number; dias: DiaTraza[];
+  totales: Omit<DiaTraza, "fecha" | "inicial" | "final">;
+  /** % de lo producido que se vendió, se donó, se consumió o se perdió (incluye el faltante por conteo). */
+  pct: { venta: number; donacion: number; consumo_interno: number; perdida: number; faltante: number };
+}
+
+/**
+ * Kardex diario de un producto entre `desde` y `hasta` (aaaa-mm-dd, inclusive): saldo inicial,
+ * movimientos de cada día y saldo final. Los anulados no cuentan; el ajuste por conteo aparece como
+ * la diferencia (faltante o sobrante) contra lo que había en la app.
+ */
+export function trazabilidad(movs: MovTraza[], desde: string, hasta: string): Trazabilidad {
+  const vivos = movs.filter((m) => !m.anulado).sort((a, b) => a.fecha.localeCompare(b.fecha) || (a.creado_en ?? "").localeCompare(b.creado_en ?? ""));
+  let saldo = 0;
+  const aplicar = (m: MovTraza) => {
+    const e = EFECTO_PRODUCTO[m.tipo];
+    const antes = saldo;
+    saldo = r3(e === "ajuste" ? m.cantidad : e === "entrada" ? saldo + m.cantidad : saldo - m.cantidad);
+    return r3(saldo - antes);
+  };
+  for (const m of vivos.filter((x) => x.fecha < desde)) aplicar(m);
+  const inicial = saldo;
+  const dias: DiaTraza[] = [];
+  const porDia = new Map<string, MovTraza[]>();
+  for (const m of vivos.filter((x) => x.fecha >= desde && x.fecha <= hasta)) porDia.set(m.fecha, [...(porDia.get(m.fecha) ?? []), m]);
+  for (const [fecha, del] of [...porDia].sort((a, b) => a[0].localeCompare(b[0]))) {
+    const d: DiaTraza = { fecha, inicial: saldo, produccion: 0, venta: 0, donacion: 0, consumo_interno: 0, perdida: 0, ajuste: 0, final: 0 };
+    for (const m of del) {
+      const cambio = aplicar(m);
+      if (m.tipo === "ajuste") d.ajuste = r3(d.ajuste + cambio);
+      else d[m.tipo] = r3(d[m.tipo] + m.cantidad);
+    }
+    d.final = saldo;
+    dias.push(d);
+  }
+  const suma = (k: keyof DiaTraza) => r3(dias.reduce((t, d) => t + (d[k] as number), 0));
+  const totales = { produccion: suma("produccion"), venta: suma("venta"), donacion: suma("donacion"), consumo_interno: suma("consumo_interno"), perdida: suma("perdida"), ajuste: suma("ajuste") };
+  const base = totales.produccion || 1;
+  const pc = (n: number) => Math.round((n / base) * 1000) / 10;
+  return {
+    inicial, final: saldo, dias, totales,
+    pct: { venta: pc(totales.venta), donacion: pc(totales.donacion), consumo_interno: pc(totales.consumo_interno), perdida: pc(totales.perdida), faltante: pc(Math.max(0, -totales.ajuste)) },
+  };
 }

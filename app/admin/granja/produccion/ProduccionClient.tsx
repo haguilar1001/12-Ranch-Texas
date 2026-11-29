@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { formatearCOP } from "@/lib/dinero/cop";
 import { formatearCantidad } from "@/lib/granja/insumos";
-import { ETIQUETA_MOV_PRODUCTO, EFECTO_PRODUCTO, type MesConsolidado, type TipoMovProducto } from "@/lib/granja/produccion";
+import { ETIQUETA_MOV_PRODUCTO, EFECTO_PRODUCTO, presentaciones, presentacionPorDefecto, convertirPresentacion, esHuevos, enHuevos, type MesConsolidado, type TipoMovProducto } from "@/lib/granja/produccion";
 import {
   registrarMovProducto, anularMovProducto, registrarEgresoGranja, anularEgresoGranja, guardarProducto, cargarExcelGranja,
   type Resultado, type ResultadoCargaGranja,
@@ -41,6 +41,7 @@ export default function ProduccionClient(p: Props) {
   const [accion, setAccion] = useState<Accion>("produccion");
   const vacio = { producto_id: activos[0]?.id ?? "", tipo_otro: "consumo_interno", cantidad: "", precio: "", cliente: "", empleado_id: "", motivo: "", fecha: p.hoy, concepto: "extras", valor: "", descripcion: "" };
   const [f, setF] = useState(vacio);
+  const [presElegida, setPresElegida] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
   const [anulando, setAnulando] = useState<{ id: string; tipo: "mov" | "egreso"; motivo: string } | null>(null);
@@ -48,6 +49,14 @@ export default function ProduccionClient(p: Props) {
   const [verCarga, setVerCarga] = useState(false);
 
   const prod = activos.find((x) => x.id === f.producto_id);
+  const tipoActual = accion === "otro" ? f.tipo_otro : accion;
+  const opciones = prod ? presentaciones(prod) : [];
+  const pres = prod ? opciones.find((o) => o.id === (presElegida ?? presentacionPorDefecto(prod, tipoActual))) ?? opciones[0] : undefined;
+  const equivalencia = (() => {
+    if (!prod || !pres || pres.factor === 1 || !f.cantidad) return null;
+    const c = convertirPresentacion(prod, pres.id, f.cantidad);
+    return typeof c.cantidad === "number" ? `${formatearCantidad(c.cantidad, prod.unidad)}${c.detalle?.includes("=") ? ` · ${c.detalle.split("= ")[1].toLowerCase()}` : ""}` : null;
+  })();
   const set = (k: keyof typeof vacio) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   const mes = p.hoy.slice(0, 7);
   const delMes = p.consolidado[Number(mes.slice(5)) - 1];
@@ -71,13 +80,13 @@ export default function ProduccionClient(p: Props) {
       return;
     }
     const tipo = accion === "otro" ? f.tipo_otro : accion;
-    const ok = await correr(() => registrarMovProducto(f.producto_id, { tipo, cantidad: f.cantidad, fecha: f.fecha, precio_unitario: f.precio, cliente: f.cliente, empleado_id: f.empleado_id, motivo: f.motivo }),
+    const ok = await correr(() => registrarMovProducto(f.producto_id, { tipo, cantidad: f.cantidad, presentacion: pres?.id, fecha: f.fecha, precio_unitario: f.precio, cliente: f.cliente, empleado_id: f.empleado_id, motivo: f.motivo }),
       tipo === "venta" ? "Venta registrada: ya está en ventas fuera de taquilla (GRANJA)." : "Registrado.");
     if (ok) setF({ ...vacio, producto_id: f.producto_id, fecha: f.fecha, precio: accion === "venta" ? f.precio : "" });
   }
 
   function escogerAccion(a: Accion) {
-    setAccion(a); setMsg(null);
+    setAccion(a); setMsg(null); setPresElegida(null);
     if (a === "venta" && prod?.precio && !f.precio) setF({ ...f, precio: String(prod.precio) });
   }
 
@@ -91,6 +100,7 @@ export default function ProduccionClient(p: Props) {
           <div key={x.id} className={`${card} p-3 text-center`}>
             <p className="text-2xl font-black text-ranch-marron">{ICONO[x.nombre] ?? "📦"} {formatearCantidad(x.existencia)}</p>
             <p className="text-xs uppercase text-ranch-marron/60">{x.nombre} en existencia ({x.unidad})</p>
+            {esHuevos(x) && <p className="text-[11px] text-ranch-marron/50">≈ {enHuevos(x.existencia).toLocaleString("es-CO")} huevos</p>}
           </div>
         ))}
         <div className={`${card} p-3 text-center`}>
@@ -116,7 +126,7 @@ export default function ProduccionClient(p: Props) {
         <div className="grid gap-3 sm:grid-cols-4">
           {accion !== "egreso" && (
             <Campo label="Producto">
-              <select className={input} value={f.producto_id} onChange={(e) => { const np = activos.find((x) => x.id === e.target.value); setF({ ...f, producto_id: e.target.value, precio: accion === "venta" && np?.precio ? String(np.precio) : f.precio }); }}>
+              <select className={input} value={f.producto_id} onChange={(e) => { const np = activos.find((x) => x.id === e.target.value); setPresElegida(null); setF({ ...f, producto_id: e.target.value, precio: accion === "venta" && np?.precio ? String(np.precio) : f.precio }); }}>
                 {activos.map((x) => <option key={x.id} value={x.id}>{x.nombre} · hay {formatearCantidad(x.existencia, x.unidad)}</option>)}
               </select>
             </Campo>
@@ -128,14 +138,22 @@ export default function ProduccionClient(p: Props) {
               </select>
             </Campo>
           )}
+          {accion !== "egreso" && prod && opciones.length > 1 && (
+            <Campo label="Cómo lo cuentas">
+              <select className={input} value={pres?.id} onChange={(e) => setPresElegida(e.target.value)}>
+                {opciones.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
+              </select>
+            </Campo>
+          )}
           {accion !== "egreso" && (
-            <Campo label={accion === "otro" && f.tipo_otro === "ajuste" ? `Cantidad contada (${prod?.unidad ?? ""})` : `Cantidad (${prod?.unidad ?? ""})`}>
-              <input className={input} inputMode="decimal" value={f.cantidad} onChange={set("cantidad")} placeholder={prod?.unidad === "unidad" ? "Ej.: 30" : "Ej.: 7,5"} />
+            <Campo label={`${accion === "otro" && f.tipo_otro === "ajuste" ? "Cantidad contada" : "Cantidad"} (${pres?.label ?? prod?.unidad ?? ""})`}>
+              <input className={input} inputMode="decimal" value={f.cantidad} onChange={set("cantidad")} placeholder={pres?.id === "huevo" ? "Ej.: 72" : pres?.id === "bolsa" ? "Ej.: 2" : "Ej.: 7,5"} />
+              {equivalencia && <span className="mt-1 block text-xs text-ranch-marron/60">= {equivalencia}</span>}
             </Campo>
           )}
           {accion === "venta" && (
             <>
-              <Campo label="Precio por unidad ($)"><input className={input} inputMode="numeric" value={f.precio} onChange={set("precio")} /></Campo>
+              <Campo label={`Precio por ${prod?.unidad ?? "unidad"} ($)`}><input className={input} inputMode="numeric" value={f.precio} onChange={set("precio")} /></Campo>
               <Campo label="Cliente (opcional)"><input className={input} value={f.cliente} onChange={set("cliente")} /></Campo>
             </>
           )}

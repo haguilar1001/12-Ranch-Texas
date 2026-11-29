@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { saldoProducto, validarMovProducto, validarEgreso, leerExcelGranja, consolidarAnio } from "@/lib/granja/produccion";
+import { saldoProducto, validarMovProducto, validarEgreso, leerExcelGranja, consolidarAnio, convertirPresentacion, presentacionPorDefecto, presentaciones, trazabilidad, enHuevos } from "@/lib/granja/produccion";
 
 const HOY = "2026-11-28";
 
@@ -85,5 +85,47 @@ describe("consolidado por mes", () => {
     );
     expect(m[2]).toEqual({ mes: 3, ingresos: { QUESO: 2016000, HUEVOS: 42000 }, totalIngresos: 2058000, extras: 40000, otros: 68000, totalEgresos: 108000, neto: 1950000 });
     expect(m[0].totalIngresos).toBe(0);
+  });
+});
+
+
+describe("presentaciones de los huevos (anaquel de 30, huevo por unidad, bolsa de 20)", () => {
+  const H = { nombre: "HUEVOS", unidad: "anaquel" };
+  it("por defecto: producción por unidad, donación en bolsas, venta en anaqueles", () => {
+    expect(presentacionPorDefecto(H, "produccion")).toBe("huevo");
+    expect(presentacionPorDefecto(H, "donacion")).toBe("bolsa");
+    expect(presentacionPorDefecto(H, "venta")).toBe("anaquel");
+    expect(presentaciones({ nombre: "QUESO", unidad: "kg" })).toHaveLength(1);
+  });
+  it("3 bolsas = 60 huevos = 2 anaqueles exactos; 80 huevos = 2,667 anaqueles", () => {
+    expect(convertirPresentacion(H, "bolsa", "3")).toEqual({ cantidad: 2, detalle: "3 BOLSAS DE 20 = 60 HUEVOS" });
+    expect(convertirPresentacion(H, "huevo", 80)).toEqual({ cantidad: 2.667, detalle: "80 HUEVOS (POR UNIDAD)" });
+    expect(presentacionPorDefecto({ nombre: "HUEVOS", unidad: "cubeta" }, "venta")).toBe("anaquel");
+    expect(convertirPresentacion(H, "anaquel", "1,5")).toEqual({ cantidad: 1.5, detalle: null });
+    expect(convertirPresentacion(H, "bolsa", "x").cantidad).toBe("error");
+    expect(enHuevos(2.667)).toBe(80);
+  });
+});
+
+describe("trazabilidad (kardex diario)", () => {
+  const movs = [
+    { tipo: "produccion" as const, cantidad: 10, fecha: "2026-10-31" },
+    { tipo: "produccion" as const, cantidad: 2.667, fecha: "2026-11-01" },
+    { tipo: "venta" as const, cantidad: 3, fecha: "2026-11-01" },
+    { tipo: "donacion" as const, cantidad: 0.667, fecha: "2026-11-02" },
+    { tipo: "venta" as const, cantidad: 5, fecha: "2026-11-02", anulado: true },
+    { tipo: "ajuste" as const, cantidad: 8, fecha: "2026-11-03" },
+    { tipo: "produccion" as const, cantidad: 1, fecha: "2026-12-01" },
+  ];
+  const t = trazabilidad(movs, "2026-11-01", "2026-11-30");
+  it("saldo inicial con lo anterior, final y días del período", () => {
+    expect(t.inicial).toBe(10);
+    expect(t.dias.map((d) => [d.fecha, d.inicial, d.final])).toEqual([["2026-11-01", 10, 9.667], ["2026-11-02", 9.667, 9], ["2026-11-03", 9, 8]]);
+    expect(t.final).toBe(8);
+  });
+  it("el ajuste sale como faltante y los porcentajes son sobre lo producido", () => {
+    expect(t.totales).toEqual({ produccion: 2.667, venta: 3, donacion: 0.667, consumo_interno: 0, perdida: 0, ajuste: -1 });
+    expect(t.pct.venta).toBe(112.5);
+    expect(t.pct.faltante).toBe(37.5);
   });
 });

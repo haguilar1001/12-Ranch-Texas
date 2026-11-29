@@ -13,7 +13,7 @@ import { fechaBogota } from "@/lib/tiempo";
 import { formatearCantidad } from "@/lib/granja/insumos";
 import { normalizar, type Celda } from "@/lib/equipos/importar";
 import {
-  saldoProducto, validarMovProducto, validarEgreso, leerExcelGranja, CONCEPTOS_EGRESO, LINEA_VENTA_GRANJA,
+  saldoProducto, validarMovProducto, validarEgreso, leerExcelGranja, convertirPresentacion, CONCEPTOS_EGRESO, LINEA_VENTA_GRANJA,
   type EntradaMovProducto, type TipoMovProducto, type ConceptoEgreso,
 } from "@/lib/granja/produccion";
 
@@ -78,9 +78,12 @@ export async function registrarMovProducto(productoId: string, e: EntradaMovProd
   if (!s) return { ok: false, error: SIN_PERMISO };
   const p = await prisma.productoGranja.findUnique({ where: { id: productoId } });
   if (!p || !p.activo) return { ok: false, error: "Escoge un producto." };
-  const v = validarMovProducto(e, Number(p.existencia), fechaBogota(), p.unidad);
+  // Lo que se contó en otra presentación (huevos sueltos, bolsas de 20) se pasa a la unidad del producto.
+  const conv = convertirPresentacion(p, e.presentacion, e.cantidad);
+  if (conv.cantidad === "error") return { ok: false, error: "Escribe la cantidad (puede tener decimales, ej. 7,5)." };
+  const v = validarMovProducto({ ...e, cantidad: conv.cantidad ?? "" }, Number(p.existencia), fechaBogota(), p.unidad);
   if (!v.ok) return v;
-  const d = v.datos;
+  const d = { ...v.datos, motivo: [conv.detalle, v.datos.motivo].filter(Boolean).join(" · ") || null };
   try {
     await prisma.$transaction(async (tx) => {
       let venta_otra_id: string | null = null;
