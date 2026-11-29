@@ -13,7 +13,7 @@ import { fechaBogota } from "@/lib/tiempo";
 import { formatearCantidad } from "@/lib/granja/insumos";
 import { normalizar, type Celda } from "@/lib/equipos/importar";
 import {
-  saldoProducto, validarMovProducto, validarEgreso, leerExcelGranja, convertirPresentacion, CONCEPTOS_EGRESO, LINEA_VENTA_GRANJA,
+  saldoProducto, validarMovProducto, validarEgreso, leerExcelGranja, convertirPresentacion, unidadesPorPrecio, unidadDePrecio, CONCEPTOS_EGRESO, LINEA_VENTA_GRANJA,
   type EntradaMovProducto, type TipoMovProducto, type ConceptoEgreso,
 } from "@/lib/granja/produccion";
 
@@ -81,7 +81,7 @@ export async function registrarMovProducto(productoId: string, e: EntradaMovProd
   // Lo que se contó en otra presentación (huevos sueltos, bolsas de 20) se pasa a la unidad del producto.
   const conv = convertirPresentacion(p, e.presentacion, e.cantidad);
   if (conv.cantidad === "error") return { ok: false, error: "Escribe la cantidad (puede tener decimales, ej. 7,5)." };
-  const v = validarMovProducto({ ...e, cantidad: conv.cantidad ?? "" }, Number(p.existencia), fechaBogota(), p.unidad);
+  const v = validarMovProducto({ ...e, cantidad: conv.cantidad ?? "" }, Number(p.existencia), fechaBogota(), p.unidad, unidadesPorPrecio(p));
   if (!v.ok) return v;
   const d = { ...v.datos, motivo: [conv.detalle, v.datos.motivo].filter(Boolean).join(" · ") || null };
   try {
@@ -91,7 +91,7 @@ export async function registrarMovProducto(productoId: string, e: EntradaMovProd
         const vo = await tx.ventaOtra.create({
           data: {
             fecha: diaUTC(d.fecha), linea: LINEA_VENTA_GRANJA, valor: d.valor!, creado_por: s.id,
-            descripcion: `${p.nombre} ${formatearCantidad(d.cantidad, p.unidad)} × ${dinero(d.precio_unitario!)}${d.cliente ? ` · ${d.cliente}` : ""}`,
+            descripcion: `${p.nombre} ${conv.detalle ?? formatearCantidad(d.cantidad, p.unidad)} × ${dinero(d.precio_unitario!)} el ${unidadDePrecio(p)}${d.cliente ? ` · ${d.cliente}` : ""}`,
           },
         });
         venta_otra_id = vo.id;
@@ -233,12 +233,14 @@ export async function cargarExcelGranja(form: FormData): Promise<ResultadoCargaG
     for (const v of ventas) {
       const p = nombre.get(v.producto_id)!;
       const fecha = diaUTC(v.fecha);
-      await tx.movimientoProducto.create({ data: { producto_id: p.id, tipo: "produccion", cantidad: v.cantidad, fecha, motivo: "PRODUCCIÓN DE LO VENDIDO (CARGA DEL EXCEL)", clave_carga: `${v.clave}|P`, creado_por: s.id } });
+      // En el Excel la cantidad va en la unidad de cobro (huevos: anaqueles de 30); se guarda en la del producto.
+      const cant = Math.round(v.cantidad * unidadesPorPrecio(p) * 1000) / 1000;
+      await tx.movimientoProducto.create({ data: { producto_id: p.id, tipo: "produccion", cantidad: cant, fecha, motivo: "PRODUCCIÓN DE LO VENDIDO (CARGA DEL EXCEL)", clave_carga: `${v.clave}|P`, creado_por: s.id } });
       const vo = await tx.ventaOtra.create({
-        data: { fecha, linea: LINEA_VENTA_GRANJA, valor: v.total, creado_por: s.id, descripcion: `${p.nombre} ${formatearCantidad(v.cantidad, p.unidad)} × ${dinero(v.precio)} · carga del Excel` },
+        data: { fecha, linea: LINEA_VENTA_GRANJA, valor: v.total, creado_por: s.id, descripcion: `${p.nombre} ${formatearCantidad(v.cantidad, unidadDePrecio(p))} × ${dinero(v.precio)} · carga del Excel` },
       });
       await tx.movimientoProducto.create({
-        data: { producto_id: p.id, tipo: "venta", cantidad: v.cantidad, fecha, precio_unitario: v.precio, valor: v.total, venta_otra_id: vo.id, clave_carga: v.clave, motivo: "CARGA DEL EXCEL", creado_por: s.id },
+        data: { producto_id: p.id, tipo: "venta", cantidad: cant, fecha, precio_unitario: v.precio, valor: v.total, venta_otra_id: vo.id, clave_carga: v.clave, motivo: "CARGA DEL EXCEL", creado_por: s.id },
       });
     }
     const area = await areaGranja(tx);

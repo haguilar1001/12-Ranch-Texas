@@ -56,7 +56,8 @@ export interface DatosMovProducto {
 }
 
 /** Valida un movimiento. `existencia`: saldo actual (no se puede sacar más de lo que hay). */
-export function validarMovProducto(e: EntradaMovProducto, existencia: number, hoy: string, unidad = ""): Resultado<DatosMovProducto> {
+/** `porPrecio`: cuántas unidades guardadas cubre un precio (huevos: 30, porque se cobra por anaquel). */
+export function validarMovProducto(e: EntradaMovProducto, existencia: number, hoy: string, unidad = "", porPrecio = 1): Resultado<DatosMovProducto> {
   if (!TIPOS_MOV_PRODUCTO.includes(e.tipo as TipoMovProducto)) return { ok: false, error: "Escoge qué vas a registrar." };
   const tipo = e.tipo as TipoMovProducto;
   const ef = EFECTO_PRODUCTO[tipo];
@@ -78,7 +79,7 @@ export function validarMovProducto(e: EntradaMovProducto, existencia: number, ho
     const p = pesosEnteros(e.precio_unitario);
     if (p === null || p === "error" || p <= 0) return { ok: false, error: "Escribe el precio por unidad, en pesos." };
     precio_unitario = p;
-    valor = Math.round(c * p);
+    valor = Math.round((c * p) / porPrecio);
   }
   return { ok: true, datos: { tipo, cantidad: c, fecha, precio_unitario, valor, cliente: tipo === "venta" ? texto(e.cliente) : null, empleado_id: tipo === "donacion" ? empleado_id : null, motivo } };
 }
@@ -200,47 +201,56 @@ export function consolidarAnio(
 // ------------------------------------------------------------------ presentaciones
 
 /**
- * Formas de contar un producto. Los huevos se llevan en ANAQUELES de 30 (así se venden), pero se
- * recogen por unidad y se regalan en bolsas de 20: cada presentación dice cuántos anaqueles vale una.
+ * Formas de contar un producto. Los HUEVOS se llevan en UNIDADES (huevos); se recogen por unidad,
+ * se regalan en bolsas de 20 y se venden por anaquel de 30 (el precio es por anaquel).
+ * Cada presentación dice cuántos huevos trae; la cantidad guardada es siempre en la unidad del producto.
  */
 export interface Presentacion { id: string; label: string; factor: number; huevos?: number }
+type ProductoUnidad = { nombre: string; unidad: string };
 const HUEVOS_POR_ANAQUEL = 30;
-const PRES_HUEVOS: Presentacion[] = [
-  { id: "anaquel", label: "anaqueles de 30", factor: 1, huevos: 30 },
-  { id: "huevo", label: "huevos (por unidad)", factor: 1 / HUEVOS_POR_ANAQUEL, huevos: 1 },
-  { id: "bolsa", label: "bolsas de 20", factor: 20 / HUEVOS_POR_ANAQUEL, huevos: 20 },
-];
-export const esHuevos = (p: { nombre: string; unidad: string }) => normalizar(p.nombre) === "huevos" && ["anaquel", "cubeta"].includes(normalizar(p.unidad));
+export const esHuevos = (p: ProductoUnidad) => normalizar(p.nombre) === "huevos";
+/** Cuántos huevos vale 1 de la unidad guardada: 1 si va en huevos; 30 si aún va en anaqueles (dato viejo). */
+const huevosPorUnidad = (p: ProductoUnidad) => (["anaquel", "cubeta"].includes(normalizar(p.unidad)) ? HUEVOS_POR_ANAQUEL : 1);
 
-export function presentaciones(p: { nombre: string; unidad: string }): Presentacion[] {
-  return esHuevos(p) ? PRES_HUEVOS : [{ id: p.unidad, label: p.unidad, factor: 1 }];
+export function presentaciones(p: ProductoUnidad): Presentacion[] {
+  if (!esHuevos(p)) return [{ id: p.unidad, label: p.unidad, factor: 1 }];
+  const base = huevosPorUnidad(p);
+  return [
+    { id: "huevo", label: "huevos (por unidad)", factor: 1 / base, huevos: 1 },
+    { id: "bolsa", label: "bolsas de 20", factor: 20 / base, huevos: 20 },
+    { id: "anaquel", label: "anaqueles de 30", factor: HUEVOS_POR_ANAQUEL / base, huevos: HUEVOS_POR_ANAQUEL },
+  ];
 }
 
-/** Presentación que sale por defecto en cada registro (huevos: se recogen sueltos y se regalan en bolsas). */
-export function presentacionPorDefecto(p: { nombre: string; unidad: string }, tipo: string): string {
+/** Presentación por defecto: huevos se recogen por unidad, se regalan en bolsas y se venden por anaquel. */
+export function presentacionPorDefecto(p: ProductoUnidad, tipo: string): string {
   if (!esHuevos(p)) return p.unidad;
-  return tipo === "produccion" ? "huevo" : tipo === "donacion" ? "bolsa" : "anaquel";
+  return tipo === "venta" ? "anaquel" : tipo === "donacion" ? "bolsa" : "huevo";
 }
+
+/** El precio de venta es por anaquel para los huevos: cuántas unidades guardadas cubre un precio. */
+export const unidadesPorPrecio = (p: ProductoUnidad) => (esHuevos(p) ? HUEVOS_POR_ANAQUEL / huevosPorUnidad(p) : 1);
+
+/** Etiqueta de la unidad en que se cobra ("anaquel" para huevos). */
+export const unidadDePrecio = (p: ProductoUnidad) => (esHuevos(p) ? "anaquel" : p.unidad);
 
 /**
  * Convierte lo que escribió la persona a la unidad del producto. Devuelve la cantidad (3 decimales)
- * y el texto de detalle ("3 BOLSAS DE 20 = 60 HUEVOS"), o null si la presentación no aplica.
+ * y el texto de detalle ("3 BOLSAS DE 20 = 60 HUEVOS"), o null si no hace falta.
  */
-export function convertirPresentacion(p: { nombre: string; unidad: string }, presentacion: string | null | undefined, cantidadTexto: string | number):
+export function convertirPresentacion(p: ProductoUnidad, presentacion: string | null | undefined, cantidadTexto: string | number):
   { cantidad: number | null | "error"; detalle: string | null } {
   const c = cantidad(cantidadTexto);
-  const pres = presentaciones(p).find((x) => x.id === (presentacion || p.unidad)) ?? presentaciones(p)[0];
+  const lista = presentaciones(p);
+  const pres = lista.find((x) => x.id === (presentacion || "")) ?? lista.find((x) => x.factor === 1) ?? lista[0];
   if (c === null || c === "error") return { cantidad: c, detalle: null };
-  if (pres.factor === 1) return { cantidad: c, detalle: null };
-  const huevos = pres.huevos ? r3(c * pres.huevos) : null;
-  return {
-    cantidad: huevos !== null ? r3(huevos / HUEVOS_POR_ANAQUEL) : r3(c * pres.factor),
-    detalle: `${formatearCantidad(c)} ${pres.label.toUpperCase()}${huevos !== null && pres.id !== "huevo" ? ` = ${formatearCantidad(huevos)} HUEVOS` : ""}`,
-  };
+  const conv = r3(c * pres.factor);
+  if (!pres.huevos || pres.huevos === 1) return { cantidad: conv, detalle: pres.factor === 1 ? null : `${formatearCantidad(c)} HUEVOS` };
+  return { cantidad: conv, detalle: `${formatearCantidad(c)} ${pres.label.toUpperCase()} = ${formatearCantidad(r3(c * pres.huevos))} HUEVOS` };
 }
 
-/** Equivalencia legible en huevos de una cantidad en anaqueles (solo para HUEVOS). */
-export const enHuevos = (anaqueles: number) => Math.round(anaqueles * HUEVOS_POR_ANAQUEL);
+/** Huevos que representa una cantidad guardada (identidad si el producto ya va en huevos). */
+export const huevosDe = (p: ProductoUnidad, n: number) => Math.round(n * huevosPorUnidad(p));
 
 // ------------------------------------------------------------------ trazabilidad
 

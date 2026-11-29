@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { saldoProducto, validarMovProducto, validarEgreso, leerExcelGranja, consolidarAnio, convertirPresentacion, presentacionPorDefecto, presentaciones, trazabilidad, enHuevos } from "@/lib/granja/produccion";
+import { saldoProducto, validarMovProducto, validarEgreso, leerExcelGranja, consolidarAnio, convertirPresentacion, presentacionPorDefecto, presentaciones, trazabilidad, huevosDe, unidadesPorPrecio } from "@/lib/granja/produccion";
 
 const HOY = "2026-11-28";
 
@@ -89,21 +89,36 @@ describe("consolidado por mes", () => {
 });
 
 
-describe("presentaciones de los huevos (anaquel de 30, huevo por unidad, bolsa de 20)", () => {
-  const H = { nombre: "HUEVOS", unidad: "anaquel" };
+describe("huevos en unidades: producción por unidad, donación por bolsa de 20, venta por anaquel de 30", () => {
+  const H = { nombre: "HUEVOS", unidad: "huevo" };
   it("por defecto: producción por unidad, donación en bolsas, venta en anaqueles", () => {
     expect(presentacionPorDefecto(H, "produccion")).toBe("huevo");
     expect(presentacionPorDefecto(H, "donacion")).toBe("bolsa");
     expect(presentacionPorDefecto(H, "venta")).toBe("anaquel");
     expect(presentaciones({ nombre: "QUESO", unidad: "kg" })).toHaveLength(1);
   });
-  it("3 bolsas = 60 huevos = 2 anaqueles exactos; 80 huevos = 2,667 anaqueles", () => {
-    expect(convertirPresentacion(H, "bolsa", "3")).toEqual({ cantidad: 2, detalle: "3 BOLSAS DE 20 = 60 HUEVOS" });
-    expect(convertirPresentacion(H, "huevo", 80)).toEqual({ cantidad: 2.667, detalle: "80 HUEVOS (POR UNIDAD)" });
-    expect(presentacionPorDefecto({ nombre: "HUEVOS", unidad: "cubeta" }, "venta")).toBe("anaquel");
-    expect(convertirPresentacion(H, "anaquel", "1,5")).toEqual({ cantidad: 1.5, detalle: null });
+  it("todo queda en huevos enteros: 3 bolsas = 60, 2 anaqueles = 60, 80 huevos = 80", () => {
+    expect(convertirPresentacion(H, "bolsa", "3")).toEqual({ cantidad: 60, detalle: "3 BOLSAS DE 20 = 60 HUEVOS" });
+    expect(convertirPresentacion(H, "anaquel", "2")).toEqual({ cantidad: 60, detalle: "2 ANAQUELES DE 30 = 60 HUEVOS" });
+    expect(convertirPresentacion(H, "huevo", 80)).toEqual({ cantidad: 80, detalle: null });
     expect(convertirPresentacion(H, "bolsa", "x").cantidad).toBe("error");
-    expect(enHuevos(2.667)).toBe(80);
+    expect(huevosDe(H, 80)).toBe(80);
+  });
+  it("muchas bolsas no acumulan error de redondeo", () => {
+    let saldo = 0;
+    for (let i = 0; i < 100; i++) saldo += convertirPresentacion(H, "bolsa", 1).cantidad as number;
+    expect(saldo).toBe(2000);
+  });
+  it("la venta se cobra por anaquel: 60 huevos a $14.000 el anaquel = $28.000", () => {
+    expect(unidadesPorPrecio(H)).toBe(30);
+    expect(validarMovProducto({ tipo: "venta", cantidad: 60, precio_unitario: 14000 }, 100, HOY, "huevo", unidadesPorPrecio(H))).toMatchObject({ ok: true, datos: { cantidad: 60, valor: 28000 } });
+    expect(unidadesPorPrecio({ nombre: "QUESO", unidad: "kg" })).toBe(1);
+  });
+  it("mientras el dato viejo siga en anaqueles, convierte igual", () => {
+    const viejo = { nombre: "HUEVOS", unidad: "anaquel" };
+    expect(convertirPresentacion(viejo, "bolsa", "3").cantidad).toBe(2);
+    expect(huevosDe(viejo, 2.667)).toBe(80);
+    expect(unidadesPorPrecio(viejo)).toBe(1);
   });
 });
 

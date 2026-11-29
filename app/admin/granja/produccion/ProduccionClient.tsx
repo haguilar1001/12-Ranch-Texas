@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { formatearCOP } from "@/lib/dinero/cop";
 import { formatearCantidad } from "@/lib/granja/insumos";
-import { ETIQUETA_MOV_PRODUCTO, EFECTO_PRODUCTO, presentaciones, presentacionPorDefecto, convertirPresentacion, esHuevos, enHuevos, type MesConsolidado, type TipoMovProducto } from "@/lib/granja/produccion";
+import { ETIQUETA_MOV_PRODUCTO, EFECTO_PRODUCTO, presentaciones, presentacionPorDefecto, convertirPresentacion, unidadesPorPrecio, unidadDePrecio, type MesConsolidado, type TipoMovProducto } from "@/lib/granja/produccion";
 import {
   registrarMovProducto, anularMovProducto, registrarEgresoGranja, anularEgresoGranja, guardarProducto, cargarExcelGranja,
   type Resultado, type ResultadoCargaGranja,
@@ -63,7 +63,12 @@ export default function ProduccionClient(p: Props) {
   const donacionesMes = p.movimientos.filter((m) => !m.anulado && m.tipo === "donacion" && m.fecha.startsWith(mes));
   const productosConsolidado = useMemo(() => [...new Set([...activos.map((x) => x.nombre), ...p.consolidado.flatMap((m) => Object.keys(m.ingresos))])], [activos, p.consolidado]);
   const total = (k: (m: MesConsolidado) => number) => p.consolidado.reduce((t, m) => t + k(m), 0);
-  const valorVenta = (() => { const c = parseFloat(f.cantidad.replace(",", ".")); const pr = parseInt(f.precio.replace(/\D/g, ""), 10); return c > 0 && pr > 0 ? Math.round(c * pr) : null; })();
+  const valorVenta = (() => {
+    const c = parseFloat(f.cantidad.replace(",", ".")); const pr = parseInt(f.precio.replace(/\D/g, ""), 10);
+    if (!(c > 0 && pr > 0) || !prod) return null;
+    // Se cobra por la unidad de precio (huevos: anaquel), venga como venga contada la cantidad.
+    return Math.round((c * (pres?.factor ?? 1) * pr) / unidadesPorPrecio(prod));
+  })();
 
   async function correr(fn: () => Promise<Resultado>, ok: string) {
     setBusy(true); setMsg(null);
@@ -100,7 +105,6 @@ export default function ProduccionClient(p: Props) {
           <div key={x.id} className={`${card} p-3 text-center`}>
             <p className="text-2xl font-black text-ranch-marron">{ICONO[x.nombre] ?? "📦"} {formatearCantidad(x.existencia)}</p>
             <p className="text-xs uppercase text-ranch-marron/60">{x.nombre} en existencia ({x.unidad})</p>
-            {esHuevos(x) && <p className="text-[11px] text-ranch-marron/50">≈ {enHuevos(x.existencia).toLocaleString("es-CO")} huevos</p>}
           </div>
         ))}
         <div className={`${card} p-3 text-center`}>
@@ -153,7 +157,7 @@ export default function ProduccionClient(p: Props) {
           )}
           {accion === "venta" && (
             <>
-              <Campo label={`Precio por ${prod?.unidad ?? "unidad"} ($)`}><input className={input} inputMode="numeric" value={f.precio} onChange={set("precio")} /></Campo>
+              <Campo label={`Precio por ${prod ? unidadDePrecio(prod) : "unidad"} ($)`}><input className={input} inputMode="numeric" value={f.precio} onChange={set("precio")} /></Campo>
               <Campo label="Cliente (opcional)"><input className={input} value={f.cliente} onChange={set("cliente")} /></Campo>
             </>
           )}
