@@ -21,7 +21,7 @@ const card = "rounded-2xl border-2 border-ranch-marron/15 bg-white";
 const PLAGAS = ["MOSCAS", "MOSQUITOS", "GARRAPATAS", "PULGAS", "ÁCAROS", "CUCARACHAS", "ROEDORES", "HORMIGAS"];
 const fechaCorta = (f: string) => new Date(`${f}T12:00:00-05:00`).toLocaleDateString("es-CO", { weekday: "short", day: "2-digit", month: "short", year: "numeric" });
 // Primero los venenos de fumigación, luego desinfección y lo demás.
-const ORDEN: Record<string, number> = { fumigacion: 0, desinfeccion: 1, aseo: 2, medicamento: 3, otro: 4 };
+const ORDEN: Record<string, number> = { fumigacion: 0, desinfeccion: 1, aseo: 2, medicamento: 3, insumo_medico: 4, otro: 5 };
 
 export default function FumigacionClient(p: Props) {
   const router = useRouter();

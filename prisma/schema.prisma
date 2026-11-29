@@ -2063,6 +2063,7 @@ enum CategoriaInsumo {
   desinfeccion
   fumigacion
   medicamento
+  insumo_medico // jeringas, sueros, gasas, vendas, guantes
   otro
 }
 

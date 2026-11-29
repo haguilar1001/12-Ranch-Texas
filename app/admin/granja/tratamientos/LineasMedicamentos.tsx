@@ -7,8 +7,8 @@ export interface LineaMed { insumo_id: string; cantidad: string; dosis: string }
 export const lineaVacia = (): LineaMed => ({ insumo_id: "", cantidad: "", dosis: "" });
 
 const input = "rounded-lg border border-ranch-marron/30 px-3 py-2 text-base sm:text-sm";
-// Primero medicamentos, luego desinfección y curación; lo demás al final.
-const ORDEN: Record<string, number> = { medicamento: 0, desinfeccion: 1, aseo: 2, fumigacion: 3, otro: 4 };
+// Primero medicamentos e insumos médicos, luego desinfección y curación; lo demás al final.
+const ORDEN: Record<string, number> = { medicamento: 0, insumo_medico: 1, desinfeccion: 2, aseo: 3, fumigacion: 4, otro: 5 };
 
 /** Medicamentos aplicados: producto del inventario de insumos, cantidad que sale y dosis/vía. */
 export default function LineasMedicamentos({ insumos, lineas, onCambio }: { insumos: InsumoMed[]; lineas: LineaMed[]; onCambio: (l: LineaMed[]) => void }) {

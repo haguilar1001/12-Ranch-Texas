@@ -6,13 +6,14 @@
 //   ajuste  → FIJA el saldo (conteo físico)
 // Los anulados no cuentan.
 
-export const CATEGORIAS_INSUMO = ["aseo", "desinfeccion", "fumigacion", "medicamento", "otro"] as const;
+export const CATEGORIAS_INSUMO = ["aseo", "desinfeccion", "fumigacion", "medicamento", "insumo_medico", "otro"] as const;
 export type CategoriaInsumo = (typeof CATEGORIAS_INSUMO)[number];
 export const ETIQUETA_CATEGORIA: Record<CategoriaInsumo, string> = {
   aseo: "Aseo general",
   desinfeccion: "Desinfección y curación",
   fumigacion: "Venenos de fumigación",
   medicamento: "Medicamentos",
+  insumo_medico: "Insumos médicos",
   otro: "Otros",
 };
 
@@ -33,7 +34,7 @@ export const ETIQUETA_MOV_INSUMO: Record<TipoMovInsumo, string> = {
 export const MOV_MANUALES: TipoMovInsumo[] = ["compra", "entrada_otra", "consumo", "perdida", "vencido", "ajuste"];
 
 /** Unidades sugeridas. */
-export const UNIDADES_INSUMO = ["litro", "cc", "galón", "kg", "g", "unidad", "frasco", "bolsa", "caja", "dosis"];
+export const UNIDADES_INSUMO = ["litro", "cc", "galón", "kg", "g", "unidad", "frasco", "bolsa", "caja", "dosis", "sobre", "ampolla", "vial", "tubo", "blíster"];
 
 /** Redondeo a milésimas: las cantidades se guardan con 3 decimales. */
 export const r3 = (n: number) => Math.round(n * 1000) / 1000;
