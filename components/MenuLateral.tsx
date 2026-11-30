@@ -10,7 +10,9 @@ import { enlaceActivo, type SeccionMenu } from "@/lib/menu-activo";
 //  · Escritorio (lg+): fija a la izquierda. Se puede COLAPSAR a solo iconos (queda guardado en
 //    una cookie, así no "salta" al recargar) para darle ancho a la taquilla.
 //  · Celular/tablet: barra superior con el logo y ☰, que abre la misma barra como cajón.
-// Las secciones son acordeón: la de la página actual abre sola; el resto se abre a mano.
+// Menú por NIVELES (sin acordeón ni barra de desplazamiento): primero se ven solo las secciones;
+// al tocar una, esa lista se esconde y aparecen las opciones de la sección, con "‹ Menú" para volver.
+// Al entrar a una página, el menú muestra de una vez la sección a la que pertenece.
 
 const COOKIE = "menu_colapsado";
 
@@ -35,12 +37,16 @@ export default function MenuLateral({
 
   const [colapsado, setColapsado] = useState(colapsadoInicial);
   const [cajon, setCajon] = useState(false); // menú abierto en celular
-  const [abiertas, setAbiertas] = useState<Set<string>>(() => new Set(seccionActiva ? [seccionActiva] : []));
+  // Sección cuyas opciones se están viendo (null = lista de secciones). Solo secciones con opciones.
+  const conOpciones = (id: string | null) => (id && secciones.find((s) => s.id === id)?.grupos?.length ? id : null);
+  const [vista, setVista] = useState<string | null>(() => conOpciones(seccionActiva));
+  const [direccion, setDireccion] = useState<"der" | "izq">("der");
 
-  // Al navegar: se cierra el cajón y se abre la sección de la página nueva (sin cerrar las demás).
+  // Al navegar: se cierra el cajón y el menú muestra la sección de la página nueva.
   useEffect(() => {
     setCajon(false);
-    if (seccionActiva) setAbiertas((p) => (p.has(seccionActiva) ? p : new Set(p).add(seccionActiva)));
+    setVista(conOpciones(seccionActiva));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [path, tab, seccionActiva]);
 
   // Escape cierra el cajón; con el cajón abierto no se desplaza la página de fondo.
@@ -61,23 +67,20 @@ export default function MenuLateral({
     document.cookie = `${COOKIE}=${nuevo ? "1" : "0"}; path=/; max-age=31536000; samesite=lax`;
   }
 
-  function alternarSeccion(id: string) {
-    // Colapsada, tocar un icono de sección expande la barra y abre esa sección.
-    if (colapsado) {
-      alternarColapso();
-      setAbiertas(new Set([id]));
-      return;
-    }
-    setAbiertas((p) => {
-      const n = new Set(p);
-      if (n.has(id)) n.delete(id);
-      else n.add(id);
-      return n;
-    });
+  function entrar(id: string) {
+    // Colapsada, tocar un icono expande la barra y entra a esa sección.
+    if (colapsado) alternarColapso();
+    setDireccion("der");
+    setVista(id);
+  }
+  function volver() {
+    setDireccion("izq");
+    setVista(null);
   }
 
   const contenido = (modoCajon: boolean) => {
     const angosto = colapsado && !modoCajon;
+    const actual = !angosto && vista ? secciones.find((s) => s.id === vista) : undefined;
     return (
       <div className="flex h-full flex-col">
         {/* Logo + colapsar */}
@@ -102,65 +105,67 @@ export default function MenuLateral({
           )}
         </div>
 
-        {/* Secciones */}
-        <nav className="flex-1 overflow-y-auto overscroll-contain px-2 py-3" aria-label="Menú principal">
-          {secciones.map((s) => {
-            const esActiva = seccionActiva === s.id;
-            const claseSeccion = `flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-bold transition ${
-              esActiva ? "text-ranch-dorado" : "text-ranch-crema/85 hover:bg-white/10 hover:text-ranch-crema"
-            } ${angosto ? "justify-center px-0" : ""} ${angosto && esActiva ? "bg-white/15 ring-1 ring-ranch-dorado/60" : ""}`;
-
-            if (s.href) {
-              return (
-                <Link key={s.id} href={s.href} title={angosto ? s.label : undefined} className={`${claseSeccion} mb-1 ${activo === s.href ? "bg-white/10" : ""}`}>
-                  <span className="w-6 text-center text-lg">{s.icono}</span>
-                  {!angosto && <span className="whitespace-nowrap text-[13px] uppercase">{s.label}</span>}
-                </Link>
-              );
-            }
-
-            const abierta = abiertas.has(s.id) && !angosto;
-            return (
-              <div key={s.id} className="mb-1">
-                <button onClick={() => alternarSeccion(s.id)} aria-expanded={abierta} title={angosto ? s.label : undefined} className={claseSeccion}>
-                  <span className="w-6 text-center text-lg">{s.icono}</span>
-                  {!angosto && (
-                    <>
-                      <span className="flex-1 whitespace-nowrap text-left text-[13px] uppercase">{s.label}</span>
-                      <span className={`text-[10px] transition-transform ${abierta ? "rotate-180" : ""}`}>▾</span>
-                    </>
-                  )}
-                </button>
-
-                {abierta && (
-                  <div className="mb-2 ml-5 mt-1 border-l border-white/15 pl-2">
-                    {s.grupos!.map((g, i) => (
-                      <div key={g.titulo ?? i} className={i > 0 ? "mt-2" : ""}>
-                        {g.titulo && <p className="px-2 pb-0.5 pt-1 text-[10px] font-bold uppercase tracking-widest text-ranch-crema/40">{g.titulo}</p>}
-                        {g.enlaces.map((e) => {
-                          const aqui = activo === e.href;
-                          return (
-                            <Link
-                              key={e.href}
-                              href={e.href}
-                              title={e.desc}
-                              aria-current={aqui ? "page" : undefined}
-                              className={`flex items-center gap-2 rounded-md px-2 py-1.5 text-sm transition ${
-                                aqui ? "bg-ranch-dorado font-semibold text-ranch-marron-oscuro" : "text-ranch-crema/75 hover:bg-white/10 hover:text-ranch-crema"
-                              }`}
-                            >
-                              <span className="w-5 shrink-0 text-center">{e.icono}</span>
-                              <span className="leading-tight">{e.label}</span>
-                            </Link>
-                          );
-                        })}
-                      </div>
-                    ))}
-                  </div>
-                )}
+        <nav className="sin-barra flex-1 overflow-y-auto overscroll-contain px-2 py-3" aria-label="Menú principal">
+          {actual ? (
+            /* ---------------- NIVEL 2: opciones de la sección elegida */
+            <div key={`s-${actual.id}`} className={direccion === "der" ? "menu-entra-der" : "menu-entra-izq"}>
+              <button onClick={volver} className="mb-2 flex items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold uppercase tracking-wider text-ranch-crema/60 hover:bg-white/10 hover:text-ranch-crema">
+                <span className="text-base leading-none">‹</span> Menú
+              </button>
+              <div className="mb-3 flex items-center gap-3 rounded-xl bg-white/10 px-3 py-3">
+                <span className="text-2xl">{actual.icono}</span>
+                <span className="text-sm font-black uppercase tracking-wide text-ranch-dorado">{actual.label}</span>
               </div>
-            );
-          })}
+              {actual.grupos!.map((g, i) => (
+                <div key={g.titulo ?? i} className={i > 0 ? "mt-3" : ""}>
+                  {g.titulo && <p className="px-3 pb-1 text-[10px] font-bold uppercase tracking-widest text-ranch-crema/40">{g.titulo}</p>}
+                  {g.enlaces.map((e) => {
+                    const aqui = activo === e.href;
+                    return (
+                      <Link
+                        key={e.href}
+                        href={e.href}
+                        title={e.desc}
+                        aria-current={aqui ? "page" : undefined}
+                        className={`mb-0.5 flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition ${
+                          aqui ? "bg-ranch-dorado font-semibold text-ranch-marron-oscuro shadow" : "text-ranch-crema/80 hover:bg-white/10 hover:text-ranch-crema"
+                        }`}
+                      >
+                        <span className="w-5 shrink-0 text-center">{e.icono}</span>
+                        <span className="leading-tight">{e.label}</span>
+                      </Link>
+                    );
+                  })}
+                </div>
+              ))}
+            </div>
+          ) : (
+            /* ---------------- NIVEL 1: solo las secciones */
+            <div key="secciones" className={angosto ? "" : direccion === "izq" ? "menu-entra-izq" : ""}>
+              {secciones.map((s) => {
+                const esActiva = seccionActiva === s.id;
+                const clase = `group mb-0.5 flex w-full items-center gap-3 rounded-lg py-2 text-left transition ${angosto ? "justify-center px-0" : "px-3"} ${
+                  esActiva ? "bg-white/10 text-ranch-dorado" : "text-ranch-crema/85 hover:bg-white/10 hover:text-ranch-crema"
+                } ${angosto && esActiva ? "ring-1 ring-ranch-dorado/60" : ""}`;
+                const cuerpo = (
+                  <>
+                    <span className="w-6 text-center text-lg">{s.icono}</span>
+                    {!angosto && (
+                      <>
+                        <span className="flex-1 whitespace-nowrap text-[13px] font-bold uppercase tracking-wide">{s.label}</span>
+                        {!s.href && <span className="text-ranch-crema/30 transition group-hover:translate-x-0.5 group-hover:text-ranch-crema/70">›</span>}
+                      </>
+                    )}
+                  </>
+                );
+                return s.href ? (
+                  <Link key={s.id} href={s.href} title={angosto ? s.label : undefined} className={clase}>{cuerpo}</Link>
+                ) : (
+                  <button key={s.id} onClick={() => entrar(s.id)} title={angosto ? s.label : undefined} className={clase}>{cuerpo}</button>
+                );
+              })}
+            </div>
+          )}
         </nav>
 
         {/* Usuario + salir */}

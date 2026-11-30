@@ -43,3 +43,23 @@ input[type="search"],
 .texto-legal * {
   text-transform: none;
 }
+
+/* Menú lateral: se puede desplazar si la pantalla es muy baja, pero sin barra visible. */
+.sin-barra {
+  scrollbar-width: none;
+}
+.sin-barra::-webkit-scrollbar {
+  display: none;
+}
+
+/* Entrada suave al cambiar de nivel en el menú lateral. */
+@keyframes menu-entra-der {
+  from { opacity: 0; transform: translateX(16px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes menu-entra-izq {
+  from { opacity: 0; transform: translateX(-16px); }
+  to { opacity: 1; transform: none; }
+}
+.menu-entra-der { animation: menu-entra-der 0.18s ease-out; }
+.menu-entra-izq { animation: menu-entra-izq 0.18s ease-out; }
