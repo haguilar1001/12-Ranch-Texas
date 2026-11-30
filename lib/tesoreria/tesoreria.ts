@@ -37,7 +37,8 @@ export const ETIQUETA_CATEGORIA: Record<CategoriaMov, string> = {
 /** Categorías que se pueden escoger al registrar un movimiento a mano (las demás las pone la app). */
 export const CATEGORIAS_MANUALES: Record<TipoMov, CategoriaMov[]> = {
   ingreso: ["venta_otra", "aporte_socio", "ajuste", "otro"],
-  egreso: ["gasto", "comision_bancaria", "ajuste", "otro"],
+  // Los gastos van por Egresos (gasto rápido o factura) para que lleven rubro y lleguen al resultado.
+  egreso: ["comision_bancaria", "ajuste", "otro"],
 };
 
 export interface MovSaldo { tipo: TipoMov; valor: number; anulado?: boolean; fecha: string }

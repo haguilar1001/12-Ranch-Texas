@@ -111,7 +111,7 @@ export default function MovimientosClient({ hoy, mes, cuentas, cuentaId, extract
                 <input value={f.tercero} onChange={(e) => set("tercero", e.target.value)} className={campo} /></label>
             )}
           </div>
-          {modo === "egreso" && <p className="mt-2 text-xs text-ranch-marron/60">Las facturas de proveedores se pagan desde Cuentas por pagar (próxima etapa); aquí van gastos sueltos, comisiones y ajustes.</p>}
+          {modo === "egreso" && <p className="mt-2 text-xs text-ranch-marron/60">Aquí van comisiones, ajustes y otros movimientos que no son gasto. Un <b>gasto</b> se registra en <Link href="/admin/egresos/rapido" className="underline">Gasto rápido de contado</Link> (o como factura en Registrar egresos) para que lleve su rubro y llegue al estado de resultados; desde ahí también sale de esta cuenta.</p>}
           <div className="mt-3 flex justify-end gap-2">
             <button onClick={() => setModo(null)} className="rounded-lg border px-4 py-1.5 text-sm">Cancelar</button>
             <button onClick={guardar} disabled={ocupado} className="rounded-lg bg-ranch-marron px-4 py-1.5 text-sm font-semibold text-ranch-crema disabled:opacity-50">{ocupado ? "Guardando…" : "Registrar"}</button>

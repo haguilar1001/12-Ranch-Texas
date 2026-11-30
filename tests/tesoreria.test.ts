@@ -25,10 +25,12 @@ describe("saldo de una cuenta", () => {
 });
 
 describe("validaciones", () => {
-  const base = { cuentaId: "c1", tipo: "egreso" as const, categoria: "gasto" as const, fecha: "2026-11-20", valor: 80_000, concepto: "  papelería " };
+  const base = { cuentaId: "c1", tipo: "egreso" as const, categoria: "comision_bancaria" as const, fecha: "2026-11-20", valor: 80_000, concepto: "  comisión datáfono " };
   it("acepta un movimiento correcto y limpia el concepto", () => {
     const r = validarMovimiento(base, HOY, "2026-11-01");
-    expect(r.ok && r.datos.concepto).toBe("papelería");
+    expect(r.ok && r.datos.concepto).toBe("comisión datáfono");
+    // Un gasto no se escribe a mano en tesorería: va por Egresos para que lleve rubro.
+    expect(validarMovimiento({ ...base, categoria: "gasto" }, HOY, "2026-11-01").ok).toBe(false);
   });
   it("rechaza fecha futura, anterior al saldo inicial, valor cero y categoría de la app", () => {
     expect(validarMovimiento({ ...base, fecha: "2026-12-01" }, HOY, "2026-11-01").ok).toBe(false);

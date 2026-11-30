@@ -81,6 +81,7 @@ export function construirMenu(rol: string): SeccionMenu[] {
       grupos: [
         {
           filas: [
+            ["⚡", "Gasto rápido de contado", "/admin/egresos/rapido", "Planilla para gastos pequeños pagados en efectivo", supervisor],
             ["💸", "Registrar egresos", "/admin/gastos", "Facturas y pagos por rubro, área y quién lo pidió", supervisor],
             ["📒", "Egresos del mes", "/admin/egresos", "Todo lo que salió: facturas y gastos pagados con la caja", consulta],
             ["🏧", "Egresos de caja", "/admin/egresos/caja", "Qué es cada salida de la caja: recaudo, gasto o devolución", supervisor],
