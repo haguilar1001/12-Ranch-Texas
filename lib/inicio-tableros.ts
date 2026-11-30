@@ -8,6 +8,7 @@ import { consumoBaseDiario } from "./animales/racion";
 import { formatearBase } from "./animales/unidades";
 import { estadoStock } from "./granja/insumos";
 import { egresosEntre } from "./egresos/egresos";
+import { facturasPorPagar } from "./cxp/cxp-bd";
 
 // Datos de las pestañas del Inicio (Taquilla, Ventas, Egresos, Equipos, Granja). Cada función trae
 // solo lo de su tablero; la pestaña General sigue saliendo de lib/inicio.ts.
@@ -64,7 +65,7 @@ export async function tableroEgresos() {
   // Misma base que Egresos del mes y el estado de resultados: facturas + gastos pagados con la caja.
   const [e, pendientes] = await Promise.all([
     egresosEntre(inicioMes(hoy), finMes(hoy)),
-    prisma.gasto.aggregate({ where: { estado: "pendiente" }, _sum: { total: true }, _count: true }),
+    facturasPorPagar(hoy).then((fs) => ({ _sum: { total: fs.reduce((t, f) => t + f.saldo, 0) }, _count: fs.length })),
   ]);
   const parque = e.egresos.filter((x) => !x.granja);
   const porGrupo = new Map<string, number>();

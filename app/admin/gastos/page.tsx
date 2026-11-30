@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { obtenerSesion, tieneRol } from "@/lib/auth/sesion";
 import { rubrosPlano } from "@/lib/gastos/rubros";
 import { fechaBogota } from "@/lib/tiempo";
+import { conceptosRetencion, valorUvt } from "@/lib/cxp/cxp-bd";
 import GastosClient from "./GastosClient";
 
 export const dynamic = "force-dynamic";
@@ -14,7 +15,8 @@ export default async function GastosPage() {
     return <main className="p-6"><p className="rounded bg-red-50 px-4 py-3 text-red-700">Solo supervisores/administradores.</p></main>;
   }
 
-  const [rubros, medios, gastos, areas, empleados] = await Promise.all([
+  const hoy = fechaBogota();
+  const [rubros, medios, gastos, areas, empleados, proveedores, conceptos, uvt, cuentas] = await Promise.all([
     rubrosPlano(),
     prisma.medioPago.findMany({ where: { activo: true }, orderBy: { orden: "asc" } }),
     prisma.gasto.findMany({
@@ -24,11 +26,19 @@ export default async function GastosPage() {
     }),
     prisma.areaTrabajo.findMany({ where: { activo: true }, select: { id: true, nombre: true }, orderBy: { nombre: "asc" } }),
     prisma.empleado.findMany({ where: { activo: true }, select: { id: true, nombre: true, area_id: true }, orderBy: { nombre: "asc" } }),
+    prisma.proveedor.findMany({ where: { activo: true }, select: { nombre: true, nit_cedula: true, condiciones_pago: true, concepto_retencion_id: true }, orderBy: { nombre: "asc" } }),
+    conceptosRetencion(),
+    valorUvt(Number(hoy.slice(0, 4))),
+    prisma.cuentaTesoreria.findMany({ where: { activo: true }, select: { id: true, nombre: true }, orderBy: [{ orden: "asc" }, { nombre: "asc" }] }),
   ]);
 
   return (
     <GastosClient
-      fechaHoy={fechaBogota()}
+      fechaHoy={hoy}
+      proveedores={proveedores.map((p) => ({ nombre: p.nombre, nit: p.nit_cedula, condicion: p.condiciones_pago, conceptoId: p.concepto_retencion_id }))}
+      conceptos={conceptos}
+      uvt={uvt.valor}
+      cuentas={cuentas}
       rubros={rubros.map((r) => ({ id: r.id, path: r.path }))}
       medios={medios.map((m) => ({ id: m.id, nombre: m.nombre }))}
       areas={areas}

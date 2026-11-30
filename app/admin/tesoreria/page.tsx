@@ -7,6 +7,7 @@ import { formatearCOP } from "@/lib/dinero/cop";
 import { TIPOS_CUENTA } from "@/lib/tesoreria/tesoreria";
 import { cuentasConSaldo, recaudosPorRecibir, ventasElectronicasPorRecibir } from "@/lib/tesoreria/tesoreria-bd";
 import CuentasClient from "./CuentasClient";
+import AlertaPagos from "@/components/AlertaPagos";
 
 export const dynamic = "force-dynamic";
 
@@ -32,6 +33,7 @@ export default async function TesoreriaPage() {
     <main className="mx-auto max-w-6xl p-4 sm:p-6">
       <h1 className="text-3xl font-black text-ranch-marron">Tesorería</h1>
       <p className="mb-4 text-sm text-ranch-marron/60">Dónde está la plata del parque fuera de las taquillas. El saldo lo calcula la app: saldo inicial + ingresos − egresos.</p>
+      <AlertaPagos className="mb-4" />
 
       <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
         <div className="rounded-2xl bg-ranch-marron p-4 text-ranch-crema">

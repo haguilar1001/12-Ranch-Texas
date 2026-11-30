@@ -34,11 +34,17 @@ export interface EgresosPeriodo {
 /** Grupo de rubros que es de la granja (unidad aparte en el estado de resultados). */
 export const GRUPO_GRANJA = "GRANJA";
 
+/**
+ * Lo que una factura cuesta al parque: base + IVA. Las retenciones NO bajan el gasto (son plata que
+ * se le paga a la DIAN en vez del proveedor). Registros sin base (viejos) usan el total.
+ */
+export const costoFactura = (g: { base_gravable: number; iva: number; total: number }) => (g.base_gravable > 0 ? g.base_gravable + g.iva : g.total);
+
 export async function egresosEntre(desde: Date, hasta: Date): Promise<EgresosPeriodo> {
   const [gastos, caja, rubros] = await Promise.all([
     prisma.gasto.findMany({
       where: { estado: { not: "anulado" }, fecha_gasto: { gte: desde, lt: hasta } },
-      select: { id: true, fecha_gasto: true, descripcion: true, total: true, estado: true, rubro_gasto_id: true, proveedor: { select: { nombre: true } } },
+      select: { id: true, fecha_gasto: true, descripcion: true, total: true, base_gravable: true, iva: true, estado: true, rubro_gasto_id: true, proveedor: { select: { nombre: true } } },
     }),
     prisma.movimientoCaja.findMany({
       where: { tipo: "egreso", creado_en: { gte: desde, lt: hasta } },
@@ -53,7 +59,7 @@ export async function egresosEntre(desde: Date, hasta: Date): Promise<EgresosPer
   const egresos: Egreso[] = [
     ...gastos.map((g) => ({
       origen: "factura" as const, id: g.id, fecha: fechaBogota(g.fecha_gasto), descripcion: g.descripcion, tercero: g.proveedor?.nombre ?? null,
-      rubroId: g.rubro_gasto_id, ruta: ruta(g.rubro_gasto_id), grupo: grupo(g.rubro_gasto_id), valor: g.total, pendiente: g.estado === "pendiente",
+      rubroId: g.rubro_gasto_id, ruta: ruta(g.rubro_gasto_id), grupo: grupo(g.rubro_gasto_id), valor: costoFactura(g), pendiente: g.estado === "pendiente",
       granja: grupo(g.rubro_gasto_id) === GRUPO_GRANJA,
     })),
     ...caja.filter((m) => m.clase_egreso === "gasto" && m.rubro_gasto_id).map((m) => ({

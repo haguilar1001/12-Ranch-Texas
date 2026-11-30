@@ -783,22 +783,25 @@ model Consentimiento {
 // ------------------------- GASTOS -------------------------
 
 model Proveedor {
-  id               String  @id @default(uuid())
-  nombre           String
-  nit_cedula       String?
-  contacto         String?
-  telefono         String?
-  email            String?
-  direccion        String?
-  ciudad           String?
+  id                    String             @id @default(uuid())
+  nombre                String
+  nit_cedula            String?
+  contacto              String?
+  telefono              String?
+  email                 String?
+  direccion             String?
+  ciudad                String?
   /// Qué tipo de proveedor es (alimentos, repuestos, materias primas…).
-  tipo             String?
+  tipo                  String?
   /// Qué productos o servicios le compramos.
-  suministra       String?
+  suministra            String?
   /// contado, credito_15, credito_30, credito_60, otro
-  condiciones_pago String?
-  observaciones    String?
-  activo           Boolean @default(true)
+  condiciones_pago      String?
+  observaciones         String?
+  activo                Boolean            @default(true)
+  /// Concepto de retención en la fuente que se le aplica por defecto.
+  concepto_retencion_id String?
+  concepto_retencion    ConceptoRetencion? @relation(fields: [concepto_retencion_id], references: [id])
 
   materias_primas    MateriaPrima[]
   movimientos_insumo MovimientoInsumo[]
@@ -888,12 +891,28 @@ model Gasto {
   /// Empleado que pidió la compra.
   solicitante_id    String?
 
+  // ---- Cuentas por pagar
+  numero_factura         String?
+  /// Cuándo hay que pagarla (fecha + días de crédito del proveedor). Sin fecha = de contado.
+  fecha_vencimiento      DateTime? @db.Date
+  /// Programación de pagos: qué día y desde qué cuenta se piensa pagar.
+  fecha_programada       DateTime? @db.Date
+  cuenta_programada_id   String?
+  /// Conceptos con que la app calculó las retenciones (se pueden ajustar a mano).
+  concepto_retefuente_id String?
+  concepto_reteica_id    String?
+
   proveedor   Proveedor?       @relation(fields: [proveedor_id], references: [id])
   rubro       RubroGasto       @relation(fields: [rubro_gasto_id], references: [id])
   plantilla   GastoRecurrente? @relation(fields: [plantilla_id], references: [id])
   medio_pago  MedioPago?       @relation(fields: [medio_pago_id], references: [id])
   area        AreaTrabajo?     @relation(fields: [area_id], references: [id])
   solicitante Empleado?        @relation(fields: [solicitante_id], references: [id])
+
+  cuenta_programada   CuentaTesoreria?   @relation(fields: [cuenta_programada_id], references: [id])
+  concepto_retefuente ConceptoRetencion? @relation("ConceptoRetefuente", fields: [concepto_retefuente_id], references: [id])
+  concepto_reteica    ConceptoRetencion? @relation("ConceptoReteica", fields: [concepto_reteica_id], references: [id])
+  pagos               PagoProveedor[]
 
   compra_alimento      CompraAlimento? // si el gasto nació de una compra de alimento
   mantenimiento_equipo MantenimientoEquipo? // si el gasto nació de una orden de mantenimiento
@@ -908,6 +927,7 @@ model Gasto {
   @@index([estado])
   @@index([area_id])
   @@index([solicitante_id])
+  @@index([fecha_vencimiento])
   @@map("gastos")
 }
 
@@ -2389,8 +2409,10 @@ model CuentaTesoreria {
   orden         Int                 @default(0)
   activo        Boolean             @default(true)
 
-  movimientos MovimientoTesoreria[]
-  medios_pago MedioPago[]
+  movimientos        MovimientoTesoreria[]
+  medios_pago        MedioPago[]
+  pagos_proveedor    PagoProveedor[]
+  gastos_programados Gasto[]
 
   creado_en       DateTime @default(now())
   creado_por      String?
@@ -2425,8 +2447,9 @@ model MovimientoTesoreria {
   anulado_por      String?
   anulado_en       DateTime?
 
-  cuenta     CuentaTesoreria @relation(fields: [cuenta_id], references: [id])
-  medio_pago MedioPago?      @relation(fields: [medio_pago_id], references: [id])
+  cuenta         CuentaTesoreria @relation(fields: [cuenta_id], references: [id])
+  medio_pago     MedioPago?      @relation(fields: [medio_pago_id], references: [id])
+  pago_proveedor PagoProveedor?
 
   creado_en       DateTime @default(now())
   creado_por      String?
@@ -2438,4 +2461,77 @@ model MovimientoTesoreria {
   @@index([movimiento_caja_id])
   @@index([medio_pago_id, dia_venta])
   @@map("movimientos_tesoreria")
+}
+
+// ------------------------- CUENTAS POR PAGAR -------------------------
+// Las facturas son los Gasto. Su saldo = total (neto de retenciones) − pagos no anulados.
+// Cada pago (abono o pago total) sale de una cuenta de tesorería y crea su movimiento allá.
+
+enum TipoRetencion {
+  retefuente
+  reteica
+}
+
+/// Conceptos de retención (compras, servicios, honorarios…). La tarifa va en puntos básicos
+/// (1% = 100) y la base mínima en UVT. Los mantiene el administrador: cambian por ley.
+model ConceptoRetencion {
+  id              String        @id @default(uuid())
+  tipo            TipoRetencion
+  nombre          String
+  tarifa_pbs      Int
+  base_minima_uvt Int           @default(0)
+  orden           Int           @default(0)
+  activo          Boolean       @default(true)
+
+  gastos_retefuente Gasto[]     @relation("ConceptoRetefuente")
+  gastos_reteica    Gasto[]     @relation("ConceptoReteica")
+  proveedores       Proveedor[]
+
+  creado_en       DateTime @default(now())
+  creado_por      String?
+  actualizado_en  DateTime @updatedAt
+  actualizado_por String?
+
+  @@map("conceptos_retencion")
+}
+
+/// Parámetros generales que cambian cada año (valor de la UVT…). Clave → valor.
+model Parametro {
+  clave       String  @id
+  valor       String
+  descripcion String?
+
+  creado_en       DateTime @default(now())
+  creado_por      String?
+  actualizado_en  DateTime @updatedAt
+  actualizado_por String?
+
+  @@map("parametros")
+}
+
+model PagoProveedor {
+  id                      String   @id @default(uuid())
+  gasto_id                String
+  cuenta_id               String
+  fecha                   DateTime @db.Date
+  valor                   Int
+  referencia              String?
+  movimiento_tesoreria_id String   @unique
+
+  anulado          Boolean   @default(false)
+  motivo_anulacion String?
+  anulado_por      String?
+  anulado_en       DateTime?
+
+  gasto      Gasto               @relation(fields: [gasto_id], references: [id])
+  cuenta     CuentaTesoreria     @relation(fields: [cuenta_id], references: [id])
+  movimiento MovimientoTesoreria @relation(fields: [movimiento_tesoreria_id], references: [id])
+
+  creado_en       DateTime @default(now())
+  creado_por      String?
+  actualizado_en  DateTime @updatedAt
+  actualizado_por String?
+
+  @@index([gasto_id])
+  @@map("pagos_proveedor")
 }

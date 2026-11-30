@@ -1,3 +1,4 @@
+import AlertaPagos from "@/components/AlertaPagos";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { obtenerSesion, tieneRol, puedeOperarGranja, puedeConducir } from "@/lib/auth/sesion";
@@ -126,6 +127,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
         <main className="mx-auto max-w-[96rem] p-4 sm:p-6">
           {saludo}
           <Pestanas lista={lista} actual={tab} />
+          {tab === "egresos" && <AlertaPagos className="mb-4" />}
           <Tablero />
         </main>
       </AppShell>
@@ -173,6 +175,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
           )}
         </header>
         <Pestanas lista={lista} actual="general" />
+        {permisos.equipos && <AlertaPagos className="mb-4" />}
 
         {/* ---------------- Hoy ---------------- */}
         {d.hoy && (

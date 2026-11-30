@@ -102,6 +102,14 @@ export function construirMenu(rol: string): SeccionMenu[] {
             ["📒", "Movimientos y extractos", "/admin/tesoreria/movimientos", "Ingresos, egresos y traslados de cada cuenta", supervisor],
           ],
         },
+        {
+          titulo: "Proveedores",
+          filas: [
+            ["🧾", "Cuentas por pagar", "/admin/cxp", "Facturas por pagar, abonos y pagos, por vencimiento", supervisor],
+            ["📅", "Programación de pagos", "/admin/cxp/programacion", "Qué se paga cada día y si la cuenta alcanza", supervisor],
+            ["🏛️", "Retenciones", "/admin/cxp/retenciones", "Retefuente y reteICA del mes para declarar", supervisor],
+          ],
+        },
       ],
     },
     {

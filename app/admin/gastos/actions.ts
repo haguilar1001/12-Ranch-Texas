@@ -5,6 +5,8 @@ import { prisma } from "@/lib/db";
 import { obtenerSesion, tieneRol } from "@/lib/auth/sesion";
 import { registrarAuditoria } from "@/lib/audit";
 import { totalGasto } from "@/lib/gastos/calculo";
+import { fechaBogota } from "@/lib/tiempo";
+import { registrarPagoTx } from "@/lib/cxp/pagar-bd";
 
 export interface ResultadoGasto {
   ok: boolean;
@@ -29,6 +31,13 @@ export interface EntradaGasto {
   area_id?: string | null;
   /** Empleado que pidió la compra. */
   solicitante_id?: string | null;
+  numero_factura?: string;
+  /** yyyy-mm-dd; sin fecha vence el mismo día (contado). */
+  fecha_vencimiento?: string;
+  concepto_retefuente_id?: string | null;
+  concepto_reteica_id?: string | null;
+  /** Pagada de contado desde esta cuenta de tesorería (crea el egreso allá). */
+  cuenta_pago_id?: string | null;
 }
 
 export async function crearGasto(e: EntradaGasto): Promise<ResultadoGasto> {
@@ -49,17 +58,39 @@ export async function crearGasto(e: EntradaGasto): Promise<ResultadoGasto> {
     return { ok: false, error: "El empleado que pidió no existe o está inactivo." };
   }
 
+  const FECHA = /^\d{4}-\d{2}-\d{2}$/;
+  if (e.fecha_vencimiento && (!FECHA.test(e.fecha_vencimiento) || e.fecha_vencimiento < e.fecha_gasto)) {
+    return { ok: false, error: "El vencimiento no puede ser antes de la fecha de la factura." };
+  }
+  if ([e.iva, e.retefuente, e.reteica, e.otras_retenciones].some((v) => !Number.isInteger(v ?? 0) || (v ?? 0) < 0)) return { ok: false, error: "Valores inválidos." };
+  const total = totalGasto(e);
+  if (total <= 0) return { ok: false, error: "El total a pagar debe ser mayor que cero." };
+
+  // Pago de contado desde tesorería.
+  const cuenta = e.estado === "pagado" && e.cuenta_pago_id ? await prisma.cuentaTesoreria.findUnique({ where: { id: e.cuenta_pago_id } }) : null;
+  if (e.cuenta_pago_id && e.estado === "pagado") {
+    if (!cuenta?.activo) return { ok: false, error: "La cuenta de pago no existe o está inactiva." };
+    if (e.fecha_gasto > fechaBogota()) return { ok: false, error: "Una factura pagada no puede tener fecha futura." };
+    if (e.fecha_gasto < cuenta.fecha_inicial.toISOString().slice(0, 10)) return { ok: false, error: `La cuenta ${cuenta.nombre} lleva saldo desde el ${cuenta.fecha_inicial.toISOString().slice(0, 10)}.` };
+  }
+
   let proveedor_id: string | null = null;
+  let proveedor_nombre = "";
   if (e.proveedor_nombre?.trim()) {
-    const nombre = e.proveedor_nombre.trim();
+    const nombre = e.proveedor_nombre.trim().toUpperCase();
+    proveedor_nombre = nombre;
     const existente = await prisma.proveedor.findFirst({ where: { nombre } });
     proveedor_id = existente
       ? existente.id
-      : (await prisma.proveedor.create({ data: { nombre, nit_cedula: e.proveedor_nit?.trim() || null, creado_por: s.id } })).id;
+      : (await prisma.proveedor.create({ data: { nombre, nit_cedula: e.proveedor_nit?.trim() || null, concepto_retencion_id: e.concepto_retefuente_id || null, creado_por: s.id } })).id;
+    // El concepto de retención escogido queda como el del proveedor si no tenía.
+    if (existente && !existente.concepto_retencion_id && e.concepto_retefuente_id) {
+      await prisma.proveedor.update({ where: { id: existente.id }, data: { concepto_retencion_id: e.concepto_retefuente_id, actualizado_por: s.id } });
+    }
   }
 
-  const total = totalGasto(e);
-  await prisma.gasto.create({
+  const g = await prisma.$transaction(async (tx) => {
+  const creado = await tx.gasto.create({
     data: {
       rubro_gasto_id: e.rubro_gasto_id,
       proveedor_id,
@@ -71,17 +102,31 @@ export async function crearGasto(e: EntradaGasto): Promise<ResultadoGasto> {
       reteica: e.reteica || 0,
       otras_retenciones: e.otras_retenciones || 0,
       total,
-      estado: e.estado,
-      medio_pago_id: e.estado === "pagado" ? e.medio_pago_id ?? null : null,
-      pagado_en: e.estado === "pagado" ? new Date() : null,
+      // Con cuenta de tesorería, el pago la deja "pagado" (registrarPagoTx); si no, como antes.
+      estado: cuenta ? "pendiente" : e.estado,
+      medio_pago_id: e.estado === "pagado" && !cuenta ? e.medio_pago_id ?? null : null,
+      pagado_en: e.estado === "pagado" && !cuenta ? new Date() : null,
+      numero_factura: e.numero_factura?.trim() || null,
+      fecha_vencimiento: e.estado === "pendiente" ? new Date(`${e.fecha_vencimiento || e.fecha_gasto}T00:00:00Z`) : null,
+      concepto_retefuente_id: e.retefuente ? e.concepto_retefuente_id || null : null,
+      concepto_reteica_id: e.reteica ? e.concepto_reteica_id || null : null,
       soporte_archivo: e.soporte_archivo?.trim() || null,
       area_id,
       solicitante_id,
       creado_por: s.id,
     },
   });
+  if (cuenta) {
+    await registrarPagoTx(tx, {
+      gastoId: creado.id, cuentaId: cuenta.id, fecha: e.fecha_gasto, valor: total, usuarioId: s.id, saldoAntes: total,
+      proveedor: proveedor_nombre, descripcion: e.descripcion.trim(), numero: e.numero_factura?.trim() || null,
+    });
+  }
+  return creado;
+  });
+  await registrarAuditoria({ usuario_id: s.id, entidad: "gasto", entidad_id: g.id, accion: "crear", datos_despues: { total, estado: e.estado, cuenta: cuenta?.nombre ?? null } });
 
-  revalidatePath("/admin/gastos");
+  ["/admin/gastos", "/admin/cxp", "/admin/egresos", "/admin/tesoreria"].forEach((r) => revalidatePath(r));
   return { ok: true };
 }
 

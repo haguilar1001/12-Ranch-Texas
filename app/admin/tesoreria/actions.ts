@@ -11,6 +11,7 @@ import {
   type EntradaCuenta, type EntradaMovimiento, type EntradaTraslado,
 } from "@/lib/tesoreria/tesoreria";
 import { dia } from "@/lib/tesoreria/tesoreria-bd";
+import { anularPagoTx } from "@/lib/cxp/pagar-bd";
 
 export interface Resultado { ok: boolean; error?: string; n?: number }
 
@@ -129,6 +130,15 @@ export async function anularMovimiento(id: string, motivo: string): Promise<Resu
   const m = await prisma.movimientoTesoreria.findUnique({ where: { id } });
   if (!m) return { ok: false, error: "No existe." };
   if (m.anulado) return { ok: false, error: "Ya estaba anulado." };
+  // Un pago a proveedor se anula con su pago: la factura vuelve a quedar por pagar.
+  const pago = await prisma.pagoProveedor.findUnique({ where: { movimiento_tesoreria_id: id } });
+  if (pago) {
+    await prisma.$transaction((tx) => anularPagoTx(tx, pago.id, motivo.trim(), s.id));
+    await registrarAuditoria({ usuario_id: s.id, entidad: "pago_proveedor", entidad_id: pago.id, accion: "anular", datos_antes: { valor: pago.valor, factura: pago.gasto_id }, datos_despues: { motivo: motivo.trim() } });
+    refrescar();
+    revalidatePath("/admin/cxp");
+    return { ok: true, n: 1 };
+  }
   // La venta electrónica y su comisión del mismo día también van juntas.
   const where = m.traslado_id
     ? { traslado_id: m.traslado_id }

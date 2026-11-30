@@ -106,7 +106,7 @@ export async function TableroEgresos() {
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Kpi titulo="Egresos del parque (mes)" valor={formatearCOP(d.total)} sub={`${d.n} registro(s) · granja aparte ${formatearCOP(d.granja)}`} />
         <Kpi titulo="Recaudos de caja (mes)" valor={formatearCOP(d.recaudos.total)} sub={`${d.recaudos.n} entregas de efectivo · no son gasto`} />
-        <Kpi titulo="Por pagar" valor={formatearCOP(d.pendientes.total)} sub={`${d.pendientes.n} factura(s) pendientes`} alerta={d.pendientes.n > 0} />
+        <Kpi titulo="Por pagar (saldo)" valor={formatearCOP(d.pendientes.total)} sub={`${d.pendientes.n} factura(s) pendientes`} alerta={d.pendientes.n > 0} />
         <Kpi titulo="Rubro más alto" valor={d.porGrupo[0] ? formatearCOP(d.porGrupo[0].valor) : "—"} sub={d.porGrupo[0]?.grupo ?? "Sin egresos"} />
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
