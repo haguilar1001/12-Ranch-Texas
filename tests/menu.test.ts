@@ -12,7 +12,7 @@ const hrefs = (rol: string) => construirMenu(rol).flatMap((s) => (s.href ? [s.hr
 describe("menú lateral", () => {
   it("administrador ve las 11 secciones en el orden acordado", () => {
     expect(ids("administrador")).toEqual([
-      "inicio", "taquilla", "ventas", "egresos", "resultados", "equipos", "animales", "vehiculos", "personal", "parametros", "configuracion",
+      "inicio", "taquilla", "ventas", "egresos", "tesoreria", "resultados", "equipos", "animales", "vehiculos", "personal", "parametros", "configuracion",
     ]);
   });
 

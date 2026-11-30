@@ -403,9 +403,15 @@ model MedioPago {
   orden          Int     @default(0)
   activo         Boolean @default(true)
 
-  pagos       VentaPago[]
-  movimientos MovimientoCaja[]
-  gastos      Gasto[]
+  /// A qué cuenta de tesorería llega la plata de este medio (tarjetas, transferencia, Nequi…).
+  /// Sin cuenta, sus ventas no aparecen por recibir en Tesorería (ej. bonos o prepagados).
+  cuenta_tesoreria_id String?
+  cuenta_tesoreria    CuentaTesoreria? @relation(fields: [cuenta_tesoreria_id], references: [id])
+
+  pagos                 VentaPago[]
+  movimientos           MovimientoCaja[]
+  gastos                Gasto[]
+  movimientos_tesoreria MovimientoTesoreria[]
 
   creado_en       DateTime @default(now())
   creado_por      String?
@@ -2331,4 +2337,105 @@ model SeguimientoTratamiento {
 
   @@index([tratamiento_id])
   @@map("seguimientos_tratamiento")
+}
+
+// ------------------------- TESORERÍA -------------------------
+// Dónde está la plata del parque fuera de las taquillas: caja general (oficina), bancos, billeteras
+// (Nequi/Daviplata) y caja menor. Cada cuenta tiene un saldo inicial a una fecha y desde ahí su
+// saldo se CALCULA con los movimientos (nunca se escribe a mano: para corregir, un ajuste).
+// Nada se borra: un movimiento se anula con motivo; un traslado son dos movimientos con el mismo
+// traslado_id (salida de una cuenta, entrada a la otra) y se anulan juntos.
+
+enum TipoCuentaTesoreria {
+  caja_general
+  banco
+  billetera
+  caja_menor
+}
+
+enum TipoMovTesoreria {
+  ingreso
+  egreso
+}
+
+enum CategoriaMovTesoreria {
+  recaudo_taquilla // efectivo de las taquillas que llega a la oficina
+  venta_electronica // tarjetas, transferencias, Nequi… de la taquilla que llegan a la cuenta
+  comision_bancaria // lo que se queda el banco o el datáfono
+  venta_otra // ventas fuera de taquilla
+  abono_cliente // cuentas por cobrar (etapa 3)
+  pago_proveedor // cuentas por pagar (etapa 2)
+  gasto
+  traslado
+  aporte_socio
+  ajuste
+  otro
+}
+
+model CuentaTesoreria {
+  id            String              @id @default(uuid())
+  nombre        String
+  tipo          TipoCuentaTesoreria
+  /// Banco o billetera (BANCOLOMBIA, NEQUI…).
+  entidad       String?
+  /// Número o últimos dígitos, para reconocerla.
+  numero        String?
+  saldo_inicial Int                 @default(0)
+  /// Fecha del saldo inicial: los movimientos cuentan desde ese día.
+  fecha_inicial DateTime            @db.Date
+  /// Caja menor: valor del fondo fijo.
+  fondo_fijo    Int?
+  observaciones String?
+  orden         Int                 @default(0)
+  activo        Boolean             @default(true)
+
+  movimientos MovimientoTesoreria[]
+  medios_pago MedioPago[]
+
+  creado_en       DateTime @default(now())
+  creado_por      String?
+  actualizado_en  DateTime @updatedAt
+  actualizado_por String?
+
+  @@map("cuentas_tesoreria")
+}
+
+model MovimientoTesoreria {
+  id         String                @id @default(uuid())
+  cuenta_id  String
+  tipo       TipoMovTesoreria
+  categoria  CategoriaMovTesoreria
+  fecha      DateTime              @db.Date
+  /// COP entero, siempre positivo; el tipo dice si suma o resta.
+  valor      Int
+  concepto   String
+  tercero    String?
+  referencia String?
+
+  /// Las dos patas de un traslado comparten este id.
+  traslado_id        String?
+  /// Recaudo de taquilla recibido (egreso de caja de clase recaudo). Único entre los no anulados.
+  movimiento_caja_id String?
+  /// Venta electrónica recibida: medio de pago y día de la venta. Único entre los no anulados.
+  medio_pago_id      String?
+  dia_venta          DateTime? @db.Date
+
+  anulado          Boolean   @default(false)
+  motivo_anulacion String?
+  anulado_por      String?
+  anulado_en       DateTime?
+
+  cuenta     CuentaTesoreria @relation(fields: [cuenta_id], references: [id])
+  medio_pago MedioPago?      @relation(fields: [medio_pago_id], references: [id])
+
+  creado_en       DateTime @default(now())
+  creado_por      String?
+  actualizado_en  DateTime @updatedAt
+  actualizado_por String?
+
+  @@index([cuenta_id, fecha])
+  @@index([traslado_id])
+  @@index([movimiento_caja_id])
+  @@index([medio_pago_id, dia_venta])
+  @@map("movimientos_tesoreria")
 }

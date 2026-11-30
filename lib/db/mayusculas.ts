@@ -53,6 +53,8 @@ export const CAMPOS_MAYUSCULAS: Record<string, readonly string[]> = {
   RubroGasto: ["nombre"],
   Gasto: ["descripcion"],
   VentaOtra: ["linea", "descripcion", "motivo_anulacion"],
+  CuentaTesoreria: ["nombre", "entidad", "observaciones"],
+  MovimientoTesoreria: ["concepto", "tercero", "referencia", "motivo_anulacion"],
   GastoRecurrente: ["descripcion"],
   AreaTrabajo: ["nombre", "descripcion"],
   Cargo: ["nombre"],
