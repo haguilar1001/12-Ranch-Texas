@@ -19,7 +19,7 @@ export default async function AppShell({ children }: { children: ReactNode }) {
   const colapsado = (await cookies()).get("menu_colapsado")?.value === "1";
 
   return (
-    <MenuLateral secciones={construirMenu(s.rol)} usuario={{ nombre: s.nombre, rol: s.rol }} colapsadoInicial={colapsado}>
+    <MenuLateral secciones={construirMenu(s.rol, s.opciones)} usuario={{ nombre: s.nombre, rol: s.rol }} colapsadoInicial={colapsado}>
       {children}
     </MenuLateral>
   );

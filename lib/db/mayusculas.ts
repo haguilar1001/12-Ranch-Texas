@@ -18,6 +18,7 @@
 /** Campos de texto escrito por personas, por modelo de Prisma. */
 export const CAMPOS_MAYUSCULAS: Record<string, readonly string[]> = {
   Usuario: ["nombre"],
+  Perfil: ["nombre", "descripcion"],
   Caja: ["nombre", "ubicacion"],
   TurnoCaja: ["observacion_cierre"],
   MovimientoCaja: ["concepto", "referencia", "tercero"],

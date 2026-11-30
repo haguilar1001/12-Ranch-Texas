@@ -1,27 +1,34 @@
-import { tieneRol, puedeOperarGranja, puedeConducir } from "./auth/sesion";
+import { tieneRol, puedeOperarGranja, puedeConducir } from "./auth/roles";
 import type { SeccionMenu } from "./menu-activo";
 
 export type { EnlaceMenu, GrupoMenu, SeccionMenu } from "./menu-activo";
 
-// Menú lateral de la app. Una sola definición para escritorio y celular.
+// Menú lateral de la app. Una sola definición para escritorio y celular, y es también el
+// catálogo de opciones que se marcan con chulo en cada PERFIL (Configuración → Perfiles).
 //
 // Orden pensado por el NEGOCIO: Inicio (tableros) → lo que entra (taquilla, ventas) → lo que sale
 // (egresos) → cómo vamos (resultados) → la operación (equipos, granja, vehículos) → la gente
 // (personal y control) → lo que se toca poco (parámetros del negocio y configuración del sistema).
-// Cada enlace lleva su permiso; una sección o grupo que queda vacío no se muestra.
+// Cada enlace lleva el NIVEL mínimo que necesita (las páginas lo vuelven a exigir); una sección o
+// grupo que queda vacío no se muestra.
 
-type Fila = [icono: string, label: string, href: string, desc: string, ver: boolean];
+/** Nivel mínimo para usar una opción: recibe el rol y dice si alcanza. */
+export type Requisito = (rol: string) => boolean;
+type Fila = [icono: string, label: string, href: string, desc: string, req: Requisito];
+interface SeccionDef { id: string; icono: string; label: string; href?: string; grupos?: { titulo?: string; filas: Fila[] }[] }
 
-export function construirMenu(rol: string): SeccionMenu[] {
-  const cajero = tieneRol(rol, "cajero");
-  const control = tieneRol(rol, "control_acceso");
-  const consulta = tieneRol(rol, "consulta");
-  const supervisor = tieneRol(rol, "supervisor");
-  const admin = tieneRol(rol, "administrador");
-  const granja = puedeOperarGranja(rol);
-  const chofer = puedeConducir(rol);
+function definicionMenu(): SeccionDef[] {
+  const cajero: Requisito = (r) => tieneRol(r, "cajero");
+  const control: Requisito = (r) => tieneRol(r, "control_acceso");
+  const consulta: Requisito = (r) => tieneRol(r, "consulta");
+  const supervisor: Requisito = (r) => tieneRol(r, "supervisor");
+  const admin: Requisito = (r) => tieneRol(r, "administrador");
+  const granja: Requisito = puedeOperarGranja;
+  const chofer: Requisito = puedeConducir;
+  const todos: Requisito = () => true;
+  const consultaOGranja: Requisito = (r) => consulta(r) || granja(r);
 
-  const definicion: { id: string; icono: string; label: string; href?: string; grupos?: { titulo?: string; filas: Fila[] }[] }[] = [
+  return [
     { id: "inicio", icono: "🏠", label: "Inicio", href: "/" },
     {
       id: "taquilla",
@@ -147,7 +154,7 @@ export function construirMenu(rol: string): SeccionMenu[] {
           filas: [
             ["🛠️", "Tablero de mantenimiento", "/admin/equipos/mantenimiento", "Fallas, preventivos, órdenes e indicadores", supervisor],
             ["🗓️", "Planes preventivos", "/admin/equipos/planes", "Qué se hace y cada cuánto", supervisor],
-            ["⚠️", "Reportar falla", "/reportar-falla", "Un equipo no funciona bien", true],
+            ["⚠️", "Reportar falla", "/reportar-falla", "Un equipo no funciona bien", todos],
           ],
         },
         {
@@ -196,7 +203,7 @@ export function construirMenu(rol: string): SeccionMenu[] {
           filas: [
             ["🐴", "Equipos de la granja", "/admin/equipos?tab=inventario&area=GRANJA,CABALLOS,VETERINARIA", "Sillas, frenos, herramientas y maquinaria de la granja, con su mantenimiento", supervisor],
             ["🍽️", "Costo de alimentación", "/admin/reportes/alimentacion", "Costo del mes por categoría", consulta],
-            ["📦", "Inventarios para imprimir", "/admin/reportes/inventarios", "Animales, alimentos, dietas y equipos en PDF", consulta || granja],
+            ["📦", "Inventarios para imprimir", "/admin/reportes/inventarios", "Animales, alimentos, dietas y equipos en PDF", consultaOGranja],
           ],
         },
       ],
@@ -267,7 +274,8 @@ export function construirMenu(rol: string): SeccionMenu[] {
       grupos: [
         {
           filas: [
-            ["👤", "Usuarios y perfiles", "/admin/usuarios", "Crear, activar y resetear clave", admin],
+            ["👤", "Usuarios", "/admin/usuarios", "Crear, activar, asignar perfil y resetear clave", admin],
+            ["🛡️", "Perfiles", "/admin/usuarios/perfiles", "Qué opciones del menú tiene cada perfil", admin],
             ["⬆️", "Subir archivos", "/admin/subir", "Cargar desde Excel: equipos, proveedores, materias primas, rubros, insumos…", supervisor],
             ["📤", "Archivos de contabilidad", "/admin/archivos", "Estados de resultados, venta por mes, histórico y presupuesto", admin],
             ["🖨️", "Diagnóstico de impresora", "/admin/impresora", "Probar la Zebra", supervisor],
@@ -277,7 +285,15 @@ export function construirMenu(rol: string): SeccionMenu[] {
     },
   ];
 
-  return definicion
+}
+
+/**
+ * Menú de un usuario. Sin perfil (`opciones` null) manda el nivel, como siempre; con perfil, salen
+ * solo las opciones marcadas con chulo (y que su nivel alcance).
+ */
+export function construirMenu(rol: string, opciones: string[] | null = null): SeccionMenu[] {
+  const marcadas = opciones ? new Set(opciones) : null;
+  return definicionMenu()
     .map((s) => ({
       id: s.id,
       icono: s.icono,
@@ -286,9 +302,22 @@ export function construirMenu(rol: string): SeccionMenu[] {
       grupos: s.grupos
         ?.map((g) => ({
           titulo: g.titulo,
-          enlaces: g.filas.filter(([, , , , ver]) => ver).map(([icono, label, href, desc]) => ({ icono, label, href, desc })),
+          enlaces: g.filas.filter(([, , href, , req]) => req(rol) && (!marcadas || marcadas.has(href))).map(([icono, label, href, desc]) => ({ icono, label, href, desc })),
         }))
         .filter((g) => g.enlaces.length > 0),
     }))
     .filter((s) => s.href || (s.grupos && s.grupos.length > 0));
+}
+
+export interface OpcionCatalogo { icono: string; label: string; href: string; desc: string; req: Requisito }
+export interface SeccionCatalogo { id: string; icono: string; label: string; grupos: { titulo?: string; opciones: OpcionCatalogo[] }[] }
+
+/** Todas las opciones del menú (sin Inicio, que lo tiene todo el mundo), para marcarlas en un perfil. */
+export function catalogoOpciones(): SeccionCatalogo[] {
+  return definicionMenu()
+    .filter((s) => s.grupos)
+    .map((s) => ({
+      id: s.id, icono: s.icono, label: s.label,
+      grupos: s.grupos!.map((g) => ({ titulo: g.titulo, opciones: g.filas.map(([icono, label, href, desc, req]) => ({ icono, label, href, desc, req })) })),
+    }));
 }

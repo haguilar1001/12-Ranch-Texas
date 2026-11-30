@@ -1,5 +1,11 @@
-import { cookies } from "next/headers";
+import { cache } from "react";
+import { cookies, headers } from "next/headers";
+import { redirect } from "next/navigation";
+import { prisma } from "@/lib/db";
+import { puedeEntrar } from "@/lib/perfiles";
 import { crearToken, leerToken, type SesionUsuario } from "./session";
+
+export { JERARQUIA, tieneRol, puedeOperarGranja, puedeConducir } from "./roles";
 
 // Helpers de sesión sobre cookie httpOnly (lado servidor).
 const COOKIE = "rt_sesion";
@@ -21,39 +27,32 @@ export async function limpiarSesion(): Promise<void> {
   (await cookies()).delete(COOKIE);
 }
 
-export async function obtenerSesion(): Promise<SesionUsuario | null> {
+export interface Sesion extends SesionUsuario {
+  /** Opciones del menú que su perfil tiene marcadas (null = sin perfil: manda solo el rol). */
+  opciones: string[] | null;
+}
+
+/**
+ * Sesión del usuario. El nombre, el nivel (rol) y el perfil se leen FRESCOS de la base en cada
+ * petición: si el administrador cambia un perfil o desactiva a alguien, aplica de una vez, sin
+ * esperar a que se le venza la sesión.
+ *
+ * Además es la puerta de los perfiles: el middleware le pasa la ruta pedida (x-ruta) y, si esa
+ * ruta es de una opción del menú que el perfil no tiene marcada, lo manda a /sin-acceso. Así
+ * cubre páginas y server actions (que se envían a la ruta de su página) sin tocar cada una.
+ */
+export const obtenerSesion = cache(async (): Promise<Sesion | null> => {
   const c = (await cookies()).get(COOKIE);
   if (!c) return null;
-  return leerToken(c.value);
-}
-
-// `granja` y `chofer` van por DEBAJO de consulta a propósito: ni el operario de granja
-// ni el chofer deben ver ventas, caja ni gastos. Su acceso a su módulo (Animales /
-// Control Vehículo) se concede aparte, con `puedeOperarGranja` / `puedeConducir`, no
-// por nivel jerárquico.
-const JERARQUIA = ["granja", "chofer", "consulta", "control_acceso", "cajero", "supervisor", "administrador"];
-
-/** ¿El rol tiene al menos el nivel requerido? (administrador incluye todo). */
-export function tieneRol(rol: string, minimo: string): boolean {
-  const a = JERARQUIA.indexOf(rol);
-  const b = JERARQUIA.indexOf(minimo);
-  return a >= 0 && b >= 0 && a >= b;
-}
-
-/**
- * ¿Puede operar el módulo de Animales (alimentar, trasladar, ajustar el censo)?
- * El operario de granja sí; de los demás roles, solo supervisor hacia arriba.
- * Los MAESTROS (recintos, alimentos, dieta) siguen siendo de supervisor.
- */
-export function puedeOperarGranja(rol: string): boolean {
-  return rol === "granja" || tieneRol(rol, "supervisor");
-}
-
-/**
- * ¿Puede ver y cerrar SUS PROPIOS viajes en Control Vehículo? El chofer sí; de los
- * demás roles, solo supervisor hacia arriba (para poder revisar/ayudar si hace falta).
- * Solicitar y aprobar una solicitud es otro permiso (`tieneRol(rol, "supervisor")`).
- */
-export function puedeConducir(rol: string): boolean {
-  return rol === "chofer" || tieneRol(rol, "supervisor");
-}
+  const t = await leerToken(c.value);
+  if (!t) return null;
+  const u = await prisma.usuario.findUnique({
+    where: { id: t.id },
+    select: { nombre: true, usuario: true, rol: true, activo: true, perfil: { select: { opciones: true } } },
+  });
+  if (!u || !u.activo) return null;
+  const opciones = u.perfil?.opciones ?? null;
+  const ruta = (await headers()).get("x-ruta");
+  if (ruta && opciones && !puedeEntrar(ruta, opciones)) redirect(`/sin-acceso?ruta=${encodeURIComponent(ruta)}`);
+  return { id: t.id, usuario: u.usuario, nombre: u.nombre, rol: u.rol, opciones };
+});

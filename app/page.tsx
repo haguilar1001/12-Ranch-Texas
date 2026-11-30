@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { obtenerSesion, tieneRol, puedeOperarGranja, puedeConducir } from "@/lib/auth/sesion";
 import { datosInicio } from "@/lib/inicio";
+import { catalogoOpciones } from "@/lib/menu";
 import { variacionPct } from "@/lib/reportes/util";
 import { formatearCOP, formatearMiles } from "@/lib/dinero/cop";
 import { fechaBogota } from "@/lib/tiempo";
@@ -56,15 +57,22 @@ function Tarjeta({ titulo, conclusion, enlace, children }: { titulo: string; con
 
 type Pestana = "general" | "taquilla" | "ventas" | "egresos" | "equipos" | "granja";
 
-/** Pestañas del Inicio que puede ver cada rol. */
-function pestanasDe(rol: string): { id: Pestana; label: string }[] {
+/** ¿El perfil tiene marcada alguna opción de esa sección del menú? (sin perfil, sí). */
+function tieneSeccion(opciones: string[] | null, seccion: string): boolean {
+  if (!opciones) return true;
+  const s = catalogoOpciones().find((x) => x.id === seccion);
+  return !!s?.grupos.some((g) => g.opciones.some((o) => opciones.includes(o.href)));
+}
+
+/** Pestañas del Inicio que puede ver cada rol (y, si tiene perfil, solo de las secciones que tiene). */
+function pestanasDe(rol: string, opciones: string[] | null): { id: Pestana; label: string }[] {
   const todas: [Pestana, string, boolean][] = [
     ["general", "🏠 General", true],
-    ["taquilla", "🎟️ Taquilla", tieneRol(rol, "consulta")],
-    ["ventas", "💵 Ventas", tieneRol(rol, "consulta")],
-    ["egresos", "💸 Egresos", tieneRol(rol, "consulta")],
-    ["equipos", "🔧 Equipos", tieneRol(rol, "supervisor")],
-    ["granja", "🐄 Granja", puedeOperarGranja(rol)],
+    ["taquilla", "🎟️ Taquilla", tieneRol(rol, "consulta") && tieneSeccion(opciones, "taquilla")],
+    ["ventas", "💵 Ventas", tieneRol(rol, "consulta") && tieneSeccion(opciones, "ventas")],
+    ["egresos", "💸 Egresos", tieneRol(rol, "consulta") && tieneSeccion(opciones, "egresos")],
+    ["equipos", "🔧 Equipos", tieneRol(rol, "supervisor") && tieneSeccion(opciones, "equipos")],
+    ["granja", "🐄 Granja", puedeOperarGranja(rol) && tieneSeccion(opciones, "animales")],
   ];
   return todas.filter(([, , ver]) => ver).map(([id, label]) => ({ id, label }));
 }
@@ -104,12 +112,12 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
   }
 
   const permisos = {
-    cifras: tieneRol(s.rol, "consulta"),
-    animales: puedeOperarGranja(s.rol),
-    equipos: tieneRol(s.rol, "supervisor"),
-    vehiculos: tieneRol(s.rol, "supervisor"),
+    cifras: tieneRol(s.rol, "consulta") && ["taquilla", "ventas", "resultados"].some((x) => tieneSeccion(s.opciones, x)),
+    animales: puedeOperarGranja(s.rol) && tieneSeccion(s.opciones, "animales"),
+    equipos: tieneRol(s.rol, "supervisor") && tieneSeccion(s.opciones, "equipos"),
+    vehiculos: tieneRol(s.rol, "supervisor") && tieneSeccion(s.opciones, "vehiculos"),
   };
-  const lista = pestanasDe(s.rol);
+  const lista = pestanasDe(s.rol, s.opciones);
   const tab: Pestana = lista.some((p) => p.id === sp.tab) ? (sp.tab as Pestana) : "general";
   const saludo = (
     <header className="mb-3">
@@ -141,7 +149,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
     ["🐄", "Alimentación", "/admin/animales?tab=bitacora", puedeOperarGranja(s.rol)],
     ["⚠️", "Reportar falla", "/reportar-falla", true],
     ["🚗", "Mis viajes", "/vehiculos/mis-viajes", puedeConducir(s.rol) && !tieneRol(s.rol, "supervisor")],
-  ] as [string, string, string, boolean][]).filter((a) => a[3]);
+  ] as [string, string, string, boolean][]).filter((a) => a[3] && (!s.opciones || s.opciones.includes(a[2])));
 
   const comp = d.comparativo;
   const varAnio = comp ? variacionPct(comp.totalActual, comp.totalAnterior) : null;

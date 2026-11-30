@@ -118,6 +118,9 @@ model Usuario {
   rol            Rol
   activo         Boolean   @default(true)
   ultimo_ingreso DateTime?
+  /// Perfil: qué opciones del menú tiene. `rol` es su nivel y se copia del perfil al asignarlo.
+  perfil_id      String?
+  perfil         Perfil?   @relation(fields: [perfil_id], references: [id])
 
   turnos TurnoCaja[]
   ventas Venta[]
@@ -131,6 +134,27 @@ model Usuario {
   actualizado_por String?
 
   @@map("usuarios")
+}
+
+/// Perfil de acceso: opciones del menú marcadas con chulo + nivel de autorización.
+model Perfil {
+  id          String   @id @default(uuid())
+  nombre      String   @unique
+  descripcion String?
+  /// Nivel de autorización (lo que puede hacer dentro de las páginas). Nunca por debajo de lo que piden las opciones.
+  nivel       Rol
+  /// hrefs del menú marcados (lib/menu.ts).
+  opciones    String[]
+  activo      Boolean  @default(true)
+
+  usuarios Usuario[]
+
+  creado_en       DateTime @default(now())
+  creado_por      String?
+  actualizado_en  DateTime @updatedAt
+  actualizado_por String?
+
+  @@map("perfiles")
 }
 
 model Caja {
