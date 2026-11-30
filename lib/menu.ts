@@ -101,6 +101,7 @@ export function construirMenu(rol: string): SeccionMenu[] {
             ["💰", "Saldos y cuentas", "/admin/tesoreria", "Cuánta plata hay en caja general, bancos, Nequi y caja menor", supervisor],
             ["📥", "Recibir de la taquilla", "/admin/tesoreria/recibir", "Recaudos en efectivo y ventas con tarjeta o transferencia", supervisor],
             ["📒", "Movimientos y extractos", "/admin/tesoreria/movimientos", "Ingresos, egresos y traslados de cada cuenta", supervisor],
+            ["🌊", "Flujo de caja", "/admin/tesoreria/flujo", "Lo que entró y salió por semana, y lo que viene", consulta],
           ],
         },
         {
