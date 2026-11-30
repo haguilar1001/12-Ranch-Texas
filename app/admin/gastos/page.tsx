@@ -25,7 +25,7 @@ export default async function GastosPage() {
       include: { rubro: true, proveedor: true, area: { select: { nombre: true } }, solicitante: { select: { nombre: true } } },
     }),
     prisma.areaTrabajo.findMany({ where: { activo: true }, select: { id: true, nombre: true }, orderBy: { nombre: "asc" } }),
-    prisma.empleado.findMany({ where: { activo: true }, select: { id: true, nombre: true, area_id: true }, orderBy: { nombre: "asc" } }),
+    prisma.empleado.findMany({ where: { activo: true, vinculo: "fijo" }, select: { id: true, nombre: true, area_id: true }, orderBy: { nombre: "asc" } }),
     prisma.proveedor.findMany({ where: { activo: true }, select: { nombre: true, nit_cedula: true, condiciones_pago: true, concepto_retencion_id: true }, orderBy: { nombre: "asc" } }),
     conceptosRetencion(),
     valorUvt(Number(hoy.slice(0, 4))),

@@ -31,7 +31,7 @@ export default async function EquiposPage({ searchParams }: { searchParams: Prom
     }),
     prisma.categoriaEquipo.findMany({ orderBy: [{ activo: "desc" }, { nombre: "asc" }], include: { _count: { select: { equipos: { where: { activo: true, cantidad: { gt: 0 } } } } } } }),
     prisma.areaTrabajo.findMany({ where: { activo: true }, select: { id: true, nombre: true }, orderBy: { nombre: "asc" } }),
-    prisma.empleado.findMany({ where: { activo: true }, select: { id: true, nombre: true }, orderBy: { nombre: "asc" } }),
+    prisma.empleado.findMany({ where: { activo: true, vinculo: "fijo" }, select: { id: true, nombre: true }, orderBy: { nombre: "asc" } }),
     prisma.proveedor.findMany({ where: { activo: true }, select: { id: true, nombre: true }, orderBy: { nombre: "asc" } }),
     prisma.movimientoEquipo.findMany({
       orderBy: [{ fecha: "desc" }, { creado_en: "desc" }],

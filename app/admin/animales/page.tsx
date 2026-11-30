@@ -51,7 +51,7 @@ export default async function AnimalesPage({ searchParams }: { searchParams: Pro
         recinto: { select: { nombre: true } },
       },
     }),
-    prisma.empleado.findMany({ where: { activo: true }, select: { id: true, nombre: true }, orderBy: { nombre: "asc" } }),
+    prisma.empleado.findMany({ where: { activo: true, vinculo: "fijo" }, select: { id: true, nombre: true }, orderBy: { nombre: "asc" } }),
     prisma.compraAlimento.findMany({
       orderBy: [{ fecha_compra: "desc" }, { creado_en: "desc" }],
       take: 50,

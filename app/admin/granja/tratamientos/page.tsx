@@ -19,7 +19,7 @@ export default async function TratamientosPage() {
       select: { id: true, nombre: true, codigo: true, cantidad: true, estado: true, categoria: { select: { nombre: true } } },
       orderBy: [{ categoria: { nombre: "asc" } }, { nombre: "asc" }],
     }),
-    prisma.empleado.findMany({ where: { activo: true }, select: { id: true, nombre: true }, orderBy: { nombre: "asc" } }),
+    prisma.empleado.findMany({ where: { activo: true, vinculo: "fijo" }, select: { id: true, nombre: true }, orderBy: { nombre: "asc" } }),
     prisma.insumoGranja.findMany({ where: { activo: true }, select: { id: true, nombre: true, unidad: true, categoria: true, existencia: true }, orderBy: { nombre: "asc" } }),
     prisma.tratamiento.findMany({
       orderBy: [{ fecha: "desc" }, { creado_en: "desc" }], take: 200,

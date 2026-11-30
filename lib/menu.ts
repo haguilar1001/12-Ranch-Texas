@@ -214,10 +214,19 @@ export function construirMenu(rol: string): SeccionMenu[] {
       grupos: [
         {
           filas: [
-            ["👷", "Personal", "/admin/personal", "Empleados, áreas y costo de nómina", supervisor],
+            ["👷", "Personal fijo", "/admin/personal", "Empleados, áreas y costo de nómina", supervisor],
             ["🙋", "Clientes", "/admin/clientes", "Editar o desactivar un perfil", supervisor],
             ["📈", "Uso de la app", "/admin/actividad", "Quién la usa más, cuántos días y para qué", admin],
             ["🧾", "Trazabilidad", "/admin/actividad/trazabilidad", "Qué se hizo, quién, cuándo y qué cambió", admin],
+          ],
+        },
+        {
+          titulo: "Extras",
+          filas: [
+            ["🗓️", "Jornadas del día", "/admin/personal/extras/jornadas", "Quién trabajó hoy y en qué cargo", supervisor],
+            ["💵", "Semana de extras", "/admin/personal/extras", "Liquidar, pagar y archivos del banco y contabilidad", supervisor],
+            ["🧑‍🔧", "Trabajadores extra", "/admin/personal/extras/trabajadores", "Cédula, banco y cuenta de cada persona", supervisor],
+            ["⚙️", "Tarifas por cargo", "/admin/personal/extras/configuracion", "Tarifa ordinaria y de domingo/festivo", supervisor],
           ],
         },
       ],

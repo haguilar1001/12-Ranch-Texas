@@ -901,6 +901,8 @@ model Gasto {
   /// Conceptos con que la app calculó las retenciones (se pueden ajustar a mano).
   concepto_retefuente_id String?
   concepto_reteica_id    String?
+  /// Gasto generado por una liquidación semanal de extras.
+  liquidacion_extras_id  String?
 
   proveedor   Proveedor?       @relation(fields: [proveedor_id], references: [id])
   rubro       RubroGasto       @relation(fields: [rubro_gasto_id], references: [id])
@@ -913,6 +915,7 @@ model Gasto {
   concepto_retefuente ConceptoRetencion? @relation("ConceptoRetefuente", fields: [concepto_retefuente_id], references: [id])
   concepto_reteica    ConceptoRetencion? @relation("ConceptoReteica", fields: [concepto_reteica_id], references: [id])
   pagos               PagoProveedor[]
+  liquidacion_extras  LiquidacionExtras? @relation(fields: [liquidacion_extras_id], references: [id])
 
   compra_alimento      CompraAlimento? // si el gasto nació de una compra de alimento
   mantenimiento_equipo MantenimientoEquipo? // si el gasto nació de una orden de mantenimiento
@@ -1226,11 +1229,20 @@ enum EstadoEmpleado {
   retirado
 }
 
+/// Fijo = nómina; extra = se le paga por jornada trabajada (Personal y control › Extras).
+enum VinculoEmpleado {
+  fijo
+  extra
+}
+
 model AreaTrabajo {
-  id          String  @id @default(uuid())
-  nombre      String
-  descripcion String?
-  activo      Boolean @default(true)
+  id             String         @id @default(uuid())
+  nombre         String
+  descripcion    String?
+  /// Código del centro de costo en contabilidad (planos de extras).
+  centro_costo   Int?
+  activo         Boolean        @default(true)
+  jornadas_extra JornadaExtra[]
 
   cargos    Cargo[]
   empleados Empleado[]
@@ -1264,28 +1276,43 @@ model Cargo {
 }
 
 model Empleado {
-  id             String         @id @default(uuid())
-  nombre         String
-  tipo_documento String? // CC, CE, PA...
-  documento      String?        @unique
-  cargo_id       String?
-  area_id        String?
-  telefono       String?
-  email          String?
-  fecha_ingreso  DateTime?
-  fecha_retiro   DateTime?
-  estado         EstadoEmpleado @default(activo)
+  id                       String          @id @default(uuid())
+  nombre                   String
+  tipo_documento           String? // CC, CE, PA...
+  documento                String?         @unique
+  cargo_id                 String?
+  area_id                  String?
+  telefono                 String?
+  email                    String?
+  fecha_ingreso            DateTime?
+  fecha_retiro             DateTime?
+  estado                   EstadoEmpleado  @default(activo)
   /// Unidad de negocio de la nómina: Parque o Caballos. No es lo mismo que el área:
   /// alguien de Administración puede estar en la nómina de Caballos.
-  unidad_negocio String?
+  unidad_negocio           String?
+  vinculo                  VinculoEmpleado @default(fijo)
+  municipio                String?
+  direccion                String?
+  /// Pago por transferencia (extras): código de banco ACH (1507 Nequi, 1007 Bancolombia…) y cuenta.
+  banco_codigo             Int?
+  numero_cuenta            String?
+  /// Tipo de transacción del archivo PAB de Bancolombia (37 = ahorros, 27 = corriente).
+  tipo_transaccion         Int?
+  /// Si la cuenta es de otra persona ("cuenta prestada"): nombre y documento del titular.
+  cuenta_titular           String?
+  cuenta_titular_documento String?
+  /// Cargo habitual como extra (se propone al registrar la jornada).
+  cargo_extra_id           String?
   /// Salario base mensual en COP entero. Dato sensible: solo supervisor hacia arriba.
-  salario_base   Int?
-  usuario_id     String? // enlace opcional al Usuario del sistema (login)
-  observaciones  String?
-  activo         Boolean        @default(true)
+  salario_base             Int?
+  usuario_id               String? // enlace opcional al Usuario del sistema (login)
+  observaciones            String?
+  activo                   Boolean         @default(true)
 
-  cargo Cargo?       @relation(fields: [cargo_id], references: [id])
-  area  AreaTrabajo? @relation(fields: [area_id], references: [id])
+  cargo       Cargo?         @relation(fields: [cargo_id], references: [id])
+  area        AreaTrabajo?   @relation(fields: [area_id], references: [id])
+  cargo_extra CargoExtra?    @relation(fields: [cargo_extra_id], references: [id])
+  jornadas    JornadaExtra[]
 
   gastos_solicitados Gasto[]
   equipos_a_cargo    Equipo[]
@@ -2534,4 +2561,124 @@ model PagoProveedor {
 
   @@index([gasto_id])
   @@map("pagos_proveedor")
+}
+
+// ------------------------- EXTRAS (personal por jornada) -------------------------
+// Personas que trabajan por día (extras): cada jornada vale la tarifa de su cargo ese día
+// (ordinaria, o domingo/festivo). Se liquida por semana lunes-domingo: la liquidación crea el
+// gasto (Nómina › Personal extra) y se paga desde Tesorería con el archivo de Bancolombia.
+
+enum TipoDiaExtra {
+  ordinario
+  domingo_festivo
+}
+
+enum EstadoLiquidacionExtras {
+  cerrada
+  pagada
+  anulada
+}
+
+model CargoExtra {
+  id     String  @id @default(uuid())
+  nombre String  @unique
+  orden  Int     @default(0)
+  activo Boolean @default(true)
+
+  tarifas   TarifaCargoExtra[]
+  jornadas  JornadaExtra[]
+  empleados Empleado[]
+
+  creado_en       DateTime @default(now())
+  creado_por      String?
+  actualizado_en  DateTime @updatedAt
+  actualizado_por String?
+
+  @@map("cargos_extra")
+}
+
+/// Tarifas con vigencia: una nueva tarifa es una fila nueva; nunca se sobrescribe.
+model TarifaCargoExtra {
+  id              String   @id @default(uuid())
+  cargo_extra_id  String
+  ordinario       Int
+  domingo_festivo Int
+  vigente_desde   DateTime @db.Date
+
+  cargo CargoExtra @relation(fields: [cargo_extra_id], references: [id])
+
+  creado_en       DateTime @default(now())
+  creado_por      String?
+  actualizado_en  DateTime @updatedAt
+  actualizado_por String?
+
+  @@unique([cargo_extra_id, vigente_desde])
+  @@map("tarifas_cargo_extra")
+}
+
+model JornadaExtra {
+  id             String       @id @default(uuid())
+  fecha          DateTime     @db.Date
+  empleado_id    String
+  cargo_extra_id String
+  area_id        String?
+  tipo_dia       TipoDiaExtra
+  /// Valor de la jornada con la tarifa vigente ese día (queda fijo).
+  valor          Int
+  observacion    String?
+  /// Semana en que se liquidó. Con liquidación ya no se edita.
+  liquidacion_id String?
+  /// "EXCEL-TURNOS" para la historia cargada del Excel.
+  origen         String?
+
+  anulado          Boolean   @default(false)
+  motivo_anulacion String?
+  anulado_por      String?
+  anulado_en       DateTime?
+
+  empleado    Empleado           @relation(fields: [empleado_id], references: [id])
+  cargo       CargoExtra         @relation(fields: [cargo_extra_id], references: [id])
+  area        AreaTrabajo?       @relation(fields: [area_id], references: [id])
+  liquidacion LiquidacionExtras? @relation(fields: [liquidacion_id], references: [id])
+
+  creado_en       DateTime @default(now())
+  creado_por      String?
+  actualizado_en  DateTime @updatedAt
+  actualizado_por String?
+
+  @@index([fecha])
+  @@index([empleado_id, fecha])
+  @@index([liquidacion_id])
+  @@map("jornadas_extra")
+}
+
+model LiquidacionExtras {
+  id         String                  @id @default(uuid())
+  /// Lunes y domingo de la semana.
+  desde      DateTime                @db.Date
+  hasta      DateTime                @db.Date
+  estado     EstadoLiquidacionExtras @default(cerrada)
+  total      Int
+  personas   Int
+  jornadas   Int
+  /// Consecutivos de los comprobantes contables (P-3 causado, L-15 pago).
+  numero_p3  Int?
+  numero_l15 Int?
+  pagada_en  DateTime?               @db.Date
+  origen     String?
+
+  motivo_anulacion String?
+  anulado_por      String?
+  anulado_en       DateTime?
+
+  gastos           Gasto[]
+  jornadas_detalle JornadaExtra[]
+
+  creado_en       DateTime @default(now())
+  creado_por      String?
+  actualizado_en  DateTime @updatedAt
+  actualizado_por String?
+
+  @@index([desde])
+  @@map("liquidaciones_extras")
 }

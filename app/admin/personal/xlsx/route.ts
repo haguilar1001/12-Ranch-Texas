@@ -12,6 +12,7 @@ export async function GET() {
   if (!s || !tieneRol(s.rol, "supervisor")) return new Response("No autorizado", { status: 401 });
 
   const empleados = await prisma.empleado.findMany({
+    where: { vinculo: "fijo" },
     include: { area: { select: { nombre: true } }, cargo: { select: { nombre: true } } },
     orderBy: [{ activo: "desc" }, { nombre: "asc" }],
   });

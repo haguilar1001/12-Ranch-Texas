@@ -19,7 +19,7 @@ export default async function PersonalPage() {
 
   const [empleados, areas, cargos] = await Promise.all([
     prisma.empleado.findMany({
-      where: { activo: true },
+      where: { activo: true, vinculo: "fijo" },
       include: { area: { select: { nombre: true } }, cargo: { select: { nombre: true } } },
       orderBy: { nombre: "asc" },
     }),

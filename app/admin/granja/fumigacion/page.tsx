@@ -14,7 +14,7 @@ export default async function FumigacionPage() {
 
   const [recintos, empleados, insumos, fumigaciones] = await Promise.all([
     prisma.recinto.findMany({ where: { activo: true }, select: { id: true, nombre: true }, orderBy: { nombre: "asc" } }),
-    prisma.empleado.findMany({ where: { activo: true }, select: { id: true, nombre: true }, orderBy: { nombre: "asc" } }),
+    prisma.empleado.findMany({ where: { activo: true, vinculo: "fijo" }, select: { id: true, nombre: true }, orderBy: { nombre: "asc" } }),
     prisma.insumoGranja.findMany({ where: { activo: true }, select: { id: true, nombre: true, unidad: true, categoria: true, existencia: true }, orderBy: [{ categoria: "asc" }, { nombre: "asc" }] }),
     prisma.fumigacion.findMany({
       orderBy: [{ fecha: "desc" }, { creado_en: "desc" }], take: 100,

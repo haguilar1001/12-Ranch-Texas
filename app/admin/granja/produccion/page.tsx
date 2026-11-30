@@ -35,7 +35,7 @@ export default async function ProduccionPage({ searchParams }: { searchParams: P
       orderBy: { fecha_gasto: "desc" },
       select: { id: true, fecha_gasto: true, total: true, descripcion: true, rubro: { select: { nombre: true } } },
     }),
-    prisma.empleado.findMany({ where: { activo: true }, select: { id: true, nombre: true }, orderBy: { nombre: "asc" } }),
+    prisma.empleado.findMany({ where: { activo: true, vinculo: "fijo" }, select: { id: true, nombre: true }, orderBy: { nombre: "asc" } }),
     prisma.movimientoProducto.findFirst({ orderBy: { fecha: "asc" }, select: { fecha: true } }),
   ]);
   const usuarios = new Map((await prisma.usuario.findMany({ select: { id: true, nombre: true } })).map((u) => [u.id, u.nombre]));

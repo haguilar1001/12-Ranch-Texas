@@ -14,7 +14,7 @@ export async function GET() {
   const [grupos, areas, empleados, proveedores] = await Promise.all([
     prisma.categoriaEquipo.findMany({ where: { activo: true }, ...nombres }),
     prisma.areaTrabajo.findMany({ where: { activo: true }, ...nombres }),
-    prisma.empleado.findMany({ where: { activo: true }, ...nombres }),
+    prisma.empleado.findMany({ where: { activo: true, vinculo: "fijo" }, ...nombres }),
     prisma.proveedor.findMany({ where: { activo: true }, ...nombres }),
   ]);
   const n = (xs: { nombre: string }[]) => xs.map((x) => x.nombre);

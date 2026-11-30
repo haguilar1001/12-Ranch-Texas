@@ -552,7 +552,7 @@ async function revisarArchivo(archivo: File) {
   const [grupos, areas, empleados, proveedores, codigos] = await Promise.all([
     prisma.categoriaEquipo.findMany({ where: { activo: true }, select: { id: true, nombre: true } }),
     prisma.areaTrabajo.findMany({ where: { activo: true }, select: { id: true, nombre: true } }),
-    prisma.empleado.findMany({ where: { activo: true }, select: { id: true, nombre: true } }),
+    prisma.empleado.findMany({ where: { activo: true, vinculo: "fijo" }, select: { id: true, nombre: true } }),
     prisma.proveedor.findMany({ where: { activo: true }, select: { id: true, nombre: true } }),
     prisma.equipo.findMany({ where: { activo: true, cantidad: { gt: 0 } }, select: { codigo: true, nombre: true, categoria_id: true, ubicacion: true } }),
   ]);

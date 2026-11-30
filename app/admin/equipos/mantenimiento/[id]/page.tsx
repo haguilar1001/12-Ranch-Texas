@@ -24,7 +24,7 @@ export default async function OrdenPage({ params }: { params: Promise<{ id: stri
   });
   if (!o) notFound();
   const [empleados, proveedores, reporto] = await Promise.all([
-    prisma.empleado.findMany({ where: { activo: true }, select: { id: true, nombre: true }, orderBy: { nombre: "asc" } }),
+    prisma.empleado.findMany({ where: { activo: true, vinculo: "fijo" }, select: { id: true, nombre: true }, orderBy: { nombre: "asc" } }),
     prisma.proveedor.findMany({ where: { activo: true }, select: { nombre: true }, orderBy: { nombre: "asc" } }),
     o.falla?.creado_por ? prisma.usuario.findUnique({ where: { id: o.falla.creado_por }, select: { nombre: true } }) : null,
   ]);
