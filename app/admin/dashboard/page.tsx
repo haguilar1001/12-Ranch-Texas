@@ -5,6 +5,7 @@ import { prisma } from "@/lib/db";
 import { obtenerSesion, tieneRol } from "@/lib/auth/sesion";
 import { indicadoresVentas, ventasPorMes, type FiltrosVentas } from "@/lib/reportes/ventas";
 import { comparativoAnual } from "@/lib/reportes/comparativo";
+import { ventasOtrasSinGranja, ventasOtrasPorMes } from "@/lib/reportes/ventas-otras";
 import { variacionPct, formatearVariacion, formatearPct } from "@/lib/reportes/util";
 import { fechaBogota } from "@/lib/tiempo";
 import { rangoDe } from "../reportes/periodo";
@@ -38,10 +39,14 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const { anio, mes } = periodo;
   const filtros: FiltrosVentas = { cajaId: sp.caja || undefined, cajeroId: sp.cajero || undefined };
 
-  const [ind, comp, porMes, cajas, cajeros] = await Promise.all([
+  // Las ventas fuera de taquilla no tienen caja ni cajero: solo se suman sin esos filtros.
+  const conOtras = !filtros.cajaId && !filtros.cajeroId;
+  const [ind, comp, porMes, otras, otrasMes, cajas, cajeros] = await Promise.all([
     indicadoresVentas(periodo.inicio, periodo.fin, filtros),
     comparativoAnual(anio),
     ventasPorMes(anio, filtros),
+    conOtras ? ventasOtrasSinGranja(periodo.inicio, periodo.fin) : Promise.resolve({ total: 0, porLinea: [] }),
+    conOtras ? ventasOtrasPorMes(anio) : Promise.resolve(new Array(12).fill(0) as number[]),
     prisma.caja.findMany({ where: { activo: true }, orderBy: { nombre: "asc" }, select: { id: true, nombre: true } }),
     prisma.usuario.findMany({ where: { activo: true, rol: { in: ["cajero", "supervisor", "administrador"] } }, orderBy: { nombre: "asc" }, select: { id: true, nombre: true } }),
   ]);
@@ -67,7 +72,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       <p className="mb-2 text-sm capitalize text-ranch-marron/60">{periodo.etiqueta}</p>
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         {/* El rótulo sigue al período: decir "del mes" mirando un día es mentir. */}
-        <Kpi label={periodo.fecha ? "Ingreso del día" : "Ingreso del mes"} valor={formatearCOP(ind.ingreso)} />
+        <Kpi label={periodo.fecha ? "Ingreso del día" : "Ingreso del mes"} valor={formatearCOP(ind.ingreso + otras.total)}
+          sub={conOtras ? `Taquilla ${formatearCOP(ind.ingreso)} · fuera de taquilla ${formatearCOP(otras.total)}` : "Solo taquilla (filtrado por caja o cajero)"} />
         <Kpi label="Entradas" valor={formatearMiles(ind.asistentes)} sub={`${formatearMiles(ind.numVentas)} ventas`} />
         <Kpi label="Ticket promedio" valor={formatearCOP(ind.ticketPromedio)} sub="por entrada" />
         <Kpi label="% cortesías" valor={formatearPct(ind.pctCortesias)} sub={formatearCOP(ind.valorNoCobrado)} />
@@ -75,8 +81,12 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
 
       {/* Tendencia mensual del año (en vivo) */}
       <section className="mb-4 rounded-2xl border-2 border-ranch-marron/15 bg-white p-4">
-        <h2 className="mb-3 font-bold text-ranch-marron">Ventas por mes — {anio} (app)</h2>
-        <Barras datos={porMes.map((v, i) => ({ etiqueta: MESES_ABR[i], valor: v }))} vacio="Aún no hay ventas registradas en la app este año." />
+        <h2 className="mb-1 font-bold text-ranch-marron">Ventas por mes — {anio} (app)</h2>
+        <p className="mb-3 text-xs text-ranch-marron/60">
+          {conOtras ? "Taquilla + ventas fuera de taquilla (arriendos y otras), sin lo de la granja." : "Solo taquilla: las ventas fuera de taquilla no tienen caja ni cajero."}
+          {otras.porLinea.length > 0 && ` Fuera de taquilla en el período: ${otras.porLinea.map((l) => `${l.linea} ${formatearCOP(l.valor)}`).join(" · ")}.`}
+        </p>
+        <Barras datos={porMes.map((v, i) => ({ etiqueta: MESES_ABR[i], valor: v + otrasMes[i] }))} vacio="Aún no hay ventas registradas en la app este año." />
       </section>
 
       <div className="mb-6 grid gap-4 lg:grid-cols-2">
