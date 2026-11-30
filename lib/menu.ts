@@ -201,6 +201,8 @@ export function construirMenu(rol: string): SeccionMenu[] {
           filas: [
             ["👷", "Personal", "/admin/personal", "Empleados, áreas y costo de nómina", supervisor],
             ["🙋", "Clientes", "/admin/clientes", "Editar o desactivar un perfil", supervisor],
+            ["📈", "Uso de la app", "/admin/actividad", "Quién la usa más, cuántos días y para qué", admin],
+            ["🧾", "Trazabilidad", "/admin/actividad/trazabilidad", "Qué se hizo, quién, cuándo y qué cambió", admin],
           ],
         },
       ],

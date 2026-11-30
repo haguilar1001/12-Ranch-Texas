@@ -1,4 +1,4 @@
-import { formatearCOP } from "@/lib/dinero/cop";
+import { formatearCOP, formatearMiles } from "@/lib/dinero/cop";
 import { formatearPct } from "@/lib/reportes/util";
 
 export interface Barra {
@@ -19,7 +19,8 @@ export interface Barra {
  *   · el PORCENTAJE es contra el total, que es lo que significa "participación".
  * Por eso la barra más larga llega al extremo aunque su porcentaje no sea 100%.
  */
-export default function Barras({ datos, vacio = "Sin datos en el periodo." }: { datos: Barra[]; vacio?: string }) {
+/** `formato`: "cop" (por defecto) muestra pesos; "numero", cantidades (registros, personas…). */
+export default function Barras({ datos, vacio = "Sin datos en el periodo.", formato = "cop" }: { datos: Barra[]; vacio?: string; formato?: "cop" | "numero" }) {
   if (datos.length === 0) return <p className="text-sm text-ranch-marron/40">{vacio}</p>;
 
   const max = Math.max(1, ...datos.map((d) => d.valor));
@@ -46,7 +47,7 @@ export default function Barras({ datos, vacio = "Sin datos en el periodo." }: { 
               <div className="h-4 rounded bg-ranch-dorado" style={{ width: `${(d.valor / max) * 100}%` }} />
             </div>
             <span className="w-28 shrink-0 whitespace-nowrap text-right text-xs tabular-nums text-ranch-marron/70">
-              {formatearCOP(d.valor)}
+              {formato === "numero" ? formatearMiles(d.valor) : formatearCOP(d.valor)}
             </span>
             <span className="w-12 shrink-0 whitespace-nowrap text-right text-xs tabular-nums text-ranch-marron/45">
               {parte === null ? "" : formatearPct(parte)}

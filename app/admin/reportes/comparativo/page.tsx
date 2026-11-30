@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import FormularioFiltros from "../FormularioFiltros";
 import { obtenerSesion, tieneRol } from "@/lib/auth/sesion";
 import { comparativoAnual, productosVentaHistorica, resumenAnual } from "@/lib/reportes/comparativo";
+import { granjaApartePorMes } from "@/lib/reportes/ventas-otras";
 import { variacionPct, formatearVariacion } from "@/lib/reportes/util";
 import { formatearCOP } from "@/lib/dinero/cop";
 
@@ -20,7 +21,8 @@ export default async function ComparativoPage({ searchParams }: { searchParams: 
   const aniosDisponibles = resumen.map((r) => r.anio);
   const anio = parseInt(sp.anio ?? String(aniosDisponibles[aniosDisponibles.length - 1] ?? 2026), 10);
 
-  const comp = await comparativoAnual(anio, producto);
+  const [comp, granjaAparte] = await Promise.all([comparativoAnual(anio, producto), granjaApartePorMes(anio)]);
+  const totalGranjaAparte = !producto || producto === "GRANJA" ? granjaAparte.reduce((a, b) => a + b, 0) : 0;
   const max = Math.max(1, ...comp.meses.map((m) => Math.max(m.actual, m.anterior)));
   const totalVar = variacionPct(comp.totalActual, comp.totalAnterior);
   const per = comp.periodo ? ` (${comp.periodo})` : "";
@@ -96,6 +98,7 @@ export default async function ComparativoPage({ searchParams }: { searchParams: 
           </tfoot>
         </table>
         <p className="mt-2 text-xs text-ranch-marron/50">Barra clara = {anio - 1} · barra dorada = {anio} · <Marca /> = ENTRADAS y EVENTOS de ese mes salen de la taquilla en vivo (desde el primer mes completo de taquilla); arriendos y demás líneas salen del histórico y de las ventas cargadas en “Ventas fuera de taquilla”.</p>
+        {totalGranjaAparte > 0 && <p className="mt-1 text-xs text-ranch-marron/60">Aparte, no suma: venta de granja digitada en la app en {anio}, {formatearCOP(totalGranjaAparte)} (la granja del Excel histórico sí está incluida).</p>}
       </div>
     </main>
   );

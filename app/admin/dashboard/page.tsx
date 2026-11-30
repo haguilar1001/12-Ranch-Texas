@@ -5,7 +5,7 @@ import { prisma } from "@/lib/db";
 import { obtenerSesion, tieneRol } from "@/lib/auth/sesion";
 import { indicadoresVentas, ventasPorMes, type FiltrosVentas } from "@/lib/reportes/ventas";
 import { comparativoAnual } from "@/lib/reportes/comparativo";
-import { ventasOtrasSinGranja, ventasOtrasPorMes } from "@/lib/reportes/ventas-otras";
+import { ventasOtrasDelParque, ventasOtrasPorMes, granjaAparteEntre } from "@/lib/reportes/ventas-otras";
 import { variacionPct, formatearVariacion, formatearPct } from "@/lib/reportes/util";
 import { fechaBogota } from "@/lib/tiempo";
 import { rangoDe } from "../reportes/periodo";
@@ -41,12 +41,13 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
 
   // Las ventas fuera de taquilla no tienen caja ni cajero: solo se suman sin esos filtros.
   const conOtras = !filtros.cajaId && !filtros.cajeroId;
-  const [ind, comp, porMes, otras, otrasMes, cajas, cajeros] = await Promise.all([
+  const [ind, comp, porMes, otras, otrasMes, granjaAparte, cajas, cajeros] = await Promise.all([
     indicadoresVentas(periodo.inicio, periodo.fin, filtros),
     comparativoAnual(anio),
     ventasPorMes(anio, filtros),
-    conOtras ? ventasOtrasSinGranja(periodo.inicio, periodo.fin) : Promise.resolve({ total: 0, porLinea: [] }),
+    conOtras ? ventasOtrasDelParque(periodo.inicio, periodo.fin) : Promise.resolve({ total: 0, porLinea: [] }),
     conOtras ? ventasOtrasPorMes(anio) : Promise.resolve(new Array(12).fill(0) as number[]),
+    granjaAparteEntre(periodo.inicio, periodo.fin),
     prisma.caja.findMany({ where: { activo: true }, orderBy: { nombre: "asc" }, select: { id: true, nombre: true } }),
     prisma.usuario.findMany({ where: { activo: true, rol: { in: ["cajero", "supervisor", "administrador"] } }, orderBy: { nombre: "asc" }, select: { id: true, nombre: true } }),
   ]);
@@ -83,7 +84,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       <section className="mb-4 rounded-2xl border-2 border-ranch-marron/15 bg-white p-4">
         <h2 className="mb-1 font-bold text-ranch-marron">Ventas por mes — {anio} (app)</h2>
         <p className="mb-3 text-xs text-ranch-marron/60">
-          {conOtras ? "Taquilla + ventas fuera de taquilla (arriendos y otras), sin lo de la granja." : "Solo taquilla: las ventas fuera de taquilla no tienen caja ni cajero."}
+          {conOtras ? "Taquilla + ventas fuera de taquilla (arriendos y otras). La venta de granja digitada en la app va por aparte." : "Solo taquilla: las ventas fuera de taquilla no tienen caja ni cajero."}
+          {granjaAparte > 0 && ` Granja digitada en la app en el período (no suma): ${formatearCOP(granjaAparte)}.`}
           {otras.porLinea.length > 0 && ` Fuera de taquilla en el período: ${otras.porLinea.map((l) => `${l.linea} ${formatearCOP(l.valor)}`).join(" · ")}.`}
         </p>
         <Barras datos={porMes.map((v, i) => ({ etiqueta: MESES_ABR[i], valor: v + otrasMes[i] }))} vacio="Aún no hay ventas registradas en la app este año." />

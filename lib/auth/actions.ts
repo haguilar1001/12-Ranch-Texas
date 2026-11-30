@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { verificarPassword, hashPassword } from "./password";
 import { guardarSesion, limpiarSesion, obtenerSesion } from "./sesion";
+import { registrarAuditoria } from "@/lib/audit";
 
 interface EstadoLogin {
   error?: string;
@@ -49,6 +50,8 @@ export async function login(_prev: EstadoLogin | null, formData: FormData): Prom
   }
 
   await prisma.usuario.update({ where: { id: u.id }, data: { ultimo_ingreso: new Date() } });
+  // Cada ingreso queda en la auditoría: alimenta el reporte de uso de la app.
+  await registrarAuditoria({ usuario_id: u.id, entidad: "sesion", entidad_id: u.id, accion: "ingreso" });
   await guardarSesion({ id: u.id, usuario: u.usuario, nombre: u.nombre, rol: u.rol });
   redirect("/");
 }
