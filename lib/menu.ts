@@ -111,6 +111,14 @@ export function construirMenu(rol: string): SeccionMenu[] {
             ["🏛️", "Retenciones", "/admin/cxp/retenciones", "Retefuente y reteICA del mes para declarar", supervisor],
           ],
         },
+        {
+          titulo: "Clientes",
+          filas: [
+            ["📬", "Cuentas por cobrar", "/admin/cxc", "Quién nos debe, vencimientos, abonos y anticipos", supervisor],
+            ["🏪", "Arriendos", "/admin/cxc/arriendos", "Contratos con cuota mensual", supervisor],
+            ["🔎", "Ventas por revisar", "/admin/cxc/revisar", "Ventas en Daviplata que pueden ser a crédito", supervisor],
+          ],
+        },
       ],
     },
     {

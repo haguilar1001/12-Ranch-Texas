@@ -9,6 +9,8 @@ import { disponibleHoy } from "../tarifas/disponibilidad";
 import { tieneRol } from "../auth/sesion";
 import { textoManilla, type DatosManilla } from "../impresion";
 import type { ContextoVenta, EntradaVenta, ResultadoVenta } from "./tipos";
+import { fechaBogota } from "../tiempo";
+import { crearCxcVentaTx, anularCxcVentaTx, CODIGO_CREDITO } from "../cxc/cxc-bd";
 
 const PARQUE = "Ranch Texas";
 
@@ -101,6 +103,13 @@ export async function crearVenta(
   const totales = calcularTotales(lineas);
   const vencimiento = finDelDiaOperativo();
 
+  // Venta a CRÉDITO: queda en cartera a nombre de la empresa, así que exige razón social y NIT.
+  const medioCredito = await prisma.medioPago.findUnique({ where: { codigo: CODIGO_CREDITO }, select: { id: true } });
+  const montoCredito = (entrada.pagos ?? []).filter((p) => medioCredito && p.medio_pago_id === medioCredito.id).reduce((t, p) => t + p.monto, 0);
+  if (montoCredito > 0 && !(entrada.comprador_razon_social?.trim() && entrada.comprador_nit?.trim())) {
+    return { ok: false, error: "Para vender a crédito escribe la razón social y el NIT de la empresa que va a pagar." };
+  }
+
   try {
     const res = await prisma.$transaction(async (tx) => {
       // Corrección: primero se cae la original (con sus manillas) y después nace la nueva.
@@ -124,6 +133,8 @@ export async function crearVenta(
         await tx.impresion.deleteMany({
           where: { manilla: { venta_detalle: { venta_id: correccion.ventaId } }, estado: "pendiente" },
         });
+        // Si la original era a crédito, su cuenta por cobrar se anula (lo abonado queda a favor).
+        await anularCxcVentaTx(tx, correccion.ventaId, correccion.motivo, ctx.usuarioId);
       }
 
       const agg = await tx.venta.aggregate({ where: { turno_id: ctx.turnoId }, _max: { numero_venta: true } });
@@ -189,6 +200,13 @@ export async function crearVenta(
           pagos: { create: (entrada.pagos ?? []).map((p) => ({ medio_pago_id: p.medio_pago_id, monto: p.monto, creado_por: ctx.usuarioId })) },
         },
       });
+
+      if (montoCredito > 0) {
+        await crearCxcVentaTx(tx, {
+          ventaId: venta.id, numero, razonSocial: razonSocialComprador!, nit: nitComprador!, monto: montoCredito,
+          fecha: fechaBogota(), asistentes: totales.cantidad_asistentes, usuarioId: ctx.usuarioId,
+        });
+      }
 
       let correlativo = 0;
       for (const l of lineas) {

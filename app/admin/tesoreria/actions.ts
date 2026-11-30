@@ -130,6 +130,10 @@ export async function anularMovimiento(id: string, motivo: string): Promise<Resu
   const m = await prisma.movimientoTesoreria.findUnique({ where: { id } });
   if (!m) return { ok: false, error: "No existe." };
   if (m.anulado) return { ok: false, error: "Ya estaba anulado." };
+  // Un abono de cliente se anula desde cartera (reabre las cuentas que había pagado).
+  if (await prisma.abonoCliente.findUnique({ where: { movimiento_tesoreria_id: id } })) {
+    return { ok: false, error: "Este ingreso es un abono de cliente: anúlalo en Cuentas por cobrar para que la cartera quede bien." };
+  }
   // Un pago a proveedor se anula con su pago: la factura vuelve a quedar por pagar.
   const pago = await prisma.pagoProveedor.findUnique({ where: { movimiento_tesoreria_id: id } });
   if (pago) {

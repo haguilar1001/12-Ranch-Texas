@@ -459,13 +459,14 @@ model Venta {
   /// Nada se edita en sitio — así el cuadre y la auditoría conservan las dos caras.
   corrige_venta_id String? @unique
 
-  turno      TurnoCaja      @relation(fields: [turno_id], references: [id])
-  usuario    Usuario        @relation(fields: [usuario_id], references: [id])
-  cliente    Cliente?       @relation(fields: [cliente_id], references: [id])
-  corrige    Venta?         @relation("CorreccionVenta", fields: [corrige_venta_id], references: [id])
-  correccion Venta?         @relation("CorreccionVenta")
-  detalle    VentaDetalle[]
-  pagos      VentaPago[]
+  turno         TurnoCaja      @relation(fields: [turno_id], references: [id])
+  usuario       Usuario        @relation(fields: [usuario_id], references: [id])
+  cliente       Cliente?       @relation(fields: [cliente_id], references: [id])
+  corrige       Venta?         @relation("CorreccionVenta", fields: [corrige_venta_id], references: [id])
+  correccion    Venta?         @relation("CorreccionVenta")
+  detalle       VentaDetalle[]
+  pagos         VentaPago[]
+  cuenta_cobrar CuentaCobrar?
 
   creado_en       DateTime @default(now())
   creado_por      String?
@@ -1088,6 +1089,7 @@ model VentaOtra {
   actualizado_por String?
 
   movimiento_granja MovimientoProducto?
+  cuenta_cobrar     CuentaCobrar?
 
   @@index([fecha])
   @@index([linea])
@@ -2439,6 +2441,7 @@ model CuentaTesoreria {
   movimientos        MovimientoTesoreria[]
   medios_pago        MedioPago[]
   pagos_proveedor    PagoProveedor[]
+  abonos_clientes    AbonoCliente[]
   gastos_programados Gasto[]
 
   creado_en       DateTime @default(now())
@@ -2477,6 +2480,7 @@ model MovimientoTesoreria {
   cuenta         CuentaTesoreria @relation(fields: [cuenta_id], references: [id])
   medio_pago     MedioPago?      @relation(fields: [medio_pago_id], references: [id])
   pago_proveedor PagoProveedor?
+  abono_cliente  AbonoCliente?
 
   creado_en       DateTime @default(now())
   creado_por      String?
@@ -2681,4 +2685,167 @@ model LiquidacionExtras {
 
   @@index([desde])
   @@map("liquidaciones_extras")
+}
+
+// ------------------------- CUENTAS POR COBRAR (cartera) -------------------------
+// Lo que nos deben: ventas de taquilla a CRÉDITO (eventos, convenios, colegios), cuotas de
+// arriendo y cuentas de cobro manuales. Saldo de una cuenta = valor − abonos aplicados.
+// Un abono puede llegar antes de la venta (anticipo): lo no aplicado queda a favor del cliente.
+
+enum TipoClienteCredito {
+  caja_compensacion
+  empresa
+  colegio
+  plataforma
+  arrendatario
+  persona
+  otro
+}
+
+enum OrigenCuentaCobrar {
+  taquilla
+  arriendo
+  manual
+}
+
+enum EstadoCuentaCobrar {
+  pendiente
+  pagada
+  anulada
+}
+
+model ClienteCredito {
+  id            String             @id @default(uuid())
+  nombre        String
+  nit           String?            @unique
+  tipo          TipoClienteCredito @default(empresa)
+  /// Días de plazo para pagar (vencimiento de sus cuentas).
+  plazo_dias    Int                @default(30)
+  contacto      String?
+  telefono      String?
+  email         String?
+  observaciones String?
+  activo        Boolean            @default(true)
+
+  cuentas   CuentaCobrar[]
+  abonos    AbonoCliente[]
+  contratos ContratoArriendo[]
+
+  creado_en       DateTime @default(now())
+  creado_por      String?
+  actualizado_en  DateTime @updatedAt
+  actualizado_por String?
+
+  @@map("clientes_credito")
+}
+
+/// Arriendo con cuota mensual: cada mes genera su cuenta de cobro y su venta (línea ARRIENDOS).
+model ContratoArriendo {
+  id          String    @id @default(uuid())
+  cliente_id  String
+  descripcion String
+  cuota       Int
+  /// Día del mes en que se cobra (1-28).
+  dia_cobro   Int       @default(1)
+  desde       DateTime  @db.Date
+  hasta       DateTime? @db.Date
+  activo      Boolean   @default(true)
+
+  cliente ClienteCredito @relation(fields: [cliente_id], references: [id])
+  cuentas CuentaCobrar[]
+
+  creado_en       DateTime @default(now())
+  creado_por      String?
+  actualizado_en  DateTime @updatedAt
+  actualizado_por String?
+
+  @@map("contratos_arriendo")
+}
+
+model CuentaCobrar {
+  id            String             @id @default(uuid())
+  numero        Int                @unique @default(autoincrement())
+  cliente_id    String
+  origen        OrigenCuentaCobrar
+  venta_id      String?            @unique
+  venta_otra_id String?            @unique
+  contrato_id   String?
+  /// Mes de la cuota de arriendo (YYYY-MM).
+  periodo       String?
+  fecha         DateTime           @db.Date
+  vence         DateTime           @db.Date
+  concepto      String
+  valor         Int
+  estado        EstadoCuentaCobrar @default(pendiente)
+
+  motivo_anulacion String?
+  anulado_por      String?
+  anulado_en       DateTime?
+
+  cliente      ClienteCredito    @relation(fields: [cliente_id], references: [id])
+  venta        Venta?            @relation(fields: [venta_id], references: [id])
+  venta_otra   VentaOtra?        @relation(fields: [venta_otra_id], references: [id])
+  contrato     ContratoArriendo? @relation(fields: [contrato_id], references: [id])
+  aplicaciones AplicacionAbono[]
+
+  creado_en       DateTime @default(now())
+  creado_por      String?
+  actualizado_en  DateTime @updatedAt
+  actualizado_por String?
+
+  @@unique([contrato_id, periodo])
+  @@index([cliente_id, estado])
+  @@index([vence])
+  @@map("cuentas_cobrar")
+}
+
+/// Plata que entra de un cliente (pago, abono o anticipo). Entra a una cuenta de tesorería.
+model AbonoCliente {
+  id                      String   @id @default(uuid())
+  cliente_id              String
+  fecha                   DateTime @db.Date
+  valor                   Int
+  cuenta_tesoreria_id     String?
+  movimiento_tesoreria_id String?  @unique
+  referencia              String?
+  observacion             String?
+
+  anulado          Boolean   @default(false)
+  motivo_anulacion String?
+  anulado_por      String?
+  anulado_en       DateTime?
+
+  cliente      ClienteCredito       @relation(fields: [cliente_id], references: [id])
+  cuenta       CuentaTesoreria?     @relation(fields: [cuenta_tesoreria_id], references: [id])
+  movimiento   MovimientoTesoreria? @relation(fields: [movimiento_tesoreria_id], references: [id])
+  aplicaciones AplicacionAbono[]
+
+  creado_en       DateTime @default(now())
+  creado_por      String?
+  actualizado_en  DateTime @updatedAt
+  actualizado_por String?
+
+  @@index([cliente_id])
+  @@map("abonos_clientes")
+}
+
+/// Cuánto de un abono se cruzó contra una cuenta. Anulada = vuelve a quedar a favor del cliente.
+model AplicacionAbono {
+  id               String  @id @default(uuid())
+  abono_id         String
+  cuenta_cobrar_id String
+  valor            Int
+  anulada          Boolean @default(false)
+
+  abono  AbonoCliente @relation(fields: [abono_id], references: [id])
+  cuenta CuentaCobrar @relation(fields: [cuenta_cobrar_id], references: [id])
+
+  creado_en       DateTime @default(now())
+  creado_por      String?
+  actualizado_en  DateTime @updatedAt
+  actualizado_por String?
+
+  @@index([abono_id])
+  @@index([cuenta_cobrar_id])
+  @@map("aplicaciones_abono")
 }

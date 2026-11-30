@@ -227,6 +227,14 @@ export default function TaquillaClient({
   // acordarse de cambiarlo a mano. Sigue siendo editable: si el cajero toca esa fila
   // (monto o medio) o la borra, se deja de tocar por el resto de este tiquete.
   const medioPrepagoId = useMemo(() => medios.find((m) => m.codigo === "prepagado")?.id ?? null, [medios]);
+
+  // Venta a CRÉDITO: queda en cartera a nombre de una empresa, así que se prende sola la
+  // casilla de empresa (razón social y NIT son obligatorios para venderle a crédito).
+  const medioCreditoId = useMemo(() => medios.find((m) => m.codigo === "credito")?.id ?? null, [medios]);
+  const hayCredito = !!medioCreditoId && pagos.some((p) => p.medio_pago_id === medioCreditoId);
+  useEffect(() => {
+    if (hayCredito) setEsEmpresa(true);
+  }, [hayCredito]);
   const montoPrepagoSugerido = useMemo(() => {
     if (!medioPrepagoId) return 0;
     return montoPrepagado(lineas, (id) => !!tipoPorId.get(id)?.es_prepagado);

@@ -1,5 +1,6 @@
 "use server";
 
+import { anularCxcVentaTx } from "@/lib/cxc/cxc-bd";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
 import { obtenerSesion, tieneRol } from "@/lib/auth/sesion";
@@ -69,6 +70,8 @@ export async function anularVenta(ventaId: string, motivo: string): Promise<Resu
       where: { venta_detalle: { venta_id: ventaId }, estado: { not: "anulada" } },
       data: { estado: "anulada", anulada_en: ahora, anulada_por: s.id, motivo_anulacion: motivo.trim() },
     });
+    // Venta a crédito: su cuenta por cobrar se anula; lo que ya se había abonado queda a favor del cliente.
+    await anularCxcVentaTx(tx, ventaId, motivo.trim(), s.id);
     await registrarAuditoria({
       usuario_id: s.id,
       entidad: "venta",
