@@ -6,7 +6,7 @@ import { aplicarAbono, saldoCuenta, resumenEdades, edad, sumarDias, limpiarNit, 
 export const dia = (d: Date) => d.toISOString().slice(0, 10);
 export const aFecha = (yyyyMmDd: string) => new Date(`${yyyyMmDd}T00:00:00Z`);
 export const diaBogota = (d: Date) => new Date(d.getTime() - 5 * 3600_000).toISOString().slice(0, 10);
-export const CODIGO_CREDITO = "credito";
+export const CODIGO_CREDITO = "por_cobrar";
 
 /** Cliente de crédito por NIT (lo crea si no existe). */
 export async function clientePorNitTx(tx: Tx, nombre: string, nit: string | null, usuarioId: string): Promise<{ id: string; plazo: number }> {

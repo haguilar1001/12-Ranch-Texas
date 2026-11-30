@@ -230,7 +230,7 @@ export default function TaquillaClient({
 
   // Venta a CRÉDITO: queda en cartera a nombre de una empresa, así que se prende sola la
   // casilla de empresa (razón social y NIT son obligatorios para venderle a crédito).
-  const medioCreditoId = useMemo(() => medios.find((m) => m.codigo === "credito")?.id ?? null, [medios]);
+  const medioCreditoId = useMemo(() => medios.find((m) => m.codigo === "por_cobrar")?.id ?? null, [medios]);
   const hayCredito = !!medioCreditoId && pagos.some((p) => p.medio_pago_id === medioCreditoId);
   useEffect(() => {
     if (hayCredito) setEsEmpresa(true);
