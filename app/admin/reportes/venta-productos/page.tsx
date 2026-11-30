@@ -2,7 +2,6 @@ import { redirect } from "next/navigation";
 import FormularioFiltros from "../FormularioFiltros";
 import { obtenerSesion, tieneRol } from "@/lib/auth/sesion";
 import { resumenAnual, ventaPorProductoMes } from "@/lib/reportes/comparativo";
-import { granjaApartePorMes } from "@/lib/reportes/ventas-otras";
 import { variacionPct, formatearVariacion } from "@/lib/reportes/util";
 import { formatearCOP } from "@/lib/dinero/cop";
 
@@ -19,8 +18,7 @@ export default async function VentaProductosPage({ searchParams }: { searchParam
   const anios = (await resumenAnual()).map((r) => r.anio).sort((a, b) => b - a);
   const sp = await searchParams;
   const anio = anios.includes(+(sp.anio ?? 0)) ? +sp.anio! : anios[0] ?? new Date().getFullYear();
-  const [{ filas, mesesTranscurridos, mesesCerrados }, granjaAparte] = await Promise.all([ventaPorProductoMes(anio), granjaApartePorMes(anio)]);
-  const totalGranjaAparte = granjaAparte.reduce((a, b) => a + b, 0);
+  const { filas, mesesTranscurridos, mesesCerrados } = await ventaPorProductoMes(anio);
   const meses = Array.from({ length: mesesTranscurridos }, (_, i) => i);
   const total = filas.reduce((t, f) => t + f.total, 0), totalAnt = filas.reduce((t, f) => t + f.totalAnterior, 0), totalComp = filas.reduce((t, f) => t + f.totalComparable, 0);
   const cerrados = mesesCerrados === 12 ? `${anio}` : mesesCerrados ? `ene–${MESES[mesesCerrados - 1].toLowerCase()}` : "";
@@ -85,21 +83,13 @@ export default async function VentaProductosPage({ searchParams }: { searchParam
                 <td className="whitespace-nowrap px-1 text-right tabular-nums">{formatearCOP(totalAnt)}</td>
                 <td className={`whitespace-nowrap px-1 text-right tabular-nums ${colorVar(varT)}`}>{formatearVariacion(varT)}</td>
               </tr>
-              {totalGranjaAparte > 0 && (
-                <tr className="text-ranch-marron/60">
-                  <td className="whitespace-nowrap py-1 pr-2 text-xs italic">Granja digitada en la app (aparte, no suma)</td>
-                  {meses.map((i) => <td key={i} className="whitespace-nowrap px-1 text-right text-xs tabular-nums">{granjaAparte[i] ? formatearCOP(granjaAparte[i]) : "—"}</td>)}
-                  <td className="whitespace-nowrap px-1 text-right text-xs tabular-nums">{formatearCOP(totalGranjaAparte)}</td>
-                  <td colSpan={4}></td>
-                </tr>
-              )}
             </tfoot>
           </table>
         </div>
         <p className="mt-2 text-xs text-ranch-marron/50">
           <sup className="font-bold text-ranch-verde">T</sup> = el valor sale de la taquilla en vivo (entradas y eventos desde el primer mes completo de taquilla).
           La comparación con {anio - 1} usa solo meses cerrados: el mes en curso no entra porque está a medias.
-          GRANJA incluye solo lo que vino del Excel histórico; lo que se digita en la app (Granja → Producción y ventas) va por aparte y no suma.
+          La venta de la granja (huevos, queso, suero) no está aquí: se ve en Granja → Producción y ventas.
         </p>
       </section>
     </main>

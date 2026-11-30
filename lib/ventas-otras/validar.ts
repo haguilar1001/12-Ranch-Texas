@@ -28,6 +28,8 @@ export function validarVentaOtra(e: EntradaVentaOtra, hoy: string): ResultadoVal
   if ((LINEAS_SOLO_TAQUILLA as readonly string[]).includes(linea)) {
     return { ok: false, error: `${linea} no se carga aquí: sale de la taquilla.` };
   }
+  // La venta de la granja (huevos, queso, suero) se registra en Granja → Producción y ventas.
+  if (linea === "GRANJA") return { ok: false, error: "La venta de la granja no se carga aquí: regístrala en Granja → Producción y ventas." };
 
   if (!Number.isInteger(e.valor) || e.valor <= 0) return { ok: false, error: "El valor debe ser mayor que cero." };
 

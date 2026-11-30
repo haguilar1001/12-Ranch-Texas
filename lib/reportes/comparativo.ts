@@ -1,13 +1,13 @@
 import { prisma } from "../db";
-import { SUMA_AL_PARQUE } from "./ventas-otras";
+import { SUMA_AL_PARQUE, LINEA_EXCLUIDA } from "./ventas-otras";
 
 // Comparativos año vs. año uniendo dos fuentes:
 //  - `ventas_historicas`: venta agregada por línea (Excel de operación + ajustes de los cuadros
 //    "mes x producto" de la gerencia, ver scripts/cuadrar-cuadro-mes-producto.ts).
 //  - Taquilla en vivo (`ventas` completadas, sin cajas de prueba).
 //  - Ventas que no pasan por taquilla (`ventas_otras` activas: arriendos, chucherías…), que se
-//    suman como una línea más del histórico. La venta de GRANJA digitada en la app NO suma: va
-//    por aparte (ver lib/reportes/ventas-otras.ts); la granja que vino del Excel histórico sí.
+//    suman como una línea más del histórico. La GRANJA no entra en ningún reporte de ventas
+//    (ni del histórico ni de las ventas fuera de taquilla): se ve solo en su módulo.
 //
 // Regla de CORTE POR MES: la taquilla vende ENTRADAS y EVENTOS. Desde el PRIMER MES COMPLETO de
 // taquilla (el mes siguiente a la primera venta real; la taquilla arrancó el 12-sep-2026, así que
@@ -98,8 +98,8 @@ export async function taquillaPorMesYLinea(anio: number): Promise<Record<LineaTa
 
 export async function productosVentaHistorica(): Promise<string[]> {
   const [hist, otras] = await Promise.all([
-    prisma.ventaHistorica.findMany({ distinct: ["producto"], select: { producto: true } }),
-    prisma.ventaOtra.findMany({ where: { estado: "activa" }, distinct: ["linea"], select: { linea: true } }),
+    prisma.ventaHistorica.findMany({ where: { producto: { not: LINEA_EXCLUIDA } }, distinct: ["producto"], select: { producto: true } }),
+    prisma.ventaOtra.findMany({ where: { estado: "activa", ...SUMA_AL_PARQUE }, distinct: ["linea"], select: { linea: true } }),
   ]);
   return [...new Set([...hist.map((r) => r.producto), ...otras.map((o) => o.linea), ...LINEAS_TAQUILLA])].sort();
 }
@@ -107,7 +107,7 @@ export async function productosVentaHistorica(): Promise<string[]> {
 /** Histórico + ventas fuera de taquilla, por mes y línea. */
 async function historicoPorMesYLinea(anio: number): Promise<Record<string, number>[]> {
   const [rows, otras] = await Promise.all([
-    prisma.ventaHistorica.groupBy({ by: ["mes", "producto"], where: { anio }, _sum: { valor: true } }),
+    prisma.ventaHistorica.groupBy({ by: ["mes", "producto"], where: { anio, producto: { not: LINEA_EXCLUIDA } }, _sum: { valor: true } }),
     prisma.ventaOtra.findMany({
       where: { estado: "activa", fecha: { gte: new Date(Date.UTC(anio, 0, 1)), lt: new Date(Date.UTC(anio + 1, 0, 1)) }, ...SUMA_AL_PARQUE },
       select: { fecha: true, linea: true, valor: true },
@@ -135,7 +135,7 @@ async function mesesCombinados(anio: number, producto: string | undefined, inici
 export async function resumenAnual(producto?: string): Promise<{ anio: number; total: number }[]> {
   const inicio = await inicioTaquilla();
   const anios = new Set<number>();
-  const hist = await prisma.ventaHistorica.groupBy({ by: ["anio"], where: producto ? { producto } : {} });
+  const hist = await prisma.ventaHistorica.groupBy({ by: ["anio"], where: { producto: producto ? producto : { not: LINEA_EXCLUIDA } } });
   hist.forEach((r) => anios.add(r.anio));
   const otras = await prisma.ventaOtra.findMany({ where: { estado: "activa", ...SUMA_AL_PARQUE, ...(producto ? { linea: producto } : {}) }, select: { fecha: true } });
   otras.forEach((o) => anios.add(o.fecha.getUTCFullYear()));

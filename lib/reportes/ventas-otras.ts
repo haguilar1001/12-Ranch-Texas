@@ -4,17 +4,14 @@ import { LINEA_VENTA_GRANJA } from "@/lib/granja/produccion";
 
 // Ventas fuera de taquilla (arriendos, chucherías…) en los reportes de ventas del parque.
 //
-// REGLA ÚNICA para todas las pantallas: la venta de la GRANJA que se DIGITA EN LA APP (Granja →
-// Producción y ventas) va POR APARTE: no suma al ingreso del parque y se muestra en su propia
-// línea. La granja que vino del Excel histórico (carga del Excel de la granja) SÍ suma, como el
-// resto del histórico. Así el ingreso da igual en el dashboard, la venta por producto y el comparativo.
+// REGLA ÚNICA para todos los reportes de ventas: la GRANJA (huevos, queso, suero) NO entra, ni la
+// digitada en la app ni la que vino del Excel histórico. Solo se ve en Granja → Producción y ventas.
+// Así el ingreso da igual en el dashboard, la venta por producto, el comparativo y el inicio.
 
-const DESDE_EXCEL = { movimiento_granja: { is: { clave_carga: { not: null } } } };
-
+/** Línea que nunca entra a los reportes de ventas del parque. */
+export const LINEA_EXCLUIDA = LINEA_VENTA_GRANJA;
 /** Condición Prisma: ventas fuera de taquilla que suman al ingreso del parque. */
-export const SUMA_AL_PARQUE = { OR: [{ linea: { not: LINEA_VENTA_GRANJA } }, DESDE_EXCEL] };
-/** Condición Prisma: venta de la granja digitada en la app (va por aparte). */
-export const GRANJA_APARTE = { linea: LINEA_VENTA_GRANJA, NOT: DESDE_EXCEL };
+export const SUMA_AL_PARQUE = { linea: { not: LINEA_EXCLUIDA } };
 
 const diaUTC = (t: string) => new Date(`${t}T00:00:00Z`); // ventas_otras.fecha es una fecha sin hora
 const delAnio = (anio: number) => ({ gte: new Date(Date.UTC(anio, 0, 1)), lt: new Date(Date.UTC(anio + 1, 0, 1)) });
@@ -37,15 +34,4 @@ export async function ventasOtrasDelParque(inicio: Date, fin: Date): Promise<{ t
 /** Ventas fuera de taquilla que suman al parque, mes a mes. */
 export async function ventasOtrasPorMes(anio: number): Promise<number[]> {
   return sumarPorMes(await prisma.ventaOtra.findMany({ where: { estado: "activa", fecha: delAnio(anio), ...SUMA_AL_PARQUE }, select: { fecha: true, valor: true } }), anio);
-}
-
-/** Granja digitada en la app (aparte), entre dos instantes. */
-export async function granjaAparteEntre(inicio: Date, fin: Date): Promise<number> {
-  const r = await prisma.ventaOtra.aggregate({ where: { estado: "activa", fecha: entre(inicio, fin), ...GRANJA_APARTE }, _sum: { valor: true } });
-  return r._sum.valor ?? 0;
-}
-
-/** Granja digitada en la app (aparte), mes a mes. */
-export async function granjaApartePorMes(anio: number): Promise<number[]> {
-  return sumarPorMes(await prisma.ventaOtra.findMany({ where: { estado: "activa", fecha: delAnio(anio), ...GRANJA_APARTE }, select: { fecha: true, valor: true } }), anio);
 }

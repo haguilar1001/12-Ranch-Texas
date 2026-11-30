@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/db", () => ({ prisma: {} }));
-const { sumarPorMes, SUMA_AL_PARQUE, GRANJA_APARTE } = await import("@/lib/reportes/ventas-otras");
+const { sumarPorMes, SUMA_AL_PARQUE } = await import("@/lib/reportes/ventas-otras");
 
 describe("ventas fuera de taquilla en el ingreso del parque", () => {
   it("suma por mes solo del año pedido", () => {
@@ -15,10 +15,7 @@ describe("ventas fuera de taquilla en el ingreso del parque", () => {
     expect(m[9]).toBe(1_000);
     expect(m.reduce((a, b) => a + b, 0)).toBe(36_001_000);
   });
-  it("regla única: la granja digitada en la app va aparte; la del Excel histórico suma", () => {
-    // Lo que suma: toda línea que no sea GRANJA, o GRANJA que vino del Excel (tiene clave de carga).
-    expect(SUMA_AL_PARQUE).toEqual({ OR: [{ linea: { not: "GRANJA" } }, { movimiento_granja: { is: { clave_carga: { not: null } } } }] });
-    // Lo aparte es exactamente el complemento dentro de GRANJA.
-    expect(GRANJA_APARTE).toEqual({ linea: "GRANJA", NOT: { movimiento_granja: { is: { clave_carga: { not: null } } } } });
+  it("regla única: la GRANJA no entra a ningún reporte de ventas (ni la de la app ni la del Excel)", () => {
+    expect(SUMA_AL_PARQUE).toEqual({ linea: { not: "GRANJA" } });
   });
 });

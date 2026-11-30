@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { obtenerSesion, tieneRol } from "@/lib/auth/sesion";
 import { fechaBogota } from "@/lib/tiempo";
 import { LINEAS_SOLO_TAQUILLA } from "@/lib/ventas-otras/validar";
+import { SUMA_AL_PARQUE, LINEA_EXCLUIDA } from "@/lib/reportes/ventas-otras";
 import VentasOtrasClient from "./VentasOtrasClient";
 
 export const dynamic = "force-dynamic";
@@ -24,9 +25,10 @@ export default async function VentasOtrasPage({ searchParams }: { searchParams: 
   const [historicas, otras, ventas] = await Promise.all([
     prisma.ventaHistorica.findMany({ distinct: ["producto"], select: { producto: true } }),
     prisma.ventaOtra.findMany({ distinct: ["linea"], select: { linea: true } }),
-    prisma.ventaOtra.findMany({ where: { fecha: { gte: desde, lt: hasta } }, orderBy: [{ fecha: "desc" }, { creado_en: "desc" }] }),
+    // La granja no se ve aquí: tiene su propio módulo (Granja → Producción y ventas).
+    prisma.ventaOtra.findMany({ where: { fecha: { gte: desde, lt: hasta }, ...SUMA_AL_PARQUE }, orderBy: [{ fecha: "desc" }, { creado_en: "desc" }] }),
   ]);
-  const excluidas = new Set<string>(LINEAS_SOLO_TAQUILLA);
+  const excluidas = new Set<string>([...LINEAS_SOLO_TAQUILLA, LINEA_EXCLUIDA]);
   const lineas = [...new Set([...historicas.map((h) => h.producto), ...otras.map((o) => o.linea)])]
     .filter((l) => !excluidas.has(l))
     .sort();
