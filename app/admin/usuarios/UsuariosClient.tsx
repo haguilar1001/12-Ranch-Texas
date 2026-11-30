@@ -37,7 +37,7 @@ export default function UsuariosClient({ miId, usuarios, perfiles }: { miId: str
   }
 
   return (
-    <main className="mx-auto max-w-4xl p-4 sm:p-6">
+    <main className="mx-auto max-w-7xl p-4 sm:p-6">
       <h1 className="mb-1 text-2xl font-black text-ranch-marron">Usuarios</h1>
       <p className="mb-4 text-sm text-ranch-marron/60">Crea, asigna el perfil, activa/desactiva y resetea contraseñas. Qué ve cada perfil se define en <Link href="/admin/usuarios/perfiles" className="underline">Perfiles</Link>.</p>
 
@@ -62,7 +62,7 @@ export default function UsuariosClient({ miId, usuarios, perfiles }: { miId: str
       <section className="rounded-2xl border-2 border-ranch-marron/20 bg-white p-4">
         <h2 className="mb-3 font-bold text-ranch-marron">Usuarios ({usuarios.length})</h2>
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="w-full whitespace-nowrap text-sm">
             <thead><tr className="text-left text-ranch-marron/60"><th className="py-1">Nombre</th><th>Usuario</th><th>Perfil</th><th>Estado</th><th>Último ingreso</th><th></th></tr></thead>
             <tbody>
               {usuarios.map((u) => (
@@ -107,7 +107,7 @@ export default function UsuariosClient({ miId, usuarios, perfiles }: { miId: str
                       {u.activo ? "Activo" : "Inactivo"}
                     </button>
                   </td>
-                  <td className="text-xs text-ranch-marron/50">{u.ultimo}</td>
+                  <td className="px-2 text-xs text-ranch-marron/50">{u.ultimo}</td>
                   <td className="text-right">
                     {reset?.id === u.id ? (
                       <span className="flex justify-end gap-1">
