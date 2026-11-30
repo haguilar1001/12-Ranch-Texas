@@ -5,10 +5,9 @@ export type { EnlaceMenu, GrupoMenu, SeccionMenu } from "./menu-activo";
 
 // Menú lateral de la app. Una sola definición para escritorio y celular.
 //
-// Orden pensado por FRECUENCIA DE USO y por QUIÉN lo usa:
-//   Inicio → lo operativo del día (taquilla, accesos, equipos, animales, vehículos) →
-//   lo que se consulta (reportes) → lo que se registra en oficina (administración) →
-//   lo que se toca poco (configuración).
+// Orden pensado por el NEGOCIO: Inicio (tableros) → lo que entra (taquilla, ventas) → lo que sale
+// (egresos) → cómo vamos (resultados) → la operación (equipos, granja, vehículos) → la gente
+// (personal y control) → lo que se toca poco (parámetros del negocio y configuración del sistema).
 // Cada enlace lleva su permiso; una sección o grupo que queda vacío no se muestra.
 
 type Fila = [icono: string, label: string, href: string, desc: string, ver: boolean];
@@ -27,7 +26,7 @@ export function construirMenu(rol: string): SeccionMenu[] {
     {
       id: "taquilla",
       icono: "🎟️",
-      label: "Taquilla y accesos",
+      label: "Taquilla",
       grupos: [
         {
           titulo: "Venta",
@@ -36,8 +35,15 @@ export function construirMenu(rol: string): SeccionMenu[] {
             ["💵", "Caja y turno", "/caja/turno", "Abrir, movimientos y cierre", cajero],
             ["🧾", "Corregir y reimprimir ventas", "/caja/ventas", "Buscar una venta ya hecha y arreglarla", cajero],
             ["🏷️", "Manillas", "/admin/manillas", "Buscar, reimprimir y anular", supervisor],
-            ["🏛️", "Estado de las cajas", "/admin/cajas", "Cómo van las cajas ahora mismo", supervisor],
             ["📅", "Eventos del día", "/eventos", "Qué llega hoy, desde Cotizaciones", consulta],
+          ],
+        },
+        {
+          titulo: "Caja",
+          filas: [
+            ["🏛️", "Estado de las cajas", "/admin/cajas", "Cómo van las cajas ahora mismo", supervisor],
+            ["📄", "Cierre del día", "/admin/reportes/cierre", "Informe para firmar e imprimir", supervisor],
+            ["💰", "Cuadre diario", "/admin/cuadre", "Consolidado de todos los turnos", supervisor],
           ],
         },
         {
@@ -51,9 +57,55 @@ export function construirMenu(rol: string): SeccionMenu[] {
       ],
     },
     {
+      id: "ventas",
+      icono: "💵",
+      label: "Ventas",
+      grupos: [
+        {
+          filas: [
+            ["📊", "Tablero de ventas", "/admin/dashboard", "Indicadores del día y del mes", consulta],
+            ["📋", "Reporte de ventas", "/admin/reportes/ventas", "Por tipo, medio, día y hora", consulta],
+            ["🧮", "Venta por producto y mes", "/admin/reportes/venta-productos", "Cada producto mes a mes, contra el año anterior", consulta],
+            ["📈", "Comparativo año vs año", "/admin/reportes/comparativo", "Histórico + taquilla, mes a mes", consulta],
+            ["🏪", "Ventas fuera de taquilla", "/admin/ventas-otras", "Arriendos, chucherías y otros ingresos", supervisor],
+            ["🎁", "Cortesías", "/admin/reportes/cortesias", "Quién entró gratis y quién lo autorizó", supervisor],
+            ["🗑️", "Ventas anuladas", "/admin/reportes/anulaciones", "Quién anuló, con qué motivo", supervisor],
+          ],
+        },
+      ],
+    },
+    {
+      id: "egresos",
+      icono: "💸",
+      label: "Egresos",
+      grupos: [
+        {
+          filas: [
+            ["💸", "Registrar egresos", "/admin/gastos", "Facturas y pagos por rubro, área y quién lo pidió", supervisor],
+            ["🧾", "Egresos vs presupuesto", "/admin/reportes/gastos", "Ejecutado contra lo presupuestado, por rubro", consulta],
+            ["🎯", "Presupuesto de gastos", "/admin/presupuesto", "Cuentas, ejecución y equivalencias con el P&G", consulta],
+          ],
+        },
+      ],
+    },
+    {
+      id: "resultados",
+      icono: "📊",
+      label: "Resultados",
+      grupos: [
+        {
+          filas: [
+            ["📑", "Estado de resultados", "/admin/reportes/estado-resultados", "P&G mes a mes contra el presupuesto", consulta],
+            ["🩺", "Análisis financiero", "/admin/reportes/analisis-financiero", "Indicadores, equilibrio, comparativos y conclusiones", consulta],
+            ["👥", "Nómina presupuestada", "/admin/nomina-presupuesto", "Empleados, salarios y costo empresa", admin],
+          ],
+        },
+      ],
+    },
+    {
       id: "equipos",
       icono: "🔧",
-      label: "Equipos parque",
+      label: "Equipos",
       grupos: [
         {
           titulo: "Mantenimiento",
@@ -105,9 +157,11 @@ export function construirMenu(rol: string): SeccionMenu[] {
           ],
         },
         {
-          titulo: "Equipos e implementos",
+          titulo: "Equipos e informes",
           filas: [
             ["🐴", "Equipos de la granja", "/admin/equipos?tab=inventario&area=GRANJA,CABALLOS,VETERINARIA", "Sillas, frenos, herramientas y maquinaria de la granja, con su mantenimiento", supervisor],
+            ["🍽️", "Costo de alimentación", "/admin/reportes/alimentacion", "Costo del mes por categoría", consulta],
+            ["📦", "Inventarios para imprimir", "/admin/reportes/inventarios", "Animales, alimentos, dietas y equipos en PDF", consulta || granja],
           ],
         },
       ],
@@ -123,79 +177,15 @@ export function construirMenu(rol: string): SeccionMenu[] {
             ["✅", "Aprobar solicitudes", "/vehiculos/aprobar", "Asignar vehículo y chofer, o rechazar", supervisor],
             ["📅", "Calendario", "/vehiculos/calendario", "Solicitudes pendientes y aprobadas del mes", supervisor],
             ["🚗", "Mis viajes", "/vehiculos/mis-viajes", "Cerrar un viaje con el kilometraje", chofer],
-          ],
-        },
-      ],
-    },
-    {
-      id: "reportes",
-      icono: "📊",
-      label: "Reportes",
-      grupos: [
-        {
-          titulo: "Ventas",
-          filas: [
-            ["📊", "Dashboard de ventas", "/admin/dashboard", "Indicadores del día y del mes", consulta],
-            ["📋", "Reporte de ventas", "/admin/reportes/ventas", "Por tipo, medio, día y hora", consulta],
-            ["📈", "Comparativo año vs año", "/admin/reportes/comparativo", "Histórico + taquilla, mes a mes", consulta],
-            ["🧮", "Venta por producto y mes", "/admin/reportes/venta-productos", "Cada producto mes a mes, contra el año anterior", consulta],
-            ["🎁", "Cortesías", "/admin/reportes/cortesias", "Quién entró gratis y quién lo autorizó", supervisor],
-            ["🗑️", "Ventas anuladas", "/admin/reportes/anulaciones", "Quién anuló, con qué motivo", supervisor],
-          ],
-        },
-        {
-          titulo: "Caja",
-          filas: [
-            ["📄", "Cierre del día", "/admin/reportes/cierre", "Informe para firmar e imprimir", supervisor],
-            ["💰", "Cuadre diario", "/admin/cuadre", "Consolidado de todos los turnos", supervisor],
-          ],
-        },
-        {
-          titulo: "Operación",
-          filas: [
-            ["🐴", "Alimentación de animales", "/admin/reportes/alimentacion", "Costo del mes por categoría", consulta],
-            ["📦", "Inventarios para imprimir", "/admin/reportes/inventarios", "Animales, alimentos, dietas y equipos en PDF", consulta || granja],
             ["🚙", "Uso de vehículos", "/admin/reportes/vehiculos", "Quién pide más, quién maneja más", consulta],
           ],
         },
       ],
     },
     {
-      // Todo lo de plata del parque: cómo va (análisis), contra qué se mide (presupuesto) y lo que
-      // se registra a mano o se sube desde contabilidad.
-      id: "financiero",
-      icono: "💰",
-      label: "Financiero",
-      grupos: [
-        {
-          titulo: "Análisis",
-          filas: [
-            ["🩺", "Análisis financiero", "/admin/reportes/analisis-financiero", "Indicadores, equilibrio, comparativos y conclusiones", consulta],
-            ["📑", "Estado de resultados", "/admin/reportes/estado-resultados", "P&G mes a mes contra el presupuesto", consulta],
-            ["🧾", "Gastos y P&G", "/admin/reportes/gastos", "Presupuesto vs. ejecutado de gastos registrados", consulta],
-          ],
-        },
-        {
-          titulo: "Presupuesto",
-          filas: [
-            ["🎯", "Presupuesto de gastos", "/admin/presupuesto", "Cuentas, ejecución y equivalencias con el P&G", consulta],
-            ["👥", "Nómina presupuestada", "/admin/nomina-presupuesto", "Empleados, salarios y costo empresa", admin],
-          ],
-        },
-        {
-          titulo: "Registros",
-          filas: [
-            ["💸", "Gastos", "/admin/gastos", "Registrar por rubro, área y quién lo pidió", supervisor],
-            ["🏪", "Ventas fuera de taquilla", "/admin/ventas-otras", "Arriendos, chucherías y otros ingresos", supervisor],
-            ["📤", "Carga de archivos", "/admin/archivos", "Estados de resultados, venta por mes, histórico y presupuesto", admin],
-          ],
-        },
-      ],
-    },
-    {
-      id: "administracion",
-      icono: "💼",
-      label: "Administración",
+      id: "personal",
+      icono: "👥",
+      label: "Personal y control",
       grupos: [
         {
           filas: [
@@ -208,32 +198,34 @@ export function construirMenu(rol: string): SeccionMenu[] {
       ],
     },
     {
-      // Parámetros y catálogos: se definen una vez y se tocan poco.
+      // Datos del NEGOCIO que se definen una vez y se tocan poco.
+      id: "parametros",
+      icono: "🗂️",
+      label: "Parámetros",
+      grupos: [
+        {
+          filas: [
+            ["📚", "Catálogos", "/admin/catalogos", "Proveedores, materias primas, rubros, alimentos, grupos y áreas", supervisor],
+            ["🎫", "Tarifas", "/admin/tarifas", "Tipos de visitante y precios", admin],
+            ["🏛️", "Taquillas", "/admin/taquillas", "Nombre, ubicación y cuáles están activas", admin],
+            ["💳", "Medios de pago", "/admin/medios-pago", "Efectivo, datáfono, Nequi… y en qué orden salen", admin],
+            ["🤝", "Beneficiarios de caja", "/admin/beneficiarios", "A quién se le entrega plata en un egreso", supervisor],
+            ["🚙", "Vehículos y solicitantes", "/admin/vehiculos", "Catálogo de vehículos y de quién puede pedirlos", admin],
+          ],
+        },
+      ],
+    },
+    {
+      // Lo del SISTEMA: quién entra, cargas de archivos e impresión.
       id: "configuracion",
       icono: "⚙️",
       label: "Configuración",
       grupos: [
         {
-          titulo: "Catálogos",
           filas: [
-            ["📚", "Catálogos", "/admin/catalogos", "Proveedores, materias primas, rubros, alimentos, grupos y áreas", supervisor],
-            ["⬆️", "Subir archivos", "/admin/subir", "Cargar desde Excel: equipos, proveedores, materias primas, rubros, insumos…", supervisor],
-          ],
-        },
-        {
-          titulo: "Venta y caja",
-          filas: [
-            ["🎫", "Tarifas", "/admin/tarifas", "Tipos de visitante y precios", admin],
-            ["🏛️", "Taquillas", "/admin/taquillas", "Nombre, ubicación y cuáles están activas", admin],
-            ["💳", "Medios de pago", "/admin/medios-pago", "Efectivo, datáfono, Nequi… y en qué orden salen", admin],
-            ["🤝", "Beneficiarios de caja", "/admin/beneficiarios", "A quién se le entrega plata en un egreso", supervisor],
-          ],
-        },
-        {
-          titulo: "Sistema",
-          filas: [
-            ["🚙", "Vehículos y solicitantes", "/admin/vehiculos", "Catálogo de vehículos y de quién puede pedirlos", admin],
             ["👤", "Usuarios y perfiles", "/admin/usuarios", "Crear, activar y resetear clave", admin],
+            ["⬆️", "Subir archivos", "/admin/subir", "Cargar desde Excel: equipos, proveedores, materias primas, rubros, insumos…", supervisor],
+            ["📤", "Archivos de contabilidad", "/admin/archivos", "Estados de resultados, venta por mes, histórico y presupuesto", admin],
             ["🖨️", "Diagnóstico de impresora", "/admin/impresora", "Probar la Zebra", supervisor],
           ],
         },

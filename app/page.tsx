@@ -7,6 +7,7 @@ import { formatearCOP, formatearMiles } from "@/lib/dinero/cop";
 import { fechaBogota } from "@/lib/tiempo";
 import AppShell from "@/components/AppShell";
 import { BarrasAnioVsAnterior, BarrasDiarias, ResultadoMensual, BarrasH, Medidor, BarraEstados, millones } from "@/components/graficos";
+import { TableroTaquilla, TableroVentas, TableroEgresos, TableroEquipos, TableroGranja } from "@/components/inicio/Tableros";
 
 export const dynamic = "force-dynamic";
 
@@ -52,8 +53,38 @@ function Tarjeta({ titulo, conclusion, enlace, children }: { titulo: string; con
   );
 }
 
-export default async function Home({ searchParams }: { searchParams: Promise<{ periodo?: string }> }) {
-  const periodo: "dia" | "mes" = (await searchParams).periodo === "mes" ? "mes" : "dia";
+type Pestana = "general" | "taquilla" | "ventas" | "egresos" | "equipos" | "granja";
+
+/** Pestañas del Inicio que puede ver cada rol. */
+function pestanasDe(rol: string): { id: Pestana; label: string }[] {
+  const todas: [Pestana, string, boolean][] = [
+    ["general", "🏠 General", true],
+    ["taquilla", "🎟️ Taquilla", tieneRol(rol, "consulta")],
+    ["ventas", "💵 Ventas", tieneRol(rol, "consulta")],
+    ["egresos", "💸 Egresos", tieneRol(rol, "consulta")],
+    ["equipos", "🔧 Equipos", tieneRol(rol, "supervisor")],
+    ["granja", "🐄 Granja", puedeOperarGranja(rol)],
+  ];
+  return todas.filter(([, , ver]) => ver).map(([id, label]) => ({ id, label }));
+}
+
+function Pestanas({ lista, actual }: { lista: { id: Pestana; label: string }[]; actual: Pestana }) {
+  if (lista.length < 2) return null;
+  return (
+    <nav className="mb-5 flex flex-wrap gap-2" aria-label="Tableros">
+      {lista.map((p) => (
+        <Link key={p.id} href={p.id === "general" ? "/" : `/?tab=${p.id}`} aria-current={p.id === actual ? "page" : undefined}
+          className={`rounded-full px-4 py-1.5 text-sm font-semibold ${p.id === actual ? "bg-ranch-marron text-ranch-crema" : "border border-ranch-marron/25 bg-white text-ranch-marron hover:bg-ranch-crema/60"}`}>
+          {p.label}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
+export default async function Home({ searchParams }: { searchParams: Promise<{ periodo?: string; tab?: string }> }) {
+  const sp = await searchParams;
+  const periodo: "dia" | "mes" = sp.periodo === "mes" ? "mes" : "dia";
   const s = await obtenerSesion();
 
   if (!s) {
@@ -77,6 +108,29 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
     equipos: tieneRol(s.rol, "supervisor"),
     vehiculos: tieneRol(s.rol, "supervisor"),
   };
+  const lista = pestanasDe(s.rol);
+  const tab: Pestana = lista.some((p) => p.id === sp.tab) ? (sp.tab as Pestana) : "general";
+  const saludo = (
+    <header className="mb-3">
+      <h1 className="text-2xl font-black text-ranch-marron sm:text-3xl">Hola, {s.nombre.split(" ")[0]}</h1>
+      <p className="text-sm text-ranch-marron/60">
+        {new Date().toLocaleDateString("es-CO", { timeZone: "America/Bogota", weekday: "long", day: "numeric", month: "long", year: "numeric" })} · así va el parque
+      </p>
+    </header>
+  );
+  // Las pestañas distintas de General traen sus propios datos.
+  if (tab !== "general") {
+    const Tablero = { taquilla: TableroTaquilla, ventas: TableroVentas, egresos: TableroEgresos, equipos: TableroEquipos, granja: TableroGranja }[tab];
+    return (
+      <AppShell>
+        <main className="mx-auto max-w-[96rem] p-4 sm:p-6">
+          {saludo}
+          <Pestanas lista={lista} actual={tab} />
+          <Tablero />
+        </main>
+      </AppShell>
+    );
+  }
   const d = await datosInicio(permisos, periodo);
   const atajos = ([
     ["🎟️", "Taquilla", "/taquilla", tieneRol(s.rol, "cajero")],
@@ -118,6 +172,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
             </nav>
           )}
         </header>
+        <Pestanas lista={lista} actual="general" />
 
         {/* ---------------- Hoy ---------------- */}
         {d.hoy && (
@@ -197,7 +252,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
               ) : (
                 <div className="col-span-2 rounded-2xl border-2 border-dashed border-ranch-marron/20 bg-white p-4 text-sm text-ranch-marron/60 lg:col-span-3">
                   Sin estados de resultados cargados: la utilidad y los gastos aparecen aquí cuando se suban en{" "}
-                  {tieneRol(s.rol, "administrador") ? <Link href="/admin/archivos" className="underline">Financiero → Carga de archivos</Link> : "Financiero → Carga de archivos"}.
+                  {tieneRol(s.rol, "administrador") ? <Link href="/admin/archivos" className="underline">Configuración → Archivos de contabilidad</Link> : "Configuración → Archivos de contabilidad"}.
                 </div>
               )}
             </div>

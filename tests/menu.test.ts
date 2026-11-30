@@ -10,9 +10,9 @@ const ids = (rol: string) => construirMenu(rol).map((s) => s.id);
 const hrefs = (rol: string) => construirMenu(rol).flatMap((s) => (s.href ? [s.href] : (s.grupos ?? []).flatMap((g) => g.enlaces.map((e) => e.href))));
 
 describe("menú lateral", () => {
-  it("administrador ve las 9 secciones en el orden acordado", () => {
+  it("administrador ve las 11 secciones en el orden acordado", () => {
     expect(ids("administrador")).toEqual([
-      "inicio", "taquilla", "equipos", "animales", "vehiculos", "reportes", "financiero", "administracion", "configuracion",
+      "inicio", "taquilla", "ventas", "egresos", "resultados", "equipos", "animales", "vehiculos", "personal", "parametros", "configuracion",
     ]);
   });
 
@@ -22,14 +22,15 @@ describe("menú lateral", () => {
   });
 
   it("cada rol ve solo lo suyo (las secciones vacías no salen)", () => {
-    expect(ids("granja")).toEqual(["inicio", "equipos", "animales", "reportes"]);
-    expect(ids("consulta")).toContain("financiero");
+    expect(ids("granja")).toEqual(["inicio", "equipos", "animales"]);
+    expect(ids("consulta")).toContain("resultados");
     expect(hrefs("consulta")).not.toContain("/admin/nomina-presupuesto");
     expect(hrefs("granja")).toContain("/admin/reportes/inventarios");
     expect(ids("chofer")).toEqual(["inicio", "equipos", "vehiculos"]);
     expect(hrefs("chofer")).toEqual(["/", "/reportar-falla", "/vehiculos/mis-viajes"]); // cualquiera reporta fallas
     expect(hrefs("cajero")).toContain("/taquilla");
     expect(ids("cajero")).not.toContain("configuracion");
+    expect(ids("cajero")).not.toContain("parametros");
     expect(hrefs("supervisor")).not.toContain("/admin/tarifas");
   });
 

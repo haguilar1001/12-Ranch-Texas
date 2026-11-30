@@ -1,7 +1,7 @@
 import { prisma } from "../db";
 import { GRUPOS_GASTO, GRUPOS_INGRESO, grupoGasto, grupoIngreso, cuentaComparable } from "../pyg/cuentas";
 
-// Estado de resultados del año a partir de los PDF cargados (Financiero → Carga de archivos),
+// Estado de resultados del año a partir de los PDF cargados (Configuración → Archivos de contabilidad),
 // agrupado por grupo de cuenta, con el presupuesto mensual al lado. Solo cuentan los archivos
 // vigentes (procesados).
 

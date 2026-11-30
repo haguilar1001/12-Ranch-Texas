@@ -1,6 +1,6 @@
 "use server";
 
-// Catálogos (Configuración → Catálogos): proveedores, materias primas, rubros y áreas se manejan
+// Catálogos (Parámetros → Catálogos): proveedores, materias primas, rubros y áreas se manejan
 // aquí. Alimentos y grupos de equipos reutilizan las acciones de sus módulos, para que la regla
 // sea una sola.
 

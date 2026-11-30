@@ -27,7 +27,7 @@ export default async function PresupuestoPage({ searchParams }: { searchParams: 
       <main className="mx-auto max-w-3xl p-6">
         <h1 className="mb-2 text-2xl font-black text-ranch-marron">Presupuesto de gastos</h1>
         <p className="rounded-xl border-2 border-dashed border-ranch-marron/20 bg-white p-6 text-ranch-marron/70">
-          Aún no hay presupuesto cargado. Sube el P&G presupuestado en {tieneRol(s.rol, "administrador") ? <Link href="/admin/archivos" className="underline">Financiero → Carga de archivos</Link> : "Financiero → Carga de archivos (administrador)"}.
+          Aún no hay presupuesto cargado. Sube el P&G presupuestado en {tieneRol(s.rol, "administrador") ? <Link href="/admin/archivos" className="underline">Configuración → Archivos de contabilidad</Link> : "Configuración → Archivos de contabilidad (administrador)"}.
         </p>
       </main>
     );
