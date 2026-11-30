@@ -104,13 +104,18 @@ export async function TableroEgresos() {
   return (
     <>
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Kpi titulo="Egresos del mes" valor={formatearCOP(d.total)} sub={`${d.n} registro(s)`} />
-        <Kpi titulo="Egresos de caja del mes" valor={formatearCOP(d.caja.total)} sub={`${d.caja.n} comprobante(s) en taquilla`} />
+        <Kpi titulo="Egresos del parque (mes)" valor={formatearCOP(d.total)} sub={`${d.n} registro(s) · granja aparte ${formatearCOP(d.granja)}`} />
+        <Kpi titulo="Recaudos de caja (mes)" valor={formatearCOP(d.recaudos.total)} sub={`${d.recaudos.n} entregas de efectivo · no son gasto`} />
         <Kpi titulo="Por pagar" valor={formatearCOP(d.pendientes.total)} sub={`${d.pendientes.n} factura(s) pendientes`} alerta={d.pendientes.n > 0} />
         <Kpi titulo="Rubro más alto" valor={d.porGrupo[0] ? formatearCOP(d.porGrupo[0].valor) : "—"} sub={d.porGrupo[0]?.grupo ?? "Sin egresos"} />
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
-        <Tarjeta titulo="En qué se gasta (por grupo)" enlace={{ href: "/admin/reportes/gastos", texto: "Egresos vs presupuesto" }}>
+        {d.sinClasificar.n > 0 && (
+          <p className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 lg:col-span-2">
+            ⚠ {d.sinClasificar.n} egreso(s) de caja sin clasificar por {formatearCOP(d.sinClasificar.total)}. <Link href="/admin/egresos/caja?ver=sin" className="font-semibold underline">Clasificarlos</Link>
+          </p>
+        )}
+        <Tarjeta titulo="En qué se gasta (por grupo)" enlace={{ href: "/admin/egresos", texto: "Egresos del mes" }}>
           {d.porGrupo.length ? <BarrasH filas={d.porGrupo.map((g) => ({ nombre: g.grupo, valor: g.valor }))} top={8} /> : <Vacio t="No hay egresos registrados este mes." />}
         </Tarjeta>
         <Tarjeta titulo="Últimos egresos" enlace={{ href: "/admin/gastos", texto: "Registrar egresos" }}>
@@ -118,7 +123,7 @@ export async function TableroEgresos() {
             <ul className="divide-y divide-ranch-marron/10 text-sm">
               {d.ultimos.map((g) => (
                 <li key={g.id} className="flex justify-between gap-2 py-1.5">
-                  <span className="min-w-0"><span className="text-xs text-ranch-marron/60">{fechaCorta(g.fecha)}</span> · <span className="truncate">{g.descripcion}</span>{g.proveedor && <span className="block text-xs text-ranch-marron/50">{g.proveedor}</span>}</span>
+                  <span className="min-w-0"><span className="text-xs text-ranch-marron/60">{fechaCorta(g.fecha)}{g.origen === "caja" ? " · caja" : ""}</span> · <span className="truncate">{g.descripcion}</span>{g.proveedor && <span className="block text-xs text-ranch-marron/50">{g.proveedor}</span>}</span>
                   <span className="whitespace-nowrap text-right tabular-nums"><b>{formatearCOP(g.total)}</b>{g.estado === "pendiente" && <span className="block text-xs text-amber-700">por pagar</span>}</span>
                 </li>
               ))}

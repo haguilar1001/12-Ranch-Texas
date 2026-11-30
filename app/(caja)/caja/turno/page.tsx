@@ -5,6 +5,7 @@ import { turnoAbiertoDe, cajasConOcupacion } from "@/lib/caja/turno";
 import { resumenTurno } from "@/lib/caja/resumen";
 import { formatearFechaHoraBogota } from "@/lib/tiempo";
 import TurnoForm from "./TurnoForm";
+import { rubrosParaEscoger } from "@/lib/catalogos/rubros-bd";
 import CajaAbierta from "./CajaAbierta";
 
 export const dynamic = "force-dynamic";
@@ -39,6 +40,7 @@ export default async function TurnoPage() {
   const beneficiarios = await prisma.beneficiarioCaja.findMany({
     where: { activo: true }, orderBy: { nombre: "asc" }, select: { id: true, nombre: true, documento: true },
   });
+  const rubros = await rubrosParaEscoger();
 
   return (
     <CajaAbierta
@@ -57,6 +59,7 @@ export default async function TurnoPage() {
       }))}
       medios={medios.map((m) => ({ id: m.id, nombre: m.nombre }))}
       beneficiarios={beneficiarios}
+      rubros={rubros}
       puedeGestionarBeneficiarios={tieneRol(s.rol, "supervisor")}
     />
   );

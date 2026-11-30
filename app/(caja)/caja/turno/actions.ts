@@ -58,6 +58,9 @@ export async function registrarMovimiento(input: {
   beneficiario_id?: string | null;
   /** Ingreso: de quién se recibió. Opcional. */
   tercero?: string | null;
+  /** Egreso: qué es (recaudo, gasto, devolución, otro) y, si es gasto, su rubro. */
+  clase_egreso?: string | null;
+  rubro_gasto_id?: string | null;
 }): Promise<ResultadoAccionCaja> {
   const s = await obtenerSesion();
   if (!s) return { ok: false, error: "Sesión expirada." };
@@ -67,11 +70,12 @@ export async function registrarMovimiento(input: {
   const r = await crearMovimientoCaja({
     turnoId: turno.id, tipo: input.tipo, monto: input.monto, concepto: input.concepto,
     beneficiarioId: input.beneficiario_id, tercero: input.tercero, medioPagoId: input.medio_pago_id, por: s.id,
+    claseEgreso: input.clase_egreso, rubroId: input.rubro_gasto_id,
   });
   if (!r.ok) return { ok: false, error: r.error };
   await registrarAuditoria({
     usuario_id: s.id, entidad: "movimiento_caja", entidad_id: r.id, accion: "crear",
-    datos_despues: { tipo: input.tipo, numero: r.numero, monto: input.monto, concepto: input.concepto, beneficiario_id: input.beneficiario_id ?? null, tercero: input.tercero ?? null },
+    datos_despues: { tipo: input.tipo, numero: r.numero, monto: input.monto, concepto: input.concepto, beneficiario_id: input.beneficiario_id ?? null, tercero: input.tercero ?? null, clase_egreso: input.clase_egreso ?? null, rubro_gasto_id: input.rubro_gasto_id ?? null },
   });
   revalidatePath("/caja/turno");
   return { ok: true, movimientoId: r.id };

@@ -6,7 +6,7 @@ const base = { monto: 20000, concepto: "Compra de hielo" };
 describe("validarMovimiento", () => {
   it("un egreso exige a quién se le entrega la plata", () => {
     expect(validarMovimiento({ ...base, tipo: "egreso" })).toMatch(/a quién/);
-    expect(validarMovimiento({ ...base, tipo: "egreso", beneficiarioId: "b1" })).toBeNull();
+    expect(validarMovimiento({ ...base, tipo: "egreso", beneficiarioId: "b1", claseEgreso: "recaudo" })).toBeNull();
   });
 
   it("un ingreso no exige beneficiario", () => {

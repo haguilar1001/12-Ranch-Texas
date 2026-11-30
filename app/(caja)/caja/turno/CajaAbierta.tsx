@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { CLASES_EGRESO, ETIQUETA_CLASE, AYUDA_CLASE, type ClaseEgreso } from "@/lib/caja/clase-egreso";
 import { registrarMovimiento, cerrarTurno } from "./actions";
 import { DENOMINACIONES_COP, totalConteo } from "@/lib/caja/cierre";
 import { formatearCOP, formatearMiles, parseCOP } from "@/lib/dinero/cop";
@@ -14,11 +15,13 @@ interface Movimiento { id: string; tipo: "ingreso" | "egreso"; numero: number | 
 const urlComprobante = (id: string) => `/imprimir/movimiento/${id}`;
 
 export default function CajaAbierta({
-  cajero, turno, resumen, movimientos, medios, beneficiarios, puedeGestionarBeneficiarios = false,
+  cajero, turno, resumen, movimientos, medios, beneficiarios, rubros, puedeGestionarBeneficiarios = false,
 }: {
   cajero: string; turno: Turno; resumen: ResumenTurno; movimientos: Movimiento[]; medios: { id: string; nombre: string }[];
   /** A quién se le puede entregar plata en un egreso (lista de /admin/beneficiarios). */
   beneficiarios: { id: string; nombre: string; documento: string | null }[];
+  /** Rubros para los egresos que son gasto. */
+  rubros: { id: string; ruta: string }[];
   puedeGestionarBeneficiarios?: boolean;
 }) {
   const router = useRouter();
@@ -29,6 +32,9 @@ export default function CajaAbierta({
   const [concepto, setConcepto] = useState("");
   const [tercero, setTercero] = useState("");
   const [beneficiarioId, setBeneficiarioId] = useState("");
+  // Egreso: qué es. Lo más común en caja es entregar el efectivo a la oficina (recaudo).
+  const [clase, setClase] = useState<ClaseEgreso>("recaudo");
+  const [rubroId, setRubroId] = useState("");
   const [msgMov, setMsgMov] = useState<string | null>(null);
   const [guardandoMov, setGuardandoMov] = useState(false);
 
@@ -50,6 +56,7 @@ export default function CajaAbierta({
     const m = parseCOP(monto);
     // En un egreso "Entregado a" es obligatorio: se avisa antes de abrir la ventana del comprobante.
     if (tipo === "egreso" && !beneficiarioId) { setMsgMov("Elige a quién se le entrega la plata."); return; }
+    if (tipo === "egreso" && clase === "gasto" && !rubroId) { setMsgMov("Escoge el rubro del gasto (en qué se gastó)."); return; }
     // La ventana del comprobante se abre YA, dentro del clic: si se abre después de esperar al
     // servidor, el navegador la trata como ventana emergente y la bloquea.
     const ventana = window.open("about:blank", "_blank");
@@ -59,11 +66,13 @@ export default function CajaAbierta({
         tipo, monto: m, concepto,
         beneficiario_id: tipo === "egreso" ? beneficiarioId : null,
         tercero: tipo === "ingreso" ? tercero : null,
+        clase_egreso: tipo === "egreso" ? clase : null,
+        rubro_gasto_id: tipo === "egreso" && clase === "gasto" ? rubroId : null,
       });
       if (r.ok && r.movimientoId) {
         if (ventana) ventana.location.href = urlComprobante(r.movimientoId);
         else setMsgMov("Movimiento guardado. Tu navegador bloqueó el comprobante: ábrelo con 🧾 en la lista.");
-        setMonto(""); setConcepto(""); setTercero(""); setBeneficiarioId("");
+        setMonto(""); setConcepto(""); setTercero(""); setBeneficiarioId(""); setClase("recaudo"); setRubroId("");
         router.refresh();
       } else {
         ventana?.close();
@@ -175,6 +184,21 @@ export default function CajaAbierta({
           )}
           <button onClick={agregarMovimiento} disabled={guardandoMov} className="rounded bg-ranch-marron px-3 py-1 text-sm font-semibold text-ranch-crema disabled:opacity-50">{guardandoMov ? "Guardando…" : "Agregar"}</button>
         </div>
+        {tipo === "egreso" && (
+          <div className="mt-2 flex flex-wrap gap-2">
+            <select value={clase} onChange={(e) => setClase(e.target.value as ClaseEgreso)} aria-label="Qué es este egreso" className="rounded border px-2 py-1 text-sm">
+              {CLASES_EGRESO.map((c) => <option key={c} value={c}>{ETIQUETA_CLASE[c]}</option>)}
+            </select>
+            {clase === "gasto" && (
+              <select value={rubroId} onChange={(e) => setRubroId(e.target.value)} aria-label="Rubro del gasto"
+                className={`min-w-0 flex-1 rounded border px-2 py-1 text-sm ${rubroId ? "" : "text-ranch-marron/50"}`}>
+                <option value="">Rubro: ¿en qué se gastó? (obligatorio)</option>
+                {rubros.map((r) => <option key={r.id} value={r.id}>{r.ruta}</option>)}
+              </select>
+            )}
+            <span className="basis-full text-xs text-ranch-marron/60">{AYUDA_CLASE[clase]}</span>
+          </div>
+        )}
         <p className="mt-1 text-xs text-ranch-marron/50">Al agregarlo se abre su comprobante para imprimir y firmar.</p>
         {tipo === "egreso" && beneficiarios.length === 0 && (
           <p className="mt-1 rounded bg-amber-50 px-2 py-1 text-xs text-amber-800">

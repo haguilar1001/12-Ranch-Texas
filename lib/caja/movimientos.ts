@@ -1,5 +1,6 @@
 import { prisma } from "../db";
 import { bloquear } from "./turno";
+import { validarClase, type ClaseEgreso } from "./clase-egreso";
 
 export interface EntradaMovimiento {
   tipo: "ingreso" | "egreso";
@@ -9,6 +10,10 @@ export interface EntradaMovimiento {
   beneficiarioId?: string | null;
   /** Ingreso: de quién se recibió, texto libre y opcional. */
   tercero?: string | null;
+  /** Egreso: qué es (recaudo, gasto, devolución, otro). Obligatorio en egresos. */
+  claseEgreso?: ClaseEgreso | string | null;
+  /** Egreso de clase gasto: el rubro con que entra al estado de resultados. */
+  rubroId?: string | null;
 }
 
 /** Reglas del movimiento, sin BD. Devuelve el error o null. */
@@ -18,6 +23,10 @@ export function validarMovimiento(e: EntradaMovimiento): string | null {
   if (!e.concepto?.trim()) return "Indica el concepto.";
   // La plata que sale del cajón tiene que tener quién la recibió: es lo que firma en el comprobante.
   if (e.tipo === "egreso" && !e.beneficiarioId) return "Elige a quién se le entrega la plata.";
+  if (e.tipo === "egreso") {
+    const c = validarClase(e.claseEgreso, e.rubroId);
+    if (!c.ok) return c.error;
+  }
   return null;
 }
 
@@ -35,6 +44,12 @@ export async function crearMovimientoCaja(
   // En un egreso el nombre sale del beneficiario (activo), no de lo que escriba el cajero.
   let tercero = entrada.tipo === "ingreso" ? entrada.tercero?.trim() || null : null;
   let beneficiarioId: string | null = null;
+  const clase = entrada.tipo === "egreso" ? validarClase(entrada.claseEgreso, entrada.rubroId) : null;
+  if (clase && !clase.ok) return { ok: false, error: clase.error };
+  if (clase?.ok && clase.rubroId) {
+    const r = await prisma.rubroGasto.findUnique({ where: { id: clase.rubroId } });
+    if (!r || !r.activo) return { ok: false, error: "Ese rubro no existe o está inactivo." };
+  }
   if (entrada.tipo === "egreso") {
     const b = await prisma.beneficiarioCaja.findUnique({ where: { id: entrada.beneficiarioId! } });
     if (!b || !b.activo) return { ok: false, error: "Ese beneficiario no existe o está inactivo." };
@@ -55,6 +70,10 @@ export async function crearMovimientoCaja(
         tercero,
         beneficiario_id: beneficiarioId,
         medio_pago_id: entrada.medioPagoId ?? null,
+        clase_egreso: clase?.ok ? clase.clase : null,
+        rubro_gasto_id: clase?.ok ? clase.rubroId : null,
+        clasificado_por: clase?.ok ? entrada.por : null,
+        clasificado_en: clase?.ok ? new Date() : null,
         creado_por: entrada.por,
       },
     });

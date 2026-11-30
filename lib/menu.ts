@@ -82,6 +82,8 @@ export function construirMenu(rol: string): SeccionMenu[] {
         {
           filas: [
             ["💸", "Registrar egresos", "/admin/gastos", "Facturas y pagos por rubro, área y quién lo pidió", supervisor],
+            ["📒", "Egresos del mes", "/admin/egresos", "Todo lo que salió: facturas y gastos pagados con la caja", consulta],
+            ["🏧", "Egresos de caja", "/admin/egresos/caja", "Qué es cada salida de la caja: recaudo, gasto o devolución", supervisor],
             ["🧾", "Egresos vs presupuesto", "/admin/reportes/gastos", "Ejecutado contra lo presupuestado, por rubro", consulta],
             ["🎯", "Presupuesto de gastos", "/admin/presupuesto", "Cuentas, ejecución y equivalencias con el P&G", consulta],
           ],
@@ -95,7 +97,8 @@ export function construirMenu(rol: string): SeccionMenu[] {
       grupos: [
         {
           filas: [
-            ["📑", "Estado de resultados", "/admin/reportes/estado-resultados", "P&G mes a mes contra el presupuesto", consulta],
+            ["📑", "Estado de resultados", "/admin/resultados", "Calculado por la app: ventas − egresos, por Parque, Granja y Consolidado", consulta],
+            ["🧾", "Estado de resultados contable", "/admin/reportes/estado-resultados", "El de contabilidad (PDF) contra el presupuesto", consulta],
             ["🩺", "Análisis financiero", "/admin/reportes/analisis-financiero", "Indicadores, equilibrio, comparativos y conclusiones", consulta],
             ["👥", "Nómina presupuestada", "/admin/nomina-presupuesto", "Empleados, salarios y costo empresa", admin],
           ],

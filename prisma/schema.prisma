@@ -54,6 +54,15 @@ enum TipoMovCaja {
   cierre
 }
 
+/// Qué es un egreso de caja. Solo "gasto" entra al estado de resultados (con su rubro); el
+/// "recaudo" es efectivo que se lleva a la oficina (no es gasto) y la "devolución" resta ventas.
+enum ClaseEgresoCaja {
+  recaudo
+  gasto
+  devolucion
+  otro
+}
+
 enum EstadoTurno {
   abierto
   cerrado
@@ -198,10 +207,17 @@ model MovimientoCaja {
   tercero         String?
   /// Egreso: a quién se le entregó la plata, de la lista de beneficiarios. Obligatorio en egresos.
   beneficiario_id String?
+  /// Egreso: qué es (recaudo, gasto, devolución, otro). Null = sin clasificar (egresos viejos).
+  clase_egreso    ClaseEgresoCaja?
+  /// Egreso de clase "gasto": el rubro con que entra al estado de resultados.
+  rubro_gasto_id  String?
+  clasificado_por String?
+  clasificado_en  DateTime?
 
   turno        TurnoCaja         @relation(fields: [turno_id], references: [id])
   medio_pago   MedioPago?        @relation(fields: [medio_pago_id], references: [id])
   beneficiario BeneficiarioCaja? @relation(fields: [beneficiario_id], references: [id])
+  rubro        RubroGasto?       @relation(fields: [rubro_gasto_id], references: [id])
 
   creado_en       DateTime @default(now())
   creado_por      String?
@@ -832,6 +848,7 @@ model RubroGasto {
   gastos       Gasto[]
   recurrentes  GastoRecurrente[]
   presupuestos Presupuesto[]
+  egresos_caja MovimientoCaja[]
 
   creado_en       DateTime @default(now())
   creado_por      String?

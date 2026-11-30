@@ -7,6 +7,7 @@ import { alertasEquipos } from "./equipos/mantenimiento";
 import { consumoBaseDiario } from "./animales/racion";
 import { formatearBase } from "./animales/unidades";
 import { estadoStock } from "./granja/insumos";
+import { egresosEntre } from "./egresos/egresos";
 
 // Datos de las pestañas del Inicio (Taquilla, Ventas, Egresos, Equipos, Granja). Cada función trae
 // solo lo de su tablero; la pestaña General sigue saliendo de lib/inicio.ts.
@@ -60,29 +61,23 @@ export async function tableroVentas() {
 
 export async function tableroEgresos() {
   const hoy = fechaBogota();
-  const desde = inicioMes(hoy), hasta = finMes(hoy);
-  const [gastos, pendientes, caja, rubros] = await Promise.all([
-    prisma.gasto.findMany({
-      where: { estado: { not: "anulado" }, fecha_gasto: { gte: desde, lt: hasta } },
-      select: { id: true, total: true, descripcion: true, fecha_gasto: true, estado: true, rubro_gasto_id: true, proveedor: { select: { nombre: true } } },
-      orderBy: { fecha_gasto: "desc" },
-    }),
+  // Misma base que Egresos del mes y el estado de resultados: facturas + gastos pagados con la caja.
+  const [e, pendientes] = await Promise.all([
+    egresosEntre(inicioMes(hoy), finMes(hoy)),
     prisma.gasto.aggregate({ where: { estado: "pendiente" }, _sum: { total: true }, _count: true }),
-    prisma.movimientoCaja.aggregate({ where: { tipo: "egreso", creado_en: { gte: desde, lt: hasta } }, _sum: { monto: true }, _count: true }),
-    prisma.rubroGasto.findMany({ select: { id: true, nombre: true, padre_id: true } }),
   ]);
-  // Cada gasto se agrupa por su GRUPO (primer nivel del plan de rubros).
-  const mapa = new Map(rubros.map((r) => [r.id, r]));
-  const grupoDe = (id: string) => { let r = mapa.get(id); for (let i = 0; r?.padre_id && i < 5; i++) r = mapa.get(r.padre_id); return r?.nombre ?? "SIN RUBRO"; };
+  const parque = e.egresos.filter((x) => !x.granja);
   const porGrupo = new Map<string, number>();
-  for (const g of gastos) porGrupo.set(grupoDe(g.rubro_gasto_id), (porGrupo.get(grupoDe(g.rubro_gasto_id)) ?? 0) + g.total);
+  for (const x of parque) porGrupo.set(x.grupo, (porGrupo.get(x.grupo) ?? 0) + x.valor);
   return {
-    total: gastos.reduce((t, g) => t + g.total, 0),
-    n: gastos.length,
+    total: parque.reduce((t, x) => t + x.valor, 0),
+    n: parque.length,
+    granja: e.egresos.filter((x) => x.granja).reduce((t, x) => t + x.valor, 0),
     porGrupo: [...porGrupo].map(([grupo, valor]) => ({ grupo, valor })).sort((a, b) => b.valor - a.valor),
     pendientes: { total: pendientes._sum.total ?? 0, n: pendientes._count },
-    caja: { total: caja._sum.monto ?? 0, n: caja._count },
-    ultimos: gastos.slice(0, 8).map((g) => ({ id: g.id, fecha: fechaBogota(g.fecha_gasto), descripcion: g.descripcion, proveedor: g.proveedor?.nombre ?? null, total: g.total, estado: g.estado })),
+    recaudos: e.recaudos,
+    sinClasificar: e.sinClasificar,
+    ultimos: parque.slice(0, 8).map((x) => ({ id: `${x.origen}-${x.id}`, fecha: x.fecha, descripcion: x.descripcion, proveedor: x.tercero, total: x.valor, estado: x.pendiente ? "pendiente" : "pagado", origen: x.origen })),
   };
 }
 
