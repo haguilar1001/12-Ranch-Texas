@@ -613,7 +613,7 @@ export async function registrarMovimientoAlimento(e: {
 
 // ============================================================ COMPRAS DE ALIMENTO
 
-/** Rubro de gasto de las compras de alimento. Se crea la primera vez, dentro de "Insumos y suministros" si existe. */
+/** Rubro de gasto de las compras de alimento. Es de la unidad GRANJA: si no existe, se crea dentro de ese grupo. */
 async function rubroAlimentoAnimales(tx: Tx, usuarioId: string): Promise<string> {
   const existente = await tx.rubroGasto.findFirst({
     where: { nombre: { equals: "ALIMENTO DE ANIMALES", mode: "insensitive" } },
@@ -621,7 +621,7 @@ async function rubroAlimentoAnimales(tx: Tx, usuarioId: string): Promise<string>
   if (existente) return existente.id;
 
   const insumos = await tx.rubroGasto.findFirst({
-    where: { nombre: { equals: "INSUMOS Y SUMINISTROS", mode: "insensitive" }, nivel: "grupo" },
+    where: { nombre: { equals: "GRANJA", mode: "insensitive" }, nivel: "grupo" },
   });
   const nuevo = await tx.rubroGasto.create({
     data: insumos
