@@ -80,27 +80,23 @@ export default function PerfilesClient({ perfiles, inicial }: { perfiles: Perfil
         la app no lo deja. Los cambios aplican de una vez a todos los usuarios del perfil.
       </p>
 
-      <div className="grid gap-4 lg:grid-cols-[16rem_1fr]">
-        {/* Lista de perfiles */}
-        <aside className="space-y-2">
-          <button onClick={() => abrir({ ...vacio })} className="w-full rounded-xl bg-ranch-marron px-3 py-2 text-sm font-semibold text-ranch-crema">+ Nuevo perfil</button>
-          {perfiles.map((p) => (
-            <button
-              key={p.id}
-              onClick={() => abrir(dePerfil(p))}
-              className={`w-full rounded-xl border-2 px-3 py-2 text-left ${p.id === b.id ? "border-ranch-dorado bg-ranch-crema" : "border-ranch-marron/15 bg-white hover:bg-ranch-crema/50"} ${!p.activo ? "opacity-50" : ""}`}
-            >
-              <p className="font-bold text-ranch-marron">{p.nombre}{!p.activo && <span className="ml-1 text-xs font-normal">(inactivo)</span>}</p>
-              <p className="text-xs text-ranch-marron/60">{etiquetaNivel(p.nivel)} · {p.opciones.length} opciones · {p.usuarios.length} usuario{p.usuarios.length === 1 ? "" : "s"}</p>
-            </button>
-          ))}
-        </aside>
-
-        {/* Editor */}
-        <section className="rounded-2xl border-2 border-ranch-marron/15 bg-white p-4">
+      <section className="rounded-2xl border-2 border-ranch-marron/15 bg-white p-4">
           {msg && <p className={`mb-3 rounded-lg px-3 py-2 text-sm ${msg.ok ? "bg-green-50 text-green-700" : "bg-red-50 text-red-700"}`}>{msg.t}</p>}
 
-          <div className="grid gap-3 md:grid-cols-[1fr_1fr_16rem]">
+          {/* Perfil: lista desplegable arriba */}
+          <div className="grid items-end gap-3 md:grid-cols-[minmax(14rem,1.2fr)_1fr_1fr_13rem]">
+            <label className="text-xs text-ranch-marron/60">Perfil
+              <select
+                value={b.id ?? "__nuevo"}
+                onChange={(e) => { const v = e.target.value; const p = perfiles.find((x) => x.id === v); abrir(p ? dePerfil(p) : { ...vacio }); }}
+                className="mt-1 w-full rounded-lg border-2 border-ranch-dorado bg-ranch-crema px-3 py-2 text-base font-bold text-ranch-marron"
+              >
+                {perfiles.map((p) => (
+                  <option key={p.id} value={p.id}>{p.nombre} · {p.usuarios.length} usuario{p.usuarios.length === 1 ? "" : "s"}{!p.activo ? " (inactivo)" : ""}</option>
+                ))}
+                <option value="__nuevo">＋ Nuevo perfil…</option>
+              </select>
+            </label>
             <label className="text-xs text-ranch-marron/60">Nombre del perfil
               <input value={b.nombre} onChange={(e) => setB({ ...b, nombre: e.target.value })} placeholder="Ej. CONTADOR" className="mt-1 w-full rounded-lg border border-ranch-marron/30 px-3 py-2 text-base text-ranch-marron" />
             </label>
@@ -132,36 +128,34 @@ export default function PerfilesClient({ perfiles, inicial }: { perfiles: Perfil
             </span>
           </div>
 
-          <div className="columns-1 gap-3 md:columns-2 2xl:columns-3">
+          {/* Opciones compactas: la descripción sale al pasar el mouse */}
+          <div className="columns-1 gap-2 sm:columns-2 lg:columns-3 2xl:columns-4">
             {catalogo.map((s) => {
               const hrefs = s.grupos.flatMap((g) => g.opciones.map((o) => o.href));
               const n = hrefs.filter((h) => marcadas.has(h)).length;
               return (
-                <div key={s.id} className="mb-3 break-inside-avoid rounded-xl border border-ranch-marron/15">
-                  <label className={`flex cursor-pointer items-center gap-2 rounded-t-xl px-3 py-2 ${n ? "bg-ranch-crema" : "bg-ranch-crema/40"}`}>
+                <div key={s.id} className="mb-2 break-inside-avoid rounded-lg border border-ranch-marron/15">
+                  <label className={`flex cursor-pointer items-center gap-2 rounded-t-lg px-2 py-1 ${n ? "bg-ranch-crema" : "bg-ranch-crema/40"}`}>
                     <input
                       type="checkbox"
-                      className="h-4 w-4 accent-ranch-verde"
+                      className="h-3.5 w-3.5 accent-ranch-verde"
                       checked={n === hrefs.length}
                       ref={(el) => { if (el) el.indeterminate = n > 0 && n < hrefs.length; }}
                       onChange={(e) => poner(hrefs, e.target.checked)}
                     />
-                    <span className="font-bold text-ranch-marron">{s.icono} {s.label}</span>
-                    <span className="ml-auto text-xs text-ranch-marron/50">{n}/{hrefs.length}</span>
+                    <span className="text-sm font-bold text-ranch-marron">{s.icono} {s.label}</span>
+                    <span className="ml-auto text-[11px] text-ranch-marron/50">{n}/{hrefs.length}</span>
                   </label>
-                  <div className="px-3 pb-2">
+                  <div className="px-2 pb-1">
                     {s.grupos.map((g, gi) => (
                       <div key={gi}>
-                        {g.titulo && <p className="mt-2 text-[11px] font-bold uppercase text-ranch-marron/40">{g.titulo}</p>}
+                        {g.titulo && <p className="mt-1 text-[10px] font-bold uppercase text-ranch-marron/40">{g.titulo}</p>}
                         {g.opciones.map((o) => (
-                          <label key={o.href} className="flex cursor-pointer items-start gap-2 rounded px-1 py-1 hover:bg-ranch-crema/40" title={o.desc}>
-                            <input type="checkbox" className="mt-0.5 h-4 w-4 shrink-0 accent-ranch-verde" checked={marcadas.has(o.href)} onChange={(e) => poner([o.href], e.target.checked)} />
-                            <span className="min-w-0 flex-1 text-sm leading-tight">
-                              {o.icono} {o.label}
-                              <span className="block truncate text-[11px] text-ranch-marron/45">{o.desc}</span>
-                            </span>
+                          <label key={o.href} className="flex cursor-pointer items-center gap-1.5 rounded px-1 py-px hover:bg-ranch-crema/40" title={o.desc}>
+                            <input type="checkbox" className="h-3.5 w-3.5 shrink-0 accent-ranch-verde" checked={marcadas.has(o.href)} onChange={(e) => poner([o.href], e.target.checked)} />
+                            <span className="min-w-0 flex-1 truncate text-[13px]">{o.icono} {o.label}</span>
                             {minimoDe.get(o.href) !== "granja" && minimoDe.get(o.href) !== "chofer" && minimoDe.get(o.href) !== "consulta" && (
-                              <span className="shrink-0 rounded bg-ranch-marron/5 px-1 text-[10px] text-ranch-marron/50">{etiquetaNivel(minimoDe.get(o.href)!)}</span>
+                              <span className="shrink-0 rounded bg-ranch-marron/5 px-1 text-[9px] text-ranch-marron/50">{etiquetaNivel(minimoDe.get(o.href)!)}</span>
                             )}
                           </label>
                         ))}
@@ -178,8 +172,7 @@ export default function PerfilesClient({ perfiles, inicial }: { perfiles: Perfil
               <b>Usuarios con este perfil:</b> {actual.usuarios.length ? actual.usuarios.join(", ") : "ninguno"} · se asignan en <Link href="/admin/usuarios" className="underline">Usuarios</Link>.
             </p>
           )}
-        </section>
-      </div>
+      </section>
     </main>
   );
 }
