@@ -18,6 +18,8 @@ import {
 import { fechaDelHecho, NOVEDADES_ANIMAL, MOTIVO_OBLIGATORIO_ANIMAL, type TipoMovAnimal } from "@/lib/inventario/kardex";
 import { recalcularCenso, SaldoNegativoError } from "@/lib/inventario/recalcular";
 import type { Prisma } from "@prisma/client";
+import { aprenderEquivalenciasTx, urlArchivo } from "@/lib/facturas/leer-bd";
+import { limpiarNit } from "@/lib/facturas/factura";
 
 interface Resultado {
   ok: boolean;
@@ -614,6 +616,13 @@ export async function registrarMovimientoAlimento(e: {
 // ============================================================ COMPRAS DE ALIMENTO
 
 /** Rubro de gasto de las compras de alimento. Es de la unidad GRANJA: si no existe, se crea dentro de ese grupo. */
+/** GRANJA › OTROS (o, si no existe, el de alimento de animales). */
+async function rubroGranjaOtros(tx: Tx, usuarioId: string): Promise<string> {
+  const granja = await tx.rubroGasto.findFirst({ where: { nombre: { equals: "GRANJA", mode: "insensitive" } } });
+  const otros = granja ? await tx.rubroGasto.findFirst({ where: { padre_id: granja.id, nombre: { equals: "OTROS", mode: "insensitive" } } }) : null;
+  return otros?.id ?? (await rubroAlimentoAnimales(tx, usuarioId));
+}
+
 async function rubroAlimentoAnimales(tx: Tx, usuarioId: string): Promise<string> {
   const existente = await tx.rubroGasto.findFirst({
     where: { nombre: { equals: "ALIMENTO DE ANIMALES", mode: "insensitive" } },
@@ -638,7 +647,17 @@ export async function registrarCompraAlimento(e: {
   fecha: string; // YYYY-MM-DD (Bogotá)
   numero_factura?: string | null;
   observaciones?: string | null;
-  lineas: { alimento_id: string; cantidad: string | number; precio_unitario: string | number }[];
+  lineas: {
+    alimento_id: string; cantidad: string | number; precio_unitario: string | number;
+    /** Si la línea viene de una factura cargada: su descripción, su valor exacto y las unidades de la app por unidad de factura. */
+    descripcion_factura?: string | null; subtotal_factura?: number | null; factor?: number | null;
+  }[];
+  /** Factura cargada (ZIP/XML o foto): soporte, NIT del proveedor y vencimiento. */
+  archivo_id?: string | null;
+  proveedor_nit?: string | null;
+  fecha_vencimiento?: string | null;
+  /** Líneas de la factura que NO son alimento (medicamentos, otros): van en un egreso aparte. */
+  otras_lineas?: { descripcion: string; total: number }[];
 }): Promise<Resultado> {
   const s = await granja();
   if (!s) return { ok: false, error: SIN_PERMISO_GRANJA };
@@ -658,7 +677,7 @@ export async function registrarCompraAlimento(e: {
     const precio = entero(l.precio_unitario);
     if (cantidad === null) return { ok: false, error: "Hay una cantidad que no es un número." };
     if (precio === null || precio === "error") return { ok: false, error: "Hay un precio vacío o que no es un entero en pesos." };
-    entradas.push({ alimento_id: l.alimento_id, cantidad, precio_unitario: precio });
+    entradas.push({ alimento_id: l.alimento_id, cantidad, precio_unitario: precio, subtotal_factura: l.subtotal_factura ?? null });
   }
 
   const alimentos = await prisma.alimento.findMany({ where: { id: { in: entradas.map((x) => x.alimento_id) }, activo: true } });
@@ -666,6 +685,10 @@ export async function registrarCompraAlimento(e: {
   if (!calc.ok) return { ok: false, error: calc.error };
   const cambiosPrecio = preciosQueCambian(calc.lineas, alimentos);
   const nombreDe = new Map(alimentos.map((a) => [a.id, a.nombre]));
+  const nit = limpiarNit(e.proveedor_nit);
+  const otras = (e.otras_lineas ?? []).filter((o) => o.descripcion?.trim() && Number.isInteger(o.total) && o.total > 0);
+  const vence = /^\d{4}-\d{2}-\d{2}$/.test(e.fecha_vencimiento ?? "") ? new Date(`${e.fecha_vencimiento}T00:00:00Z`) : null;
+  const archivo = e.archivo_id ? await prisma.facturaArchivo.findUnique({ where: { id: e.archivo_id }, select: { id: true } }) : null;
 
   const { compraId, saldos } = await prisma.$transaction(async (tx) => {
     let proveedorId = e.proveedor_id || null;
@@ -673,7 +696,7 @@ export async function registrarCompraAlimento(e: {
       if (!(await tx.proveedor.findUnique({ where: { id: proveedorId } }))) throw new Error("Proveedor no encontrado.");
     } else {
       const existente = await tx.proveedor.findFirst({ where: { nombre: { equals: nombreProveedor!, mode: "insensitive" } } });
-      proveedorId = existente ? existente.id : (await tx.proveedor.create({ data: { nombre: nombreProveedor!, creado_por: s.id } })).id;
+      proveedorId = existente ? existente.id : (await tx.proveedor.create({ data: { nombre: nombreProveedor!, nit_cedula: nit, creado_por: s.id } })).id;
     }
 
     const factura = texto(e.numero_factura);
@@ -687,9 +710,35 @@ export async function registrarCompraAlimento(e: {
         base_gravable: calc.total,
         total: calc.total,
         estado: "pendiente",
+        numero_factura: factura,
+        fecha_vencimiento: vence,
+        soporte_archivo: archivo ? urlArchivo(archivo.id) : null,
         creado_por: s.id,
       },
     });
+
+    // Lo de la misma factura que no es alimento (p. ej. un medicamento) queda como egreso aparte,
+    // por pagar, en GRANJA › OTROS para que se reclasifique si hace falta.
+    if (otras.length) {
+      const valor = otras.reduce((t, o) => t + o.total, 0);
+      await tx.gasto.create({
+        data: {
+          rubro_gasto_id: await rubroGranjaOtros(tx, s.id),
+          proveedor_id: proveedorId,
+          descripcion: `Factura${factura ? ` ${factura}` : ""} · fuera de la compra de alimento: ${otras.map((o) => o.descripcion.trim()).join(", ")}`,
+          fecha_gasto: fecha, base_gravable: valor, total: valor, estado: "pendiente",
+          numero_factura: factura, fecha_vencimiento: vence,
+          soporte_archivo: archivo ? urlArchivo(archivo.id) : null,
+          creado_por: s.id,
+        },
+      });
+    }
+
+    // Aprende qué es cada producto de la factura para la próxima vez.
+    await aprenderEquivalenciasTx(tx, nit, [
+      ...(e.lineas ?? []).filter((l) => l.descripcion_factura).map((l) => ({ descripcion: l.descripcion_factura!, alimento_id: l.alimento_id, factor: Number(l.factor) || 1, excluir: false })),
+      ...otras.map((o) => ({ descripcion: o.descripcion, alimento_id: null, factor: 1, excluir: true })),
+    ], s.id);
 
     const compra = await tx.compraAlimento.create({
       data: {

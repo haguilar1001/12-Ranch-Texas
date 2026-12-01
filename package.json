@@ -39,12 +39,15 @@
     "seed": "tsx scripts/seed.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.16.0",
     "@prisma/client": "^6.2.1",
     "barcode-detector": "^3.2.5",
     "bcryptjs": "^2.4.3",
     "date-fns": "^4.1.0",
     "date-fns-tz": "^3.2.0",
     "exceljs": "^4.4.0",
+    "fast-xml-parser": "^5.12.1",
+    "fflate": "^0.8.3",
     "jose": "^5.9.6",
     "next": "^15.1.6",
     "qrcode": "^1.5.4",

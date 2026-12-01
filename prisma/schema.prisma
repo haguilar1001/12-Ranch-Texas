@@ -2873,3 +2873,52 @@ model AplicacionAbono {
   @@index([cuenta_cobrar_id])
   @@map("aplicaciones_abono")
 }
+
+// ------------------------- FACTURAS CARGADAS -------------------------
+
+/// Factura que se subió para llenar un formulario: el ZIP/XML de la factura electrónica, o una
+/// foto o PDF leído con IA. Queda como soporte del egreso (el PDF de la factura, si venía).
+model FacturaArchivo {
+  id            String  @id @default(uuid())
+  nombre        String
+  mime          String
+  tamano        Int
+  contenido     Bytes
+  /// xml (factura electrónica: datos exactos) o ia (foto o PDF leído con IA: hay que revisar).
+  fuente        String
+  proveedor_nit String?
+  numero        String?
+  total         Int?
+  /// Lo que se leyó (FacturaLeida).
+  datos         Json
+
+  creado_en       DateTime @default(now())
+  creado_por      String?
+  actualizado_en  DateTime @updatedAt
+  actualizado_por String?
+
+  @@index([proveedor_nit, numero])
+  @@map("facturas_archivo")
+}
+
+/// Qué es en la app cada producto de la factura de un proveedor: "BRIO POTROS P" de tal NIT es el
+/// alimento BRÍO POTROS. Se aprende al registrar la compra y se usa en la siguiente factura.
+model EquivalenciaFactura {
+  id            String  @id @default(uuid())
+  proveedor_nit String
+  /// Descripción del producto en la factura, normalizada (mayúsculas, sin tildes ni espacios dobles).
+  descripcion   String
+  alimento_id   String?
+  /// Unidades de la app por cada unidad de la factura (p. ej. la factura en kg y el alimento en bultos de 40 kg = 0,025).
+  factor        Float   @default(1)
+  /// true: no es alimento (medicamento, otro): no va a la compra.
+  excluir       Boolean @default(false)
+
+  creado_en       DateTime @default(now())
+  creado_por      String?
+  actualizado_en  DateTime @updatedAt
+  actualizado_por String?
+
+  @@unique([proveedor_nit, descripcion])
+  @@map("equivalencias_factura")
+}

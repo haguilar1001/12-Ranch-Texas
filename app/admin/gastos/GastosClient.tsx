@@ -7,6 +7,8 @@ import { crearGasto, type EntradaGasto } from "./actions";
 import { totalGasto } from "@/lib/gastos/calculo";
 import { calcularRetencion, tarifaTexto, vencimientoSegun, diasCredito } from "@/lib/cxp/cxp";
 import { formatearCOP, formatearMiles, parseCOP } from "@/lib/dinero/cop";
+import CargarFactura from "@/components/CargarFactura";
+import type { ResultadoLectura } from "@/lib/facturas/leer-bd";
 
 interface GastoFila {
   id: string; fecha: string; rubro: string; proveedor: string; descripcion: string; total: number; estado: string;
@@ -56,6 +58,30 @@ export default function GastosClient({
     setF((prev) => ({ ...prev, proveedor_nombre: nombre, proveedor_nit: p?.nit ?? prev.proveedor_nit, concepto_rf: p?.conceptoId ?? prev.concepto_rf }));
   }
 
+  // Factura cargada (ZIP/XML o foto): llena el formulario; queda como soporte.
+  const [cargaKey, setCargaKey] = useState(0);
+  function aplicarFactura(r: ResultadoLectura) {
+    const fa = r.factura;
+    const nombre = r.proveedor?.nombre ?? fa.proveedor.nombre.toUpperCase();
+    const p = proveedores.find((x) => x.nombre === nombre);
+    const descripcion = fa.lineas.map((l) => l.descripcion).join(", ");
+    setF((prev) => ({
+      ...prev,
+      proveedor_nombre: nombre,
+      proveedor_nit: fa.proveedor.nit ?? p?.nit ?? prev.proveedor_nit,
+      concepto_rf: p?.conceptoId ?? prev.concepto_rf,
+      numero: fa.numero ?? prev.numero,
+      fecha_gasto: fa.fecha ?? prev.fecha_gasto,
+      rubro_gasto_id: r.rubroId ?? prev.rubro_gasto_id,
+      descripcion: descripcion.length > 250 ? descripcion.slice(0, 247) + "…" : descripcion,
+      base: String(fa.subtotal || Math.max(0, fa.total - fa.iva)),
+      iva: String(fa.iva),
+      vence: fa.vence ?? prev.vence,
+      soporte: `/admin/facturas/archivo/${r.archivoId}`,
+    }));
+    setManual((m) => ({ ...m, vence: !!fa.vence }));
+  }
+
   async function guardar() {
     setMsg(null);
     setEnviando(true);
@@ -79,6 +105,7 @@ export default function GastosClient({
       setMsg({ ok: true, t: f.estado === "pagado" ? "Factura registrada y pagada." : `Factura registrada: vence el ${vence}.` });
       setF((p) => ({ ...inicial, fecha_gasto: p.fecha_gasto, estado: p.estado, cuenta_id: p.cuenta_id }));
       setManual({ rf: false, ica: false, vence: false });
+      setCargaKey((k) => k + 1);
       router.refresh();
     } else setMsg({ ok: false, t: r.error ?? "Error" });
   }
@@ -101,6 +128,7 @@ export default function GastosClient({
 
       <section className="mb-6 rounded-xl border-2 border-ranch-marron/20 bg-white p-4">
         <h2 className="mb-3 font-bold text-ranch-marron">Factura o gasto</h2>
+        <CargarFactura key={cargaKey} onLeida={aplicarFactura} />
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <label className="text-sm sm:col-span-2"><span className="block text-ranch-marron/70">Proveedor</span>
             <input list="proveedores-gasto" value={f.proveedor_nombre} onChange={(e) => escogerProveedor(e.target.value)} placeholder="Nombre" className={campo} />
@@ -130,7 +158,7 @@ export default function GastosClient({
               <option value="">Selecciona…</option>
               {areas.map((x) => <option key={x.id} value={x.id}>{x.nombre}</option>)}
             </select></label>
-          <label className="text-sm"><span className="block text-ranch-marron/70">Soporte (URL de la factura)</span>
+          <label className="text-sm"><span className="block text-ranch-marron/70">Soporte (URL de la factura){f.soporte.startsWith("/") && <a href={f.soporte} target="_blank" rel="noreferrer" className="ml-1 underline">ver</a>}</span>
             <input value={f.soporte} onChange={(e) => set("soporte", e.target.value)} placeholder="https://…" className={campo} /></label>
         </div>
 

@@ -14,6 +14,11 @@ export interface LineaCompraEntrada {
   cantidad: number;
   /** COP con IVA por unidad de compra. */
   precio_unitario: number;
+  /**
+   * Valor exacto de la línea según la factura cargada (con IVA). Si cantidad × precio da casi lo
+   * mismo (diferencia de redondeo), manda el de la factura: así la compra suma lo que hay que pagar.
+   */
+  subtotal_factura?: number | null;
 }
 
 export interface LineaCompraCalculada {
@@ -33,6 +38,14 @@ type AlimentoCompra = AlimentoUnidad & { id: string; nombre: string };
 /** Subtotal en COP de una línea: cantidad × precio, redondeado al peso. */
 export function subtotalLinea(cantidad: number, precioUnitario: number): number {
   return Math.round(cantidad * precioUnitario);
+}
+
+/** Subtotal de la línea: el de la factura si solo difiere por redondeo; si no, cantidad × precio. */
+export function subtotalSegunFactura(e: { cantidad: number; precio_unitario: number; subtotal_factura?: number | null }): number {
+  const calc = subtotalLinea(e.cantidad, e.precio_unitario);
+  const f = e.subtotal_factura;
+  if (f == null || !Number.isInteger(f) || f < 0) return calc;
+  return Math.abs(f - calc) <= Math.max(1, Math.ceil(e.cantidad / 2)) ? f : calc;
 }
 
 /** Total de la compra recalculado desde su detalle. */
@@ -80,7 +93,7 @@ export function calcularLineasCompra(entradas: LineaCompraEntrada[], alimentos: 
       unidad: alimento.unidad_medida,
       cantidad_base: base,
       precio_unitario: e.precio_unitario,
-      subtotal: subtotalLinea(e.cantidad, e.precio_unitario),
+      subtotal: subtotalSegunFactura(e),
     });
   }
 

@@ -13,7 +13,10 @@ import {
   registrarNovedadAnimal, anularNovedadAnimal,
 } from "./actions";
 import { NOVEDADES_ANIMAL, ETIQUETA_ANIMAL, EFECTO_ANIMAL, MOTIVO_OBLIGATORIO_ANIMAL, type TipoMovAnimal } from "@/lib/inventario/kardex";
-import { subtotalLinea } from "@/lib/animales/compras";
+import { subtotalSegunFactura } from "@/lib/animales/compras";
+import CargarFactura from "@/components/CargarFactura";
+import type { ResultadoLectura } from "@/lib/facturas/leer-bd";
+import { precioConIva } from "@/lib/facturas/factura";
 import MenuAcciones from "@/components/MenuAcciones";
 import PlanillaAlimentacion from "./PlanillaAlimentacion";
 
@@ -956,8 +959,15 @@ function numeroEscrito(texto: string): number {
 
 const pesos = (texto: string): number => parseInt(texto.replace(/[^\d]/g, ""), 10);
 
-interface LineaForm { alimento_id: string; cantidad: string; precio: string }
+/** Línea de la compra. `fact`: viene de una factura cargada (su descripción, cantidad y valor exacto con IVA). */
+interface LineaForm {
+  alimento_id: string; cantidad: string; precio: string;
+  fact?: { descripcion: string; cantidad: number; unidad: string | null; total: number; por: "aprendido" | "parecido" | null };
+  excluir?: boolean;
+}
 const lineaVacia = (): LineaForm => ({ alimento_id: "", cantidad: "", precio: "" });
+/** 12.5 → "12,5" (como lo escribe la persona). */
+const cantidadTexto = (n: number) => String(Math.round(n * 1000) / 1000).replace(".", ",");
 
 function Compras({
   busy, correr, esAdmin, compras, proveedores, alimentos, hoy,
@@ -971,20 +981,53 @@ function Compras({
   const [lineas, setLineas] = useState<LineaForm[]>([lineaVacia()]);
   const [abierta, setAbierta] = useState<string | null>(null);
   const [anulando, setAnulando] = useState<{ id: string; motivo: string } | null>(null);
+  const [cargada, setCargada] = useState<{ archivoId: string; nit: string | null; vence: string | null; total: number } | null>(null);
+  const [cargaKey, setCargaKey] = useState(0);
 
   const alimentoDe = (id: string) => activos.find((a) => a.id === id);
   const subtotal = (l: LineaForm) => {
+    if (l.excluir) return 0;
     const c = numeroEscrito(l.cantidad);
     const p = pesos(l.precio);
-    return Number.isFinite(c) && Number.isFinite(p) ? subtotalLinea(c, p) : 0;
+    return Number.isFinite(c) && Number.isFinite(p) ? subtotalSegunFactura({ cantidad: c, precio_unitario: p, subtotal_factura: l.fact?.total }) : 0;
   };
   const total = lineas.reduce((t, l) => t + subtotal(l), 0);
+  const fueraDeCompra = lineas.filter((l) => l.excluir && l.fact).reduce((t, l) => t + l.fact!.total, 0);
 
   const cambiarLinea = (i: number, cambio: Partial<LineaForm>) =>
     setLineas(lineas.map((l, j) => (j === i ? { ...l, ...cambio } : l)));
 
+  // En una línea de factura, cambiar la cantidad (p. ej. la factura en kg y el alimento en bultos)
+  // reparte el mismo valor de la línea: el precio se recalcula.
+  function cambiarCantidad(i: number, texto: string) {
+    const l = lineas[i];
+    const c = numeroEscrito(texto);
+    cambiarLinea(i, l.fact && Number.isFinite(c) && c > 0 ? { cantidad: texto, precio: String(precioConIva(l.fact.total, c)) } : { cantidad: texto });
+  }
+
+  function aplicarFactura(r: ResultadoLectura) {
+    const f = r.factura;
+    if (r.proveedor) { setProveedorId(r.proveedor.id); setProveedorNuevo(""); }
+    else { setProveedorId("nuevo"); setProveedorNuevo(f.proveedor.nombre); }
+    if (f.fecha) setFecha(f.fecha > hoy ? hoy : f.fecha);
+    setFactura(f.numero ?? "");
+    setCargada({ archivoId: r.archivoId, nit: f.proveedor.nit, vence: f.vence, total: f.total });
+    setLineas(f.lineas.map((l, i) => {
+      const sug = r.lineas[i];
+      const cant = l.cantidad * (sug?.factor || 1);
+      return {
+        alimento_id: sug?.excluir ? "" : sug?.alimentoId ?? "",
+        cantidad: cantidadTexto(cant),
+        precio: String(precioConIva(l.total, cant)),
+        fact: { descripcion: l.descripcion, cantidad: l.cantidad, unidad: l.unidad, total: l.total, por: sug?.por ?? null },
+        excluir: !!sug?.excluir,
+      };
+    }));
+  }
+
   function limpiar() {
     setProveedorId(""); setProveedorNuevo(""); setFecha(hoy); setFactura(""); setObservaciones(""); setLineas([lineaVacia()]);
+    setCargada(null); setCargaKey((k) => k + 1);
   }
 
   return (
@@ -996,6 +1039,7 @@ function Compras({
           <strong> gasto pendiente</strong> en Gastos y el costo de cada alimento pasa a ser el precio de esta compra.
           Precios <strong>con IVA</strong>, por unidad de compra.
         </p>
+        <CargarFactura key={cargaKey} onLeida={aplicarFactura} />
 
         <div className="grid gap-3 sm:grid-cols-4">
           <select className={input} value={proveedorId} onChange={(e) => setProveedorId(e.target.value)}>
@@ -1027,13 +1071,23 @@ function Compras({
                 const precio = pesos(l.precio);
                 const cambio = a && a.costo_unitario !== null && precio > 0 && precio !== a.costo_unitario;
                 return (
-                  <tr key={i} className="border-t border-ranch-marron/10">
+                  <tr key={i} className={`border-t border-ranch-marron/10 ${l.excluir ? "opacity-50" : ""}`}>
                     <td className="py-2 pr-2">
+                      {l.fact && (
+                        <div className="mb-1 flex flex-wrap items-center gap-2 text-[11px] text-ranch-marron/70">
+                          <span>📄 <b>{l.fact.descripcion}</b> · {formatearMiles(l.fact.cantidad)} {l.fact.unidad ?? ""} · {formatearCOP(l.fact.total)}</span>
+                          {l.fact.por === "aprendido" && <span className="rounded bg-green-100 px-1 text-green-800">ya conocido</span>}
+                          {l.fact.por === "parecido" && <span className="rounded bg-amber-100 px-1 text-amber-800">sugerido: confirma</span>}
+                          <label className="ml-auto flex items-center gap-1"><input type="checkbox" checked={!!l.excluir} onChange={(e) => cambiarLinea(i, { excluir: e.target.checked })} /> No es alimento</label>
+                        </div>
+                      )}
                       <select
+                        disabled={l.excluir}
                         className={`${input} w-full min-w-44`} value={l.alimento_id}
                         onChange={(e) => {
                           const nuevo = alimentoDe(e.target.value);
-                          cambiarLinea(i, { alimento_id: e.target.value, precio: nuevo?.costo_unitario != null ? String(nuevo.costo_unitario) : "" });
+                          // De una factura, el precio es el de la factura; a mano, se propone el último costo.
+                          cambiarLinea(i, l.fact ? { alimento_id: e.target.value } : { alimento_id: e.target.value, precio: nuevo?.costo_unitario != null ? String(nuevo.costo_unitario) : "" });
                         }}
                       >
                         <option value="">Selecciona…</option>
@@ -1044,7 +1098,7 @@ function Compras({
                     </td>
                     <td className="py-2 pr-2 text-right">
                       <div className="flex items-center justify-end gap-1">
-                        <input className={`${input} w-20 text-right`} inputMode="decimal" placeholder="0" value={l.cantidad} onChange={(e) => cambiarLinea(i, { cantidad: e.target.value })} />
+                        <input className={`${input} w-20 text-right`} inputMode="decimal" placeholder="0" value={l.cantidad} disabled={l.excluir} onChange={(e) => cambiarCantidad(i, e.target.value)} />
                         <span className="w-12 text-left text-xs text-ranch-marron/60">{a?.unidad_medida ?? ""}</span>
                       </div>
                     </td>
@@ -1071,6 +1125,15 @@ function Compras({
                 <td className="py-2 pr-2 text-right text-lg font-black text-ranch-marron">{formatearCOP(total)}</td>
                 <td></td>
               </tr>
+              {cargada && (
+                <tr>
+                  <td colSpan={5} className="pb-1 text-right text-xs text-ranch-marron/70">
+                    {fueraDeCompra > 0 && <>No es alimento (va como egreso aparte, en GRANJA › OTROS): <b>{formatearCOP(fueraDeCompra)}</b> · </>}
+                    Total de la factura <b>{formatearCOP(cargada.total)}</b>
+                    {Math.abs(total + fueraDeCompra - cargada.total) > lineas.length + 1 && <span className="ml-1 font-semibold text-red-700">⚠️ no cuadra con lo registrado ({formatearCOP(total + fueraDeCompra)})</span>}
+                  </td>
+                </tr>
+              )}
             </tfoot>
           </table>
         </div>
@@ -1083,7 +1146,16 @@ function Compras({
               proveedor_id: proveedorId && proveedorId !== "nuevo" ? proveedorId : null,
               proveedor_nombre: proveedorId === "nuevo" ? proveedorNuevo : null,
               fecha, numero_factura: factura, observaciones,
-              lineas: lineas.map((l) => ({ alimento_id: l.alimento_id, cantidad: l.cantidad, precio_unitario: l.precio })),
+              lineas: lineas.filter((l) => !l.excluir).map((l) => {
+                const c = numeroEscrito(l.cantidad);
+                return {
+                  alimento_id: l.alimento_id, cantidad: l.cantidad, precio_unitario: l.precio,
+                  descripcion_factura: l.fact?.descripcion ?? null, subtotal_factura: l.fact?.total ?? null,
+                  factor: l.fact && Number.isFinite(c) ? c / l.fact.cantidad : null,
+                };
+              }),
+              archivo_id: cargada?.archivoId ?? null, proveedor_nit: cargada?.nit ?? null, fecha_vencimiento: cargada?.vence ?? null,
+              otras_lineas: lineas.filter((l) => l.excluir && l.fact).map((l) => ({ descripcion: l.fact!.descripcion, total: l.fact!.total })),
             }), "Compra registrada: el inventario subió y el gasto quedó pendiente de pago.");
             if (ok) limpiar();
           }}
