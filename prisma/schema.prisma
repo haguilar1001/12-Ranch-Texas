@@ -1262,6 +1262,7 @@ enum EstadoEmpleado {
 enum VinculoEmpleado {
   fijo
   extra
+  jornal // jornalero: se le paga por día (Semana de jornales)
 }
 
 model AreaTrabajo {
@@ -1342,6 +1343,7 @@ model Empleado {
   area        AreaTrabajo?   @relation(fields: [area_id], references: [id])
   cargo_extra CargoExtra?    @relation(fields: [cargo_extra_id], references: [id])
   jornadas    JornadaExtra[]
+  jornales    Jornal[]
 
   gastos_solicitados Gasto[]
   equipos_a_cargo    Equipo[]
@@ -2934,8 +2936,8 @@ model EquivalenciaFactura {
 model Jornal {
   id             String   @id @default(uuid())
   fecha          DateTime @db.Date
-  nombre         String
-  documento      String?
+  /// Jornalero (Empleado con vínculo jornal, o un extra/fijo que trabajó como jornalero).
+  empleado_id    String
   /// Valor del día (COP).
   valor          Int
   descripcion    String
@@ -2949,6 +2951,7 @@ model Jornal {
   anulado_por      String?
   anulado_en       DateTime?
 
+  empleado    Empleado             @relation(fields: [empleado_id], references: [id])
   liquidacion LiquidacionJornales? @relation(fields: [liquidacion_id], references: [id])
 
   creado_en       DateTime @default(now())
@@ -2957,7 +2960,7 @@ model Jornal {
   actualizado_por String?
 
   @@index([fecha])
-  @@index([nombre])
+  @@index([empleado_id])
   @@map("jornales")
 }
 

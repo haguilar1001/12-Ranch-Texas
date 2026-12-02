@@ -3,7 +3,7 @@ import { prisma } from "@/lib/db";
 import { obtenerSesion, tieneRol } from "@/lib/auth/sesion";
 import { fechaBogota } from "@/lib/tiempo";
 import { lunesDe, festivo } from "@/lib/extras/extras";
-import { semanaJornales, jornalerosConocidos, semanasRecientesJornales } from "@/lib/jornales/jornales-bd";
+import { semanaJornales, jornaleros, semanasRecientesJornales, beneficiariosJornales } from "@/lib/jornales/jornales-bd";
 import JornalesClient from "./JornalesClient";
 
 export const dynamic = "force-dynamic";
@@ -19,10 +19,11 @@ export default async function JornalesPage({ searchParams }: { searchParams: Pro
   const lunes = lunesDe(pedida > hoy ? hoy : pedida);
   const [sem, conocidos, recientes, cuentas] = await Promise.all([
     semanaJornales(lunes),
-    jornalerosConocidos(),
+    jornaleros(true),
     semanasRecientesJornales(lunesDe(hoy)),
     prisma.cuentaTesoreria.findMany({ where: { activo: true }, select: { id: true, nombre: true }, orderBy: [{ orden: "asc" }, { nombre: "asc" }] }),
   ]);
+  const beneficiarios = sem.liquidacion ? await beneficiariosJornales(sem.liquidacion.id) : [];
   return (
     <JornalesClient
       hoy={hoy}
@@ -35,6 +36,7 @@ export default async function JornalesPage({ searchParams }: { searchParams: Pro
       conocidos={conocidos}
       recientes={recientes}
       cuentas={cuentas}
+      faltanDatos={beneficiarios.filter((b) => b.faltan.length).map((b) => ({ nombre: b.nombre, faltan: b.faltan }))}
     />
   );
 }

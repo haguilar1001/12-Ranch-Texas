@@ -6,7 +6,8 @@ import { useRouter } from "next/navigation";
 import { registrarJornal, anularJornal, cerrarSemanaJornales, pagarSemanaJornales, anularSemanaJornales } from "./actions";
 import { sumarDias } from "@/lib/extras/extras";
 import { ETIQUETA_UNIDAD, type FilaJornales, type UnidadJornal } from "@/lib/jornales/jornales";
-import type { JornalVista } from "@/lib/jornales/jornales-bd";
+import type { JornalVista, Jornalero } from "@/lib/jornales/jornales-bd";
+import FichaJornalero from "./FichaJornalero";
 import { formatearCOP, formatearMiles, parseCOP } from "@/lib/dinero/cop";
 
 const DIAS = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
@@ -15,23 +16,27 @@ const corta = (f: string) => `${Number(f.slice(8, 10))} ${MESES[Number(f.slice(5
 const miles = (v: number) => (v ? (v / 1000).toLocaleString("es-CO") : "");
 
 interface Liq { id: string; estado: string; total: number; personas: number; jornales: number; pagadaEn: string | null; cuentaPago: string | null }
-interface Conocido { nombre: string; documento: string | null; valor: number; unidad: string }
+const etiqueta = (j: { nombre: string; documento: string | null }) => `${j.nombre}${j.documento ? ` · CC ${j.documento}` : ""}`;
 
-export default function JornalesClient({ hoy, lunes, dias, jornales, resumen, liquidacion, sinLiquidar, conocidos, recientes, cuentas }: {
+export default function JornalesClient({ hoy, lunes, dias, jornales, resumen, liquidacion, sinLiquidar, conocidos, recientes, cuentas, faltanDatos }: {
   hoy: string; lunes: string; dias: { fecha: string; festivo: string | null }[]; jornales: JornalVista[];
   resumen: { filas: FilaJornales[]; porDia: number[]; porUnidad: { unidad: string; total: number }[]; total: number; jornales: number };
-  liquidacion: Liq | null; sinLiquidar: number; conocidos: Conocido[]; recientes: { lunes: string; estado: string; total: number }[];
-  cuentas: { id: string; nombre: string }[];
+  liquidacion: Liq | null; sinLiquidar: number; conocidos: Jornalero[]; recientes: { lunes: string; estado: string; total: number }[];
+  cuentas: { id: string; nombre: string }[]; faltanDatos: { nombre: string; faltan: string[] }[];
 }) {
   const router = useRouter();
   const domingo = sumarDias(lunes, 6);
   const diasHabiles = dias.filter((d) => d.fecha <= hoy);
-  const vacio = { fecha: diasHabiles.at(-1)?.fecha ?? lunes, nombre: "", documento: "", valor: "", descripcion: "", unidad: "parque" as UnidadJornal };
+  const vacio = { fecha: diasHabiles.at(-1)?.fecha ?? lunes, texto: "", empleadoId: "", valor: "", descripcion: "", unidad: "parque" as UnidadJornal };
   const [f, setF] = useState(vacio);
   const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const [pago, setPago] = useState({ abierto: false, cuenta: cuentas[0]?.id ?? "", fecha: hoy });
   const [anular, setAnular] = useState<{ id: string | "semana"; motivo: string } | null>(null);
+  const [registrando, setRegistrando] = useState(false);
+  const [nuevos, setNuevos] = useState<{ id: string; nombre: string }[]>([]);
+  const registrado = conocidos.find((c) => c.id === f.empleadoId);
+  const elegido = registrado ?? nuevos.find((c) => c.id === f.empleadoId);
   const cerrada = !!liquidacion;
   const estado = liquidacion?.estado ?? (resumen.total ? "abierta" : "sin jornales");
 
@@ -44,16 +49,18 @@ export default function JornalesClient({ hoy, lunes, dias, jornales, resumen, li
     return r.ok;
   }
 
-  // Al escoger un jornalero conocido se traen su cédula, su último valor del día y su unidad.
-  function escogerNombre(nombre: string) {
-    const c = conocidos.find((x) => x.nombre === nombre.trim().toUpperCase());
-    setF((p) => ({ ...p, nombre, ...(c ? { documento: c.documento ?? "", valor: String(c.valor), unidad: (c.unidad as UnidadJornal) ?? p.unidad } : {}) }));
+  // Al escoger un jornalero registrado se traen su último valor del día y su unidad.
+  function escogerJornalero(texto: string) {
+    const t = texto.trim().toUpperCase();
+    const ced = t.replace(/\D/g, "");
+    const c = conocidos.find((x) => etiqueta(x) === t || x.nombre === t || (!!x.documento && ced.length >= 5 && x.documento === ced));
+    setF((p) => ({ ...p, texto, empleadoId: c?.id ?? "", ...(c?.ultimoValor ? { valor: String(c.ultimoValor) } : {}), ...(c?.ultimaUnidad ? { unidad: c.ultimaUnidad as UnidadJornal } : {}) }));
   }
 
   async function anotar() {
-    const ok = await correr(registrarJornal({ fecha: f.fecha, nombre: f.nombre, documento: f.documento, valor: parseCOP(f.valor), descripcion: f.descripcion, unidad: f.unidad }), "Jornal anotado.");
+    const ok = await correr(registrarJornal({ fecha: f.fecha, empleadoId: f.empleadoId, valor: parseCOP(f.valor), descripcion: f.descripcion, unidad: f.unidad }), "Jornal anotado.");
     // Se quedan el día, el valor y la unidad para anotar rápido al siguiente.
-    if (ok) setF((p) => ({ ...p, nombre: "", documento: "", descripcion: "" }));
+    if (ok) setF((p) => ({ ...p, texto: "", empleadoId: "", descripcion: "" }));
   }
 
   const colorEstado = (e: string) => (e === "pagada" ? "bg-ranch-verde text-white" : e === "cerrada" ? "bg-ranch-dorado text-ranch-marron-oscuro" : e === "abierta" ? "bg-amber-100 text-amber-900" : "bg-ranch-marron/10 text-ranch-marron/50");
@@ -63,11 +70,14 @@ export default function JornalesClient({ hoy, lunes, dias, jornales, resumen, li
     <main className="mx-auto max-w-[96rem] p-4 sm:p-6">
       <div className="mb-1 flex flex-wrap items-baseline justify-between gap-2">
         <h1 className="text-3xl font-black text-ranch-marron">Jornales · semana</h1>
-        <button onClick={() => window.print()} className="text-sm text-ranch-marron underline print:hidden">🖨️ Imprimir planilla</button>
+        <span className="flex gap-3 text-sm print:hidden">
+          <Link href="/admin/personal/jornales/jornaleros" className="text-ranch-marron underline">Jornaleros</Link>
+          <button onClick={() => window.print()} className="text-ranch-marron underline">🖨️ Imprimir planilla</button>
+        </span>
       </div>
       <p className="mb-3 text-sm text-ranch-marron/60 print:hidden">
         Jornaleros por día: nombre, valor del día y qué hicieron. Al cerrar la semana (lunes a domingo) queda el gasto en <b>Mantenimiento</b> del
-        Parque o de la Granja, según cada jornal; al pagarla sale de la cuenta que escojas en Tesorería.
+        Parque o de la Granja, según cada jornal. Se paga por banco: descarga el archivo de Bancolombia y registra el pago desde la cuenta en Tesorería.
       </p>
 
       <div className="mb-3 flex flex-wrap gap-1.5 print:hidden">
@@ -91,18 +101,31 @@ export default function JornalesClient({ hoy, lunes, dias, jornales, resumen, li
       {!cerrada && diasHabiles.length > 0 && (
         <section className="mb-4 rounded-2xl border-2 border-ranch-marron/15 bg-white p-4 print:hidden">
           <h2 className="mb-3 font-bold text-ranch-marron">Anotar jornal</h2>
-          <div className="grid gap-3 md:grid-cols-[9rem_1.4fr_9rem_9rem_11rem]">
+          {registrando && (
+            <div className="mb-3">
+              <FichaJornalero
+                inicial={{ id: null, nombre: /\d{5,}/.test(f.texto) ? "" : f.texto, documento: /^\d+$/.test(f.texto.trim()) ? f.texto.trim() : "", bancoCodigo: null, numeroCuenta: "", tipoTransaccion: 37, telefono: "", activo: true }}
+                onGuardado={(id, nombre, aviso) => { setNuevos((x) => [...x, { id, nombre }]); setF((p) => ({ ...p, empleadoId: id, texto: nombre })); setRegistrando(false); setMsg({ ok: true, t: aviso ?? `${nombre} registrado.` }); router.refresh(); }}
+                onCancelar={() => setRegistrando(false)}
+              />
+            </div>
+          )}
+          <div className="grid gap-3 md:grid-cols-[9rem_1.6fr_0.4fr_9rem_11rem]">
             <label className="text-xs text-ranch-marron/60">Día
               <select className={`${campo} mt-1`} value={f.fecha} onChange={(e) => setF({ ...f, fecha: e.target.value })}>
                 {diasHabiles.map((d) => <option key={d.fecha} value={d.fecha}>{DIAS[dias.indexOf(d)]} {corta(d.fecha)}{d.festivo ? " (festivo)" : ""}</option>)}
               </select>
             </label>
-            <label className="text-xs text-ranch-marron/60">Nombre
-              <input className={`${campo} mt-1`} list="jornaleros" value={f.nombre} onChange={(e) => escogerNombre(e.target.value)} placeholder="Nombre del jornalero" />
-              <datalist id="jornaleros">{conocidos.map((c) => <option key={c.nombre} value={c.nombre} />)}</datalist>
-            </label>
-            <label className="text-xs text-ranch-marron/60">Cédula (opcional)
-              <input className={`${campo} mt-1`} inputMode="numeric" value={f.documento} onChange={(e) => setF({ ...f, documento: e.target.value })} />
+            <label className="text-xs text-ranch-marron/60 md:col-span-2">Jornalero (nombre o cédula)
+              <input className={`${campo} mt-1 ${f.empleadoId ? "border-ranch-verde" : ""}`} list="jornaleros" value={f.texto} onChange={(e) => escogerJornalero(e.target.value)} placeholder="Escribe el nombre o la cédula" />
+              <datalist id="jornaleros">{conocidos.filter((c) => c.activo).map((c) => <option key={c.id} value={etiqueta(c)} />)}</datalist>
+              <span className="mt-0.5 block">
+                {elegido
+                  ? (registrado?.faltan.length
+                    ? <span className="text-amber-700">⚠️ le falta {registrado.faltan.join(", ")} para pagarle: complétalo en Jornaleros</span>
+                    : <span className="text-ranch-verde">✓ registrado</span>)
+                  : <button type="button" onClick={() => setRegistrando(true)} className="text-ranch-marron underline">＋ Registrar jornalero nuevo (cédula y cuenta)</button>}
+              </span>
             </label>
             <label className="text-xs text-ranch-marron/60">Valor del día
               <input className={`${campo} mt-1 text-right`} inputMode="numeric" value={f.valor ? formatearMiles(parseCOP(f.valor)) : ""} onChange={(e) => setF({ ...f, valor: e.target.value })} placeholder="$" />
@@ -137,7 +160,7 @@ export default function JornalesClient({ hoy, lunes, dias, jornales, resumen, li
           </thead>
           <tbody>
             {resumen.filas.map((r) => (
-              <tr key={r.nombre} className="border-b border-ranch-marron/10">
+              <tr key={r.empleadoId} className="border-b border-ranch-marron/10">
                 <td className="py-1 pr-2 font-semibold">{r.nombre}</td>
                 <td className="pr-2 text-ranch-marron/60">{r.documento ?? "—"}</td>
                 {r.porDia.map((v, i) => <td key={i} className="px-2 text-right tabular-nums">{miles(v)}</td>)}
@@ -164,6 +187,19 @@ export default function JornalesClient({ hoy, lunes, dias, jornales, resumen, li
           <p className="mt-2 text-xs text-ranch-marron/70">Miles de pesos por día. Mantenimiento: {resumen.porUnidad.map((u) => `${ETIQUETA_UNIDAD[u.unidad as UnidadJornal]} ${formatearCOP(u.total)}`).join(" · ")}</p>
         )}
       </section>
+
+      {liquidacion && (
+        <section className="mb-3 flex flex-wrap items-center gap-3 text-sm print:hidden">
+          <a href={`/admin/personal/jornales/archivo?liq=${liquidacion.id}&tipo=pab`} className="rounded-lg border border-ranch-marron/20 bg-white px-3 py-1.5 font-semibold text-ranch-marron">⬇ Archivo de pago Bancolombia</a>
+          <a href={`/admin/personal/jornales/archivo?liq=${liquidacion.id}&tipo=detalle`} className="rounded-lg border border-ranch-marron/20 bg-white px-3 py-1.5 text-ranch-marron">⬇ Detalle (Excel)</a>
+          <span className="text-xs text-ranch-marron/50">El NIT pagador y la cuenta a debitar son los de <Link href="/admin/personal/extras/configuracion" className="underline">Configuración de extras</Link>.</span>
+        </section>
+      )}
+      {faltanDatos.length > 0 && (
+        <p className="mb-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800 print:hidden">
+          ⚠️ Para pagar por banco faltan datos: {faltanDatos.map((b) => `${b.nombre} (${b.faltan.join(", ")})`).join("; ")}. <Link href="/admin/personal/jornales/jornaleros" className="underline">Complétalos en Jornaleros</Link>.
+        </p>
+      )}
 
       {/* Acciones de la semana */}
       <section className="mb-4 flex flex-wrap items-center gap-2 print:hidden">
