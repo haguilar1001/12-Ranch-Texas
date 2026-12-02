@@ -7,6 +7,7 @@ import { registrarJornada, anularJornada, copiarDia } from "../actions";
 import { sumarDias, lunesDe } from "@/lib/extras/extras";
 import type { JornadaVista } from "@/lib/extras/extras-bd";
 import { formatearCOP } from "@/lib/dinero/cop";
+import { personaExacta, personasParecidas } from "@/lib/extras/buscar";
 
 interface Persona { id: string; nombre: string; documento: string | null; areaId: string | null; cargoId: string | null }
 const DIAS = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
@@ -27,8 +28,9 @@ export default function JornadasClient({ hoy, fecha, festivo, tipo, cerrada, jor
   const [origen, setOrigen] = useState(sumarDias(fecha, -7));
   const input = useRef<HTMLInputElement>(null);
   const etiqueta = (p: Persona) => `${p.nombre}${p.documento ? ` · ${p.documento}` : ""}`;
-  const persona = personas.find((p) => etiqueta(p) === texto || p.nombre === texto.trim().toUpperCase());
+  const persona = personaExacta(texto, personas);
   const yaHoy = new Set(jornadas.map((j) => j.empleadoId));
+  const parecidas = !persona && texto.trim().length >= 3 ? personasParecidas(texto, personas) : [];
   const total = jornadas.reduce((t, j) => t + j.valor, 0);
   const porCargo = useMemo(() => {
     const m = new Map<string, { n: number; v: number }>();
@@ -39,12 +41,16 @@ export default function JornadasClient({ hoy, fecha, festivo, tipo, cerrada, jor
 
   function escoger(t: string) {
     setTexto(t);
-    const p = personas.find((x) => etiqueta(x) === t);
-    if (p) { setCargo(p.cargoId ?? ""); setArea(p.areaId ?? ""); }
+    const p = personaExacta(t, personas);
+    if (p) { setCargo(p.cargoId ?? ""); setArea(p.areaId ?? ""); setMsg(null); }
   }
 
   async function agregar() {
-    if (!persona) { setMsg({ ok: false, t: "Escoge la persona de la lista (o créala en Trabajadores)." }); return; }
+    if (!persona) {
+      setMsg({ ok: false, t: parecidas.length ? "Ese nombre no está escrito igual que en Trabajadores: toca la persona correcta debajo del nombre." : "No hay nadie con ese nombre o cédula en Trabajadores: créala allá primero." });
+      return;
+    }
+    if (yaHoy.has(persona.id) && !doble) { setMsg({ ok: false, t: `${persona.nombre} ya tiene jornada este día. Si trabajó doble, marca «Doble jornada».` }); return; }
     const cargoId = cargo || persona.cargoId;
     if (!cargoId) { setMsg({ ok: false, t: "Escoge el cargo del día." }); return; }
     setOcupado(true);
@@ -92,7 +98,18 @@ export default function JornadasClient({ hoy, fecha, festivo, tipo, cerrada, jor
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-12">
             <label className="text-xs sm:col-span-5">Persona
               <input ref={input} autoFocus list="extras-personas" value={texto} onChange={(e) => escoger(e.target.value)} onKeyDown={(e) => e.key === "Enter" && agregar()} placeholder="Escribe el nombre o la cédula" className={`${campo} w-full`} />
-              <datalist id="extras-personas">{personas.filter((p) => !yaHoy.has(p.id)).map((p) => <option key={p.id} value={etiqueta(p)} />)}</datalist>
+              <datalist id="extras-personas">{personas.filter((p) => doble || !yaHoy.has(p.id)).map((p) => <option key={p.id} value={etiqueta(p)} />)}</datalist>
+              {persona && yaHoy.has(persona.id) && <span className="mt-0.5 block text-amber-700">⚠️ Ya tiene jornada este día{doble ? " · se agregará como doble jornada" : ""}</span>}
+              {parecidas.length > 0 && (
+                <span className="mt-1 flex flex-wrap items-center gap-1">
+                  <span className="text-ranch-marron/60">¿Es…?</span>
+                  {parecidas.map((p) => (
+                    <button key={p.id} type="button" onClick={() => { escoger(etiqueta(p)); input.current?.focus(); }} className="rounded-full border border-ranch-marron/30 bg-ranch-crema px-2 py-0.5 text-ranch-marron">
+                      {p.nombre}{yaHoy.has(p.id) ? " (ya tiene hoy)" : ""}
+                    </button>
+                  ))}
+                </span>
+              )}
             </label>
             <label className="text-xs sm:col-span-3">Cargo del día
               <select value={cargo} onChange={(e) => setCargo(e.target.value)} className={`${campo} w-full`}>
