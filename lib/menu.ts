@@ -246,6 +246,12 @@ function definicionMenu(): SeccionDef[] {
             ["⚙️", "Tarifas por cargo", "/admin/personal/extras/configuracion", "Tarifa ordinaria y de domingo/festivo", supervisor],
           ],
         },
+        {
+          titulo: "Jornales",
+          filas: [
+            ["🧰", "Semana de jornales", "/admin/personal/jornales", "Jornaleros por día: nombre, valor y qué hicieron (mantenimiento)", supervisor],
+          ],
+        },
       ],
     },
     {

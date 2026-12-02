@@ -1,0 +1,138 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { prisma } from "@/lib/db";
+import { obtenerSesion, tieneRol } from "@/lib/auth/sesion";
+import { registrarAuditoria } from "@/lib/audit";
+import { fechaBogota } from "@/lib/tiempo";
+import { lunesDe, diasSemana, sumarDias } from "@/lib/extras/extras";
+import { validarJornal, resumirSemana, UNIDADES_JORNAL, ETIQUETA_UNIDAD, type EntradaJornal } from "@/lib/jornales/jornales";
+import { rubroJornales } from "@/lib/jornales/jornales-bd";
+import { registrarPagoTx, anularPagoTx } from "@/lib/cxp/pagar-bd";
+
+export interface Resultado { ok: boolean; error?: string; aviso?: string }
+
+const FECHA = /^\d{4}-\d{2}-\d{2}$/;
+const aFecha = (f: string) => new Date(`${f}T00:00:00Z`);
+const dia = (d: Date) => d.toISOString().slice(0, 10);
+const refrescar = () => ["/admin/personal/jornales", "/admin/cxp", "/admin/egresos", "/admin/tesoreria", "/"].forEach((r) => revalidatePath(r));
+
+async function supervisor() {
+  const s = await obtenerSesion();
+  return s && tieneRol(s.rol, "supervisor") ? s : null;
+}
+const liquidacionDe = (fecha: string) => prisma.liquidacionJornales.findFirst({ where: { desde: aFecha(lunesDe(fecha)), estado: { not: "anulada" } } });
+
+// ------------------------------------------------------------------ Jornales
+
+export async function registrarJornal(e: EntradaJornal): Promise<Resultado> {
+  const s = await supervisor();
+  if (!s) return { ok: false, error: "No autorizado." };
+  const v = validarJornal(e, fechaBogota());
+  if (!v.ok) return v;
+  if (await liquidacionDe(v.datos.fecha)) return { ok: false, error: "Esa semana ya está cerrada. Anula la liquidación para agregar jornales." };
+  const repetido = await prisma.jornal.findFirst({ where: { anulado: false, fecha: aFecha(v.datos.fecha), nombre: { equals: v.datos.nombre, mode: "insensitive" } } });
+  const j = await prisma.jornal.create({ data: { ...v.datos, fecha: aFecha(v.datos.fecha), creado_por: s.id } });
+  await registrarAuditoria({ usuario_id: s.id, entidad: "jornal", entidad_id: j.id, accion: "crear", datos_despues: { ...v.datos } });
+  refrescar();
+  return { ok: true, aviso: repetido ? `Ojo: ${v.datos.nombre} ya tenía un jornal ese día.` : undefined };
+}
+
+export async function anularJornal(id: string, motivo: string): Promise<Resultado> {
+  const s = await supervisor();
+  if (!s) return { ok: false, error: "No autorizado." };
+  if (!motivo?.trim() || motivo.trim().length < 3) return { ok: false, error: "Escribe el motivo." };
+  const j = await prisma.jornal.findUnique({ where: { id } });
+  if (!j || j.anulado) return { ok: false, error: "No existe o ya estaba anulado." };
+  if (j.liquidacion_id) return { ok: false, error: "Ese jornal ya está en una semana cerrada. Anula la liquidación primero." };
+  const m = motivo.trim().toUpperCase();
+  await prisma.jornal.update({ where: { id }, data: { anulado: true, motivo_anulacion: m, anulado_por: s.id, anulado_en: new Date(), actualizado_por: s.id } });
+  await registrarAuditoria({ usuario_id: s.id, entidad: "jornal", entidad_id: id, accion: "anular", datos_antes: { nombre: j.nombre, fecha: dia(j.fecha), valor: j.valor }, datos_despues: { motivo: m } });
+  refrescar();
+  return { ok: true };
+}
+
+// ------------------------------------------------------------------ Semana
+
+/** Cierra la semana: guarda la liquidación, marca los jornales y crea el gasto por pagar (uno por unidad). */
+export async function cerrarSemanaJornales(lunes: string): Promise<Resultado> {
+  const s = await supervisor();
+  if (!s) return { ok: false, error: "No autorizado." };
+  if (!FECHA.test(lunes) || lunesDe(lunes) !== lunes) return { ok: false, error: "Semana inválida." };
+  const domingo = sumarDias(lunes, 6);
+  if (domingo > fechaBogota()) return { ok: false, error: "La semana se cierra cuando termina (el domingo)." };
+  if (await liquidacionDe(lunes)) return { ok: false, error: "Esa semana ya está cerrada." };
+  const js = await prisma.jornal.findMany({ where: { anulado: false, liquidacion_id: null, fecha: { gte: aFecha(lunes), lte: aFecha(domingo) } } });
+  if (!js.length) return { ok: false, error: "No hay jornales en esa semana." };
+  const res = resumirSemana(js.map((j) => ({ nombre: j.nombre, documento: j.documento, fecha: dia(j.fecha), valor: j.valor, unidad: j.unidad })), diasSemana(lunes));
+
+  const liq = await prisma.$transaction(async (tx) => {
+    const l = await tx.liquidacionJornales.create({
+      data: { desde: aFecha(lunes), hasta: aFecha(domingo), total: res.total, personas: res.filas.length, jornales: res.jornales, creado_por: s.id },
+    });
+    await tx.jornal.updateMany({ where: { id: { in: js.map((j) => j.id) } }, data: { liquidacion_id: l.id } });
+    for (const u of UNIDADES_JORNAL) {
+      const deU = js.filter((j) => j.unidad === u);
+      const total = deU.reduce((t, j) => t + j.valor, 0);
+      if (!total) continue;
+      const personas = new Set(deU.map((j) => j.nombre.toUpperCase())).size;
+      await tx.gasto.create({
+        data: {
+          rubro_gasto_id: await rubroJornales(tx, u, s.id),
+          descripcion: `JORNALES ${ETIQUETA_UNIDAD[u].toUpperCase()} SEMANA ${lunes} A ${domingo} · ${personas} PERSONAS · ${deU.length} JORNALES`,
+          fecha_gasto: new Date(`${domingo}T12:00:00-05:00`), base_gravable: total, total, estado: "pendiente",
+          fecha_vencimiento: aFecha(sumarDias(domingo, 2)), liquidacion_jornales_id: l.id, creado_por: s.id,
+        },
+      });
+    }
+    return l;
+  });
+  await registrarAuditoria({ usuario_id: s.id, entidad: "liquidacion_jornales", entidad_id: liq.id, accion: "cerrar", datos_despues: { semana: lunes, total: res.total, personas: liq.personas, jornales: res.jornales } });
+  refrescar();
+  return { ok: true };
+}
+
+/** Paga la semana desde una cuenta de tesorería (Caja general, Caja menor…): la liquidación queda pagada. */
+export async function pagarSemanaJornales(liquidacionId: string, cuentaId: string, fecha: string): Promise<Resultado> {
+  const s = await supervisor();
+  if (!s) return { ok: false, error: "No autorizado." };
+  if (!FECHA.test(fecha) || fecha > fechaBogota()) return { ok: false, error: "Fecha de pago inválida." };
+  const [l, c] = await Promise.all([
+    prisma.liquidacionJornales.findUnique({ where: { id: liquidacionId }, include: { gastos: { where: { estado: { not: "anulado" } }, include: { pagos: { where: { anulado: false } } } } } }),
+    prisma.cuentaTesoreria.findUnique({ where: { id: cuentaId } }),
+  ]);
+  if (!l || l.estado !== "cerrada") return { ok: false, error: "La semana no está pendiente de pago." };
+  if (!c?.activo) return { ok: false, error: "Escoge una cuenta activa." };
+  if (fecha < dia(c.fecha_inicial)) return { ok: false, error: `La cuenta ${c.nombre} lleva saldo desde el ${dia(c.fecha_inicial)}.` };
+  await prisma.$transaction(async (tx) => {
+    for (const g of l.gastos) {
+      const saldo = g.total - g.pagos.reduce((t, p) => t + p.valor, 0);
+      if (saldo > 0) await registrarPagoTx(tx, { gastoId: g.id, cuentaId: c.id, fecha, valor: saldo, usuarioId: s.id, saldoAntes: saldo, proveedor: "JORNALES", descripcion: g.descripcion });
+    }
+    await tx.liquidacionJornales.update({ where: { id: l.id }, data: { estado: "pagada", pagada_en: aFecha(fecha), actualizado_por: s.id } });
+  });
+  await registrarAuditoria({ usuario_id: s.id, entidad: "liquidacion_jornales", entidad_id: l.id, accion: "pagar", datos_despues: { cuenta: c.nombre, fecha, total: l.total } });
+  refrescar();
+  return { ok: true };
+}
+
+/** Anula una liquidación: libera los jornales para corregirlos, anula los gastos y, si estaba pagada, los pagos. */
+export async function anularSemanaJornales(id: string, motivo: string): Promise<Resultado> {
+  const s = await supervisor();
+  if (!s) return { ok: false, error: "No autorizado." };
+  if (!motivo?.trim() || motivo.trim().length < 3) return { ok: false, error: "Escribe el motivo." };
+  const l = await prisma.liquidacionJornales.findUnique({ where: { id }, include: { gastos: { include: { pagos: { where: { anulado: false } } } } } });
+  if (!l || l.estado === "anulada") return { ok: false, error: "No existe o ya estaba anulada." };
+  const m = motivo.trim().toUpperCase();
+  await prisma.$transaction(async (tx) => {
+    for (const g of l.gastos) {
+      for (const p of g.pagos) await anularPagoTx(tx, p.id, m, s.id);
+      await tx.gasto.update({ where: { id: g.id }, data: { estado: "anulado", actualizado_por: s.id } });
+    }
+    await tx.jornal.updateMany({ where: { liquidacion_id: id }, data: { liquidacion_id: null } });
+    await tx.liquidacionJornales.update({ where: { id }, data: { estado: "anulada", motivo_anulacion: m, anulado_por: s.id, anulado_en: new Date(), actualizado_por: s.id } });
+  });
+  await registrarAuditoria({ usuario_id: s.id, entidad: "liquidacion_jornales", entidad_id: id, accion: "anular", datos_antes: { estado: l.estado, total: l.total }, datos_despues: { motivo: m } });
+  refrescar();
+  return { ok: true };
+}

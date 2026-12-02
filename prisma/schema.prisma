@@ -917,17 +917,19 @@ model Gasto {
   solicitante_id    String?
 
   // ---- Cuentas por pagar
-  numero_factura         String?
+  numero_factura          String?
   /// Cuándo hay que pagarla (fecha + días de crédito del proveedor). Sin fecha = de contado.
-  fecha_vencimiento      DateTime? @db.Date
+  fecha_vencimiento       DateTime? @db.Date
   /// Programación de pagos: qué día y desde qué cuenta se piensa pagar.
-  fecha_programada       DateTime? @db.Date
-  cuenta_programada_id   String?
+  fecha_programada        DateTime? @db.Date
+  cuenta_programada_id    String?
   /// Conceptos con que la app calculó las retenciones (se pueden ajustar a mano).
-  concepto_retefuente_id String?
-  concepto_reteica_id    String?
+  concepto_retefuente_id  String?
+  concepto_reteica_id     String?
   /// Gasto generado por una liquidación semanal de extras.
-  liquidacion_extras_id  String?
+  liquidacion_extras_id   String?
+  /// Liquidación semanal de jornales que generó el gasto.
+  liquidacion_jornales_id String?
 
   proveedor   Proveedor?       @relation(fields: [proveedor_id], references: [id])
   rubro       RubroGasto       @relation(fields: [rubro_gasto_id], references: [id])
@@ -936,11 +938,12 @@ model Gasto {
   area        AreaTrabajo?     @relation(fields: [area_id], references: [id])
   solicitante Empleado?        @relation(fields: [solicitante_id], references: [id])
 
-  cuenta_programada   CuentaTesoreria?   @relation(fields: [cuenta_programada_id], references: [id])
-  concepto_retefuente ConceptoRetencion? @relation("ConceptoRetefuente", fields: [concepto_retefuente_id], references: [id])
-  concepto_reteica    ConceptoRetencion? @relation("ConceptoReteica", fields: [concepto_reteica_id], references: [id])
-  pagos               PagoProveedor[]
-  liquidacion_extras  LiquidacionExtras? @relation(fields: [liquidacion_extras_id], references: [id])
+  cuenta_programada    CuentaTesoreria?     @relation(fields: [cuenta_programada_id], references: [id])
+  concepto_retefuente  ConceptoRetencion?   @relation("ConceptoRetefuente", fields: [concepto_retefuente_id], references: [id])
+  concepto_reteica     ConceptoRetencion?   @relation("ConceptoReteica", fields: [concepto_reteica_id], references: [id])
+  pagos                PagoProveedor[]
+  liquidacion_extras   LiquidacionExtras?   @relation(fields: [liquidacion_extras_id], references: [id])
+  liquidacion_jornales LiquidacionJornales? @relation(fields: [liquidacion_jornales_id], references: [id])
 
   compra_alimento      CompraAlimento? // si el gasto nació de una compra de alimento
   mantenimiento_equipo MantenimientoEquipo? // si el gasto nació de una orden de mantenimiento
@@ -2923,4 +2926,64 @@ model EquivalenciaFactura {
 
   @@unique([proveedor_nit, descripcion])
   @@map("equivalencias_factura")
+}
+
+// ------------------------- JORNALES -------------------------
+
+/// Jornal: un día de trabajo de un jornalero (mantenimiento), con su valor y lo que hizo.
+model Jornal {
+  id             String   @id @default(uuid())
+  fecha          DateTime @db.Date
+  nombre         String
+  documento      String?
+  /// Valor del día (COP).
+  valor          Int
+  descripcion    String
+  /// parque o granja: a qué unidad se carga (siempre en Mantenimiento).
+  unidad         String
+  /// Semana en que se liquidó. Con liquidación ya no se edita.
+  liquidacion_id String?
+
+  anulado          Boolean   @default(false)
+  motivo_anulacion String?
+  anulado_por      String?
+  anulado_en       DateTime?
+
+  liquidacion LiquidacionJornales? @relation(fields: [liquidacion_id], references: [id])
+
+  creado_en       DateTime @default(now())
+  creado_por      String?
+  actualizado_en  DateTime @updatedAt
+  actualizado_por String?
+
+  @@index([fecha])
+  @@index([nombre])
+  @@map("jornales")
+}
+
+/// Semana de jornales (lunes a domingo): al cerrarla queda el gasto por pagar (uno por unidad).
+model LiquidacionJornales {
+  id        String                  @id @default(uuid())
+  desde     DateTime                @db.Date
+  hasta     DateTime                @db.Date
+  estado    EstadoLiquidacionExtras @default(cerrada)
+  total     Int
+  personas  Int
+  jornales  Int
+  pagada_en DateTime?               @db.Date
+
+  motivo_anulacion String?
+  anulado_por      String?
+  anulado_en       DateTime?
+
+  gastos  Gasto[]
+  detalle Jornal[]
+
+  creado_en       DateTime @default(now())
+  creado_por      String?
+  actualizado_en  DateTime @updatedAt
+  actualizado_por String?
+
+  @@index([desde])
+  @@map("liquidaciones_jornales")
 }

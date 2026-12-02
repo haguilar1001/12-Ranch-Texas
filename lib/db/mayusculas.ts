@@ -19,6 +19,7 @@
 export const CAMPOS_MAYUSCULAS: Record<string, readonly string[]> = {
   Usuario: ["nombre"],
   Perfil: ["nombre", "descripcion"],
+  Jornal: ["nombre", "descripcion"],
   Caja: ["nombre", "ubicacion"],
   TurnoCaja: ["observacion_cierre"],
   MovimientoCaja: ["concepto", "referencia", "tercero"],
