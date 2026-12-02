@@ -250,6 +250,7 @@ function definicionMenu(): SeccionDef[] {
           titulo: "Jornales",
           filas: [
             ["🧰", "Semana de jornales", "/admin/personal/jornales", "Jornaleros por día: nombre, valor y qué hicieron (mantenimiento)", supervisor],
+            ["🪪", "Jornaleros", "/admin/personal/jornales/jornaleros", "Cédula, banco y cuenta de cada jornalero", supervisor],
           ],
         },
       ],
