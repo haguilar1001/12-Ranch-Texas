@@ -2909,9 +2909,11 @@ model EquivalenciaFactura {
   /// Descripción del producto en la factura, normalizada (mayúsculas, sin tildes ni espacios dobles).
   descripcion   String
   alimento_id   String?
+  /// Medicamento o insumo de la granja (entra a su kardex).
+  insumo_id     String?
   /// Unidades de la app por cada unidad de la factura (p. ej. la factura en kg y el alimento en bultos de 40 kg = 0,025).
   factor        Float   @default(1)
-  /// true: no es alimento (medicamento, otro): no va a la compra.
+  /// true: no es alimento ni insumo: va como otro gasto.
   excluir       Boolean @default(false)
 
   creado_en       DateTime @default(now())

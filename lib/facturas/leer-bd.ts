@@ -32,7 +32,14 @@ export async function abrirFactura(a: { nombre: string; mime: string; bytes: Uin
   throw new ErrorFactura("Sube el ZIP o XML de la factura electrónica, un PDF o una foto (JPG o PNG).");
 }
 
-export interface SugerenciaLinea { alimentoId: string | null; factor: number; excluir: boolean; por: "aprendido" | "parecido" | null }
+export interface SugerenciaLinea {
+  /** Qué es la línea: alimento (kardex de alimentos), insumo (medicamentos e insumos de la granja) u otro gasto. */
+  tipo: "alimento" | "insumo" | "otro";
+  alimentoId: string | null;
+  insumoId: string | null;
+  factor: number;
+  por: "aprendido" | "parecido" | null;
+}
 export interface ResultadoLectura {
   archivoId: string;
   factura: FacturaLeida;
@@ -52,9 +59,10 @@ export async function registrarLectura(
   const { factura, soporte } = await abrirFactura(a);
   const nit = factura.proveedor.nit;
 
-  const [proveedores, alimentos, equivalencias] = await Promise.all([
+  const [proveedores, alimentos, insumos, equivalencias] = await Promise.all([
     prisma.proveedor.findMany({ where: { activo: true }, select: { id: true, nombre: true, nit_cedula: true } }),
     prisma.alimento.findMany({ where: { activo: true }, select: { id: true, nombre: true } }),
+    prisma.insumoGranja.findMany({ where: { activo: true }, select: { id: true, nombre: true } }),
     nit ? prisma.equivalenciaFactura.findMany({ where: { proveedor_nit: nit } }) : Promise.resolve([]),
   ]);
   const proveedor =
@@ -78,9 +86,17 @@ export async function registrarLectura(
   const eqDe = new Map(equivalencias.map((e) => [e.descripcion, e]));
   const lineas: SugerenciaLinea[] = factura.lineas.map((l) => {
     const e = eqDe.get(normalizar(l.descripcion));
-    if (e) return { alimentoId: e.alimento_id && alimentos.some((x) => x.id === e.alimento_id) ? e.alimento_id : null, factor: e.factor, excluir: e.excluir, por: "aprendido" };
-    const p = alimentoParecido(l.descripcion, alimentos);
-    return { alimentoId: p?.id ?? null, factor: 1, excluir: false, por: p ? "parecido" : null };
+    if (e) {
+      const alimentoId = e.alimento_id && alimentos.some((x) => x.id === e.alimento_id) ? e.alimento_id : null;
+      const insumoId = e.insumo_id && insumos.some((x) => x.id === e.insumo_id) ? e.insumo_id : null;
+      const tipo = e.insumo_id ? "insumo" : e.excluir ? "otro" : "alimento";
+      return { tipo, alimentoId, insumoId, factor: e.factor, por: "aprendido" };
+    }
+    const a = alimentoParecido(l.descripcion, alimentos);
+    if (a) return { tipo: "alimento", alimentoId: a.id, insumoId: null, factor: 1, por: "parecido" };
+    const i = alimentoParecido(l.descripcion, insumos);
+    if (i) return { tipo: "insumo", alimentoId: null, insumoId: i.id, factor: 1, por: "parecido" };
+    return { tipo: "alimento", alimentoId: null, insumoId: null, factor: 1, por: null };
   });
 
   const ultimo = proveedor
@@ -102,14 +118,14 @@ export async function registrarLectura(
 export async function aprenderEquivalenciasTx(
   tx: Tx,
   nit: string | null,
-  lineas: { descripcion: string; alimento_id: string | null; factor: number; excluir: boolean }[],
+  lineas: { descripcion: string; alimento_id: string | null; insumo_id: string | null; factor: number; excluir: boolean }[],
   usuarioId: string,
 ) {
   if (!nit) return;
   for (const l of lineas) {
     const descripcion = normalizar(l.descripcion);
     if (!descripcion) continue;
-    const datos = { alimento_id: l.excluir ? null : l.alimento_id, factor: l.factor > 0 ? l.factor : 1, excluir: l.excluir };
+    const datos = { alimento_id: l.excluir ? null : l.alimento_id, insumo_id: l.excluir ? null : l.insumo_id, factor: l.factor > 0 ? l.factor : 1, excluir: l.excluir };
     await tx.equivalenciaFactura.upsert({
       where: { proveedor_nit_descripcion: { proveedor_nit: nit, descripcion } },
       create: { proveedor_nit: nit, descripcion, ...datos, creado_por: usuarioId },

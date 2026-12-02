@@ -15,6 +15,10 @@ import {
 import { NOVEDADES_ANIMAL, ETIQUETA_ANIMAL, EFECTO_ANIMAL, MOTIVO_OBLIGATORIO_ANIMAL, type TipoMovAnimal } from "@/lib/inventario/kardex";
 import { subtotalSegunFactura } from "@/lib/animales/compras";
 import CargarFactura from "@/components/CargarFactura";
+import { guardarInsumo } from "@/app/admin/granja/actions";
+import { CATEGORIAS_INSUMO, ETIQUETA_CATEGORIA, UNIDADES_INSUMO } from "@/lib/granja/insumos";
+
+interface InsumoCompra { id: string; nombre: string; unidad: string }
 import type { ResultadoLectura } from "@/lib/facturas/leer-bd";
 import { precioConIva } from "@/lib/facturas/factura";
 import MenuAcciones from "@/components/MenuAcciones";
@@ -94,6 +98,7 @@ interface Props {
   empleados: { id: string; nombre: string }[];
   compras: CompraVista[];
   proveedores: { id: string; nombre: string }[];
+  insumos: InsumoCompra[];
   /** Fecha de hoy en Bogotá (YYYY-MM-DD), para el formulario de compra. */
   hoy: string;
   novedades: NovedadVista[];
@@ -197,7 +202,7 @@ export default function AnimalesClient(p: Props) {
       )}
       {tab === "ubicacion" && <Ubicacion {...comun} recintos={p.recintos} animales={p.animales} />}
       {tab === "alimentos" && <Alimentos {...comun} alimentos={p.alimentos} />}
-      {tab === "compras" && <Compras {...comun} compras={p.compras} proveedores={p.proveedores} alimentos={p.alimentos} hoy={p.hoy} />}
+      {tab === "compras" && <Compras {...comun} compras={p.compras} proveedores={p.proveedores} alimentos={p.alimentos} insumos={p.insumos} hoy={p.hoy} />}
       {tab === "dieta" && <Dieta {...comun} raciones={p.raciones} animales={p.animales} categorias={p.categorias} alimentos={p.alimentos} />}
       {tab === "bitacora" && (
         <Bitacora {...comun} hoy={p.hoy} bitacora={p.bitacora} raciones={p.raciones} animales={p.animales} alimentos={p.alimentos} empleados={p.empleados} kpis={p.kpis} />
@@ -960,19 +965,31 @@ function numeroEscrito(texto: string): number {
 const pesos = (texto: string): number => parseInt(texto.replace(/[^\d]/g, ""), 10);
 
 /** Línea de la compra. `fact`: viene de una factura cargada (su descripción, cantidad y valor exacto con IVA). */
+type TipoLinea = "alimento" | "insumo" | "otro";
 interface LineaForm {
-  alimento_id: string; cantidad: string; precio: string;
+  tipo: TipoLinea;
+  alimento_id: string; insumo_id: string; cantidad: string; precio: string;
   fact?: { descripcion: string; cantidad: number; unidad: string | null; total: number; por: "aprendido" | "parecido" | null };
-  excluir?: boolean;
 }
-const lineaVacia = (): LineaForm => ({ alimento_id: "", cantidad: "", precio: "" });
+const lineaVacia = (): LineaForm => ({ tipo: "alimento", alimento_id: "", insumo_id: "", cantidad: "", precio: "" });
 /** 12.5 → "12,5" (como lo escribe la persona). */
 const cantidadTexto = (n: number) => String(Math.round(n * 1000) / 1000).replace(".", ",");
+const ETIQUETA_TIPO: Record<TipoLinea, string> = { alimento: "Alimento", insumo: "Medicamento o insumo", otro: "Otro gasto" };
+
+/** Ficha corta para crear, desde la línea de la factura, el alimento o el insumo que no existe. */
+type Creando =
+  | { i: number; tipo: "alimento"; nombre: string; unidad: string; kg: string }
+  | { i: number; tipo: "insumo"; nombre: string; unidad: string; categoria: string };
 
 function Compras({
-  busy, correr, esAdmin, compras, proveedores, alimentos, hoy,
-}: Comun & { compras: CompraVista[]; proveedores: { id: string; nombre: string }[]; alimentos: AlimentoVista[]; hoy: string }) {
-  const activos = alimentos.filter((a) => a.activo);
+  busy, correr, esAdmin, esSupervisor, compras, proveedores, alimentos, insumos, hoy,
+}: Comun & { compras: CompraVista[]; proveedores: { id: string; nombre: string }[]; alimentos: AlimentoVista[]; insumos: InsumoCompra[]; hoy: string }) {
+  const router = useRouter();
+  // Lo que se crea desde la factura se suma a las listas de una vez (antes de que llegue el refresco).
+  const [nuevosAlimentos, setNuevosAlimentos] = useState<{ id: string; nombre: string; unidad_medida: string }[]>([]);
+  const [nuevosInsumos, setNuevosInsumos] = useState<InsumoCompra[]>([]);
+  const activos = [...alimentos.filter((a) => a.activo), ...nuevosAlimentos.filter((n) => !alimentos.some((a) => a.id === n.id)).map((n) => ({ ...n, costo_unitario: null }) as unknown as AlimentoVista)];
+  const listaInsumos = [...insumos, ...nuevosInsumos.filter((n) => !insumos.some((x) => x.id === n.id))];
   const [proveedorId, setProveedorId] = useState("");
   const [proveedorNuevo, setProveedorNuevo] = useState("");
   const [fecha, setFecha] = useState(hoy);
@@ -983,19 +1000,23 @@ function Compras({
   const [anulando, setAnulando] = useState<{ id: string; motivo: string } | null>(null);
   const [cargada, setCargada] = useState<{ archivoId: string; nit: string | null; vence: string | null; total: number } | null>(null);
   const [cargaKey, setCargaKey] = useState(0);
+  const [creando, setCreando] = useState<Creando | null>(null);
+  const [errorCrear, setErrorCrear] = useState<string | null>(null);
 
   const alimentoDe = (id: string) => activos.find((a) => a.id === id);
+  const insumoDe = (id: string) => listaInsumos.find((x) => x.id === id);
   const subtotal = (l: LineaForm) => {
-    if (l.excluir) return 0;
+    if (l.tipo !== "alimento") return 0;
     const c = numeroEscrito(l.cantidad);
     const p = pesos(l.precio);
     return Number.isFinite(c) && Number.isFinite(p) ? subtotalSegunFactura({ cantidad: c, precio_unitario: p, subtotal_factura: l.fact?.total }) : 0;
   };
   const total = lineas.reduce((t, l) => t + subtotal(l), 0);
-  const fueraDeCompra = lineas.filter((l) => l.excluir && l.fact).reduce((t, l) => t + l.fact!.total, 0);
+  const totalInsumos = lineas.filter((l) => l.tipo === "insumo" && l.fact).reduce((t, l) => t + l.fact!.total, 0);
+  const totalOtros = lineas.filter((l) => l.tipo === "otro" && l.fact).reduce((t, l) => t + l.fact!.total, 0);
 
   const cambiarLinea = (i: number, cambio: Partial<LineaForm>) =>
-    setLineas(lineas.map((l, j) => (j === i ? { ...l, ...cambio } : l)));
+    setLineas((ls) => ls.map((l, j) => (j === i ? { ...l, ...cambio } : l)));
 
   // En una línea de factura, cambiar la cantidad (p. ej. la factura en kg y el alimento en bultos)
   // reparte el mismo valor de la línea: el precio se recalcula.
@@ -1012,23 +1033,83 @@ function Compras({
     if (f.fecha) setFecha(f.fecha > hoy ? hoy : f.fecha);
     setFactura(f.numero ?? "");
     setCargada({ archivoId: r.archivoId, nit: f.proveedor.nit, vence: f.vence, total: f.total });
+    setCreando(null);
     setLineas(f.lineas.map((l, i) => {
       const sug = r.lineas[i];
       const cant = l.cantidad * (sug?.factor || 1);
       return {
-        alimento_id: sug?.excluir ? "" : sug?.alimentoId ?? "",
+        tipo: sug?.tipo ?? "alimento",
+        alimento_id: sug?.alimentoId ?? "",
+        insumo_id: sug?.insumoId ?? "",
         cantidad: cantidadTexto(cant),
         precio: String(precioConIva(l.total, cant)),
         fact: { descripcion: l.descripcion, cantidad: l.cantidad, unidad: l.unidad, total: l.total, por: sug?.por ?? null },
-        excluir: !!sug?.excluir,
       };
     }));
   }
 
+  function abrirCrear(i: number, tipo: "alimento" | "insumo") {
+    const l = lineas[i];
+    const nombre = l.fact?.descripcion ?? "";
+    setErrorCrear(null);
+    setCreando(tipo === "alimento"
+      ? { i, tipo, nombre, unidad: "bulto", kg: "" }
+      : { i, tipo, nombre, unidad: /caja/i.test(nombre) ? "caja" : "unidad", categoria: "medicamento" });
+  }
+
+  async function crear() {
+    if (!creando) return;
+    setErrorCrear(null);
+    if (creando.tipo === "alimento") {
+      const kg = numeroEscrito(creando.kg);
+      const r = await crearAlimento({ nombre: creando.nombre, tipo: "", unidad_medida: creando.unidad, costo_unitario: "", equivalencia_g: Number.isFinite(kg) && kg > 0 ? String(Math.round(kg * 1000)) : "" });
+      if (!r.ok || !r.id) { setErrorCrear(r.error ?? "No se pudo crear."); return; }
+      setNuevosAlimentos((x) => [...x, { id: r.id!, nombre: creando.nombre.trim().toUpperCase(), unidad_medida: creando.unidad }]);
+      cambiarLinea(creando.i, { alimento_id: r.id });
+    } else {
+      const r = await guardarInsumo(null, { nombre: creando.nombre, categoria: creando.categoria, unidad: creando.unidad });
+      if (!r.ok || !r.id) { setErrorCrear(r.error ?? "No se pudo crear."); return; }
+      setNuevosInsumos((x) => [...x, { id: r.id!, nombre: creando.nombre.trim().toUpperCase(), unidad: creando.unidad }]);
+      cambiarLinea(creando.i, { insumo_id: r.id });
+    }
+    setCreando(null);
+    router.refresh();
+  }
+
   function limpiar() {
     setProveedorId(""); setProveedorNuevo(""); setFecha(hoy); setFactura(""); setObservaciones(""); setLineas([lineaVacia()]);
-    setCargada(null); setCargaKey((k) => k + 1);
+    setCargada(null); setCargaKey((k) => k + 1); setCreando(null);
   }
+
+  const fichaCrear = (i: number) => creando && creando.i === i && (
+    <div className="mt-2 rounded-lg border border-ranch-dorado/50 bg-ranch-crema/50 p-2">
+      <p className="mb-1 text-xs font-bold text-ranch-marron">{creando.tipo === "alimento" ? "Nuevo alimento" : "Nuevo medicamento o insumo"}</p>
+      <div className="grid gap-2 sm:grid-cols-3">
+        <input className={`${input} sm:col-span-3`} value={creando.nombre} onChange={(e) => setCreando({ ...creando, nombre: e.target.value })} placeholder="Nombre" />
+        {creando.tipo === "alimento" ? (
+          <>
+            <input className={input} list="unidades-alimento" value={creando.unidad} onChange={(e) => setCreando({ ...creando, unidad: e.target.value })} placeholder="Unidad de compra" />
+            <datalist id="unidades-alimento">{["bulto", "kg", "paca", "litro", "unidad"].map((u) => <option key={u} value={u} />)}</datalist>
+            <input className={input} inputMode="decimal" value={creando.kg} onChange={(e) => setCreando({ ...creando, kg: e.target.value })} placeholder="Kg que trae (40)" />
+          </>
+        ) : (
+          <>
+            <select className={input} value={creando.categoria} onChange={(e) => setCreando({ ...creando, categoria: e.target.value })}>
+              {CATEGORIAS_INSUMO.map((c) => <option key={c} value={c}>{ETIQUETA_CATEGORIA[c]}</option>)}
+            </select>
+            <input className={input} list="unidades-insumo-compra" value={creando.unidad} onChange={(e) => setCreando({ ...creando, unidad: e.target.value })} placeholder="Unidad (caja, frasco…)" />
+            <datalist id="unidades-insumo-compra">{UNIDADES_INSUMO.map((u) => <option key={u} value={u} />)}</datalist>
+          </>
+        )}
+        <div className="flex gap-2">
+          <button className={boton} disabled={busy || !creando.nombre.trim()} onClick={crear}>Crear</button>
+          <button className={botonSec} onClick={() => setCreando(null)}>Cancelar</button>
+        </div>
+      </div>
+      {creando.tipo === "alimento" && <p className="mt-1 text-[11px] text-ranch-marron/55">Los kg que trae una unidad sirven para llevar el inventario en kilos (un bulto de 40 kg → 40).</p>}
+      {errorCrear && <p className="mt-1 text-xs text-red-700">{errorCrear}</p>}
+    </div>
+  );
 
   return (
     <>
@@ -1037,7 +1118,7 @@ function Compras({
         <p className="mb-3 text-xs text-ranch-marron/55">
           Se registra al <strong>recibir</strong> el pedido: el alimento entra al inventario, la factura queda como
           <strong> gasto pendiente</strong> en Gastos y el costo de cada alimento pasa a ser el precio de esta compra.
-          Precios <strong>con IVA</strong>, por unidad de compra.
+          Precios <strong>con IVA</strong>, por unidad de compra. Los medicamentos e insumos de la misma factura entran a su propio inventario.
         </p>
         <CargarFactura key={cargaKey} onLeida={aplicarFactura} />
 
@@ -1058,7 +1139,7 @@ function Compras({
           <table className="w-full text-left text-sm">
             <thead>
               <tr>
-                <th className={th}>Alimento</th>
+                <th className={th}>Producto</th>
                 <th className={`${th} text-right`}>Cantidad</th>
                 <th className={`${th} text-right`}>Precio c/u</th>
                 <th className={`${th} text-right`}>Subtotal</th>
@@ -1068,48 +1149,69 @@ function Compras({
             <tbody>
               {lineas.map((l, i) => {
                 const a = alimentoDe(l.alimento_id);
+                const ins = insumoDe(l.insumo_id);
                 const precio = pesos(l.precio);
-                const cambio = a && a.costo_unitario !== null && precio > 0 && precio !== a.costo_unitario;
+                const cambio = l.tipo === "alimento" && a && a.costo_unitario !== null && precio > 0 && precio !== a.costo_unitario;
                 return (
-                  <tr key={i} className={`border-t border-ranch-marron/10 ${l.excluir ? "opacity-50" : ""}`}>
+                  <tr key={i} className={`border-t border-ranch-marron/10 align-top ${l.tipo === "otro" ? "bg-ranch-crema/30" : ""}`}>
                     <td className="py-2 pr-2">
                       {l.fact && (
                         <div className="mb-1 flex flex-wrap items-center gap-2 text-[11px] text-ranch-marron/70">
                           <span>📄 <b>{l.fact.descripcion}</b> · {formatearMiles(l.fact.cantidad)} {l.fact.unidad ?? ""} · {formatearCOP(l.fact.total)}</span>
                           {l.fact.por === "aprendido" && <span className="rounded bg-green-100 px-1 text-green-800">ya conocido</span>}
                           {l.fact.por === "parecido" && <span className="rounded bg-amber-100 px-1 text-amber-800">sugerido: confirma</span>}
-                          <label className="ml-auto flex items-center gap-1"><input type="checkbox" checked={!!l.excluir} onChange={(e) => cambiarLinea(i, { excluir: e.target.checked })} /> No es alimento</label>
+                          <select className="ml-auto rounded border border-ranch-marron/20 px-1 py-0.5 text-[11px]" value={l.tipo} onChange={(e) => { cambiarLinea(i, { tipo: e.target.value as TipoLinea }); setCreando(null); }}>
+                            {(Object.keys(ETIQUETA_TIPO) as TipoLinea[]).map((t) => <option key={t} value={t}>{ETIQUETA_TIPO[t]}</option>)}
+                          </select>
                         </div>
                       )}
-                      <select
-                        disabled={l.excluir}
-                        className={`${input} w-full min-w-44`} value={l.alimento_id}
-                        onChange={(e) => {
-                          const nuevo = alimentoDe(e.target.value);
-                          // De una factura, el precio es el de la factura; a mano, se propone el último costo.
-                          cambiarLinea(i, l.fact ? { alimento_id: e.target.value } : { alimento_id: e.target.value, precio: nuevo?.costo_unitario != null ? String(nuevo.costo_unitario) : "" });
-                        }}
-                      >
-                        <option value="">Selecciona…</option>
-                        {activos.map((x) => (
-                          <option key={x.id} value={x.id} disabled={lineas.some((o, j) => j !== i && o.alimento_id === x.id)}>{x.nombre}</option>
-                        ))}
-                      </select>
+                      {l.tipo === "alimento" && (
+                        <select
+                          className={`${input} w-full min-w-44`} value={l.alimento_id}
+                          onChange={(e) => {
+                            if (e.target.value === "__nuevo") { abrirCrear(i, "alimento"); return; }
+                            const nuevo = alimentoDe(e.target.value);
+                            // De una factura, el precio es el de la factura; a mano, se propone el último costo.
+                            cambiarLinea(i, l.fact ? { alimento_id: e.target.value } : { alimento_id: e.target.value, precio: nuevo?.costo_unitario != null ? String(nuevo.costo_unitario) : "" });
+                          }}
+                        >
+                          <option value="">Selecciona…</option>
+                          {activos.map((x) => (
+                            <option key={x.id} value={x.id} disabled={lineas.some((o, j) => j !== i && o.tipo === "alimento" && o.alimento_id === x.id)}>{x.nombre}</option>
+                          ))}
+                          {esSupervisor && l.fact && <option value="__nuevo">＋ Crear alimento nuevo…</option>}
+                        </select>
+                      )}
+                      {l.tipo === "insumo" && (
+                        <select className={`${input} w-full min-w-44`} value={l.insumo_id} onChange={(e) => (e.target.value === "__nuevo" ? abrirCrear(i, "insumo") : cambiarLinea(i, { insumo_id: e.target.value }))}>
+                          <option value="">Medicamento o insumo…</option>
+                          {listaInsumos.map((x) => <option key={x.id} value={x.id}>{x.nombre}</option>)}
+                          <option value="__nuevo">＋ Crear medicamento o insumo nuevo…</option>
+                        </select>
+                      )}
+                      {l.tipo === "otro" && <p className="text-xs text-ranch-marron/60">Va como egreso aparte, en GRANJA › OTROS (se puede reclasificar en Egresos).</p>}
+                      {fichaCrear(i)}
                     </td>
                     <td className="py-2 pr-2 text-right">
-                      <div className="flex items-center justify-end gap-1">
-                        <input className={`${input} w-20 text-right`} inputMode="decimal" placeholder="0" value={l.cantidad} disabled={l.excluir} onChange={(e) => cambiarCantidad(i, e.target.value)} />
-                        <span className="w-12 text-left text-xs text-ranch-marron/60">{a?.unidad_medida ?? ""}</span>
-                      </div>
+                      {l.tipo !== "otro" && (
+                        <div className="flex items-center justify-end gap-1">
+                          <input className={`${input} w-20 text-right`} inputMode="decimal" placeholder="0" value={l.cantidad} onChange={(e) => cambiarCantidad(i, e.target.value)} />
+                          <span className="w-12 text-left text-xs text-ranch-marron/60">{l.tipo === "alimento" ? a?.unidad_medida ?? "" : ins?.unidad ?? ""}</span>
+                        </div>
+                      )}
                     </td>
                     <td className="py-2 pr-2 text-right">
-                      <input className={`${input} w-28 text-right`} inputMode="numeric" placeholder="$" value={l.precio} onChange={(e) => cambiarLinea(i, { precio: e.target.value })} />
-                      {cambio && <span className="block text-[11px] text-amber-700">antes {formatearCOP(a.costo_unitario!)}</span>}
+                      {l.tipo === "alimento" && (
+                        <>
+                          <input className={`${input} w-28 text-right`} inputMode="numeric" placeholder="$" value={l.precio} onChange={(e) => cambiarLinea(i, { precio: e.target.value })} />
+                          {cambio && <span className="block text-[11px] text-amber-700">antes {formatearCOP(a.costo_unitario!)}</span>}
+                        </>
+                      )}
                     </td>
-                    <td className="py-2 pr-2 text-right font-semibold text-ranch-marron">{formatearCOP(subtotal(l))}</td>
+                    <td className="py-2 pr-2 text-right font-semibold text-ranch-marron">{formatearCOP(l.tipo === "alimento" ? subtotal(l) : l.fact?.total ?? 0)}</td>
                     <td className="py-2 text-right">
                       {lineas.length > 1 && (
-                        <button className={botonSec} onClick={() => setLineas(lineas.filter((_, j) => j !== i))}>Quitar</button>
+                        <button className={botonSec} onClick={() => { setLineas(lineas.filter((_, j) => j !== i)); setCreando(null); }}>Quitar</button>
                       )}
                     </td>
                   </tr>
@@ -1121,16 +1223,17 @@ function Compras({
                 <td className="py-2">
                   <button className={botonSec} onClick={() => setLineas([...lineas, lineaVacia()])}>+ Agregar alimento</button>
                 </td>
-                <td colSpan={2} className="py-2 pr-2 text-right text-xs uppercase text-ranch-marron/60">Total</td>
+                <td colSpan={2} className="py-2 pr-2 text-right text-xs uppercase text-ranch-marron/60">Alimentos</td>
                 <td className="py-2 pr-2 text-right text-lg font-black text-ranch-marron">{formatearCOP(total)}</td>
                 <td></td>
               </tr>
               {cargada && (
                 <tr>
                   <td colSpan={5} className="pb-1 text-right text-xs text-ranch-marron/70">
-                    {fueraDeCompra > 0 && <>No es alimento (va como egreso aparte, en GRANJA › OTROS): <b>{formatearCOP(fueraDeCompra)}</b> · </>}
+                    {totalInsumos > 0 && <>Medicamentos e insumos: <b>{formatearCOP(totalInsumos)}</b> · </>}
+                    {totalOtros > 0 && <>Otros gastos: <b>{formatearCOP(totalOtros)}</b> · </>}
                     Total de la factura <b>{formatearCOP(cargada.total)}</b>
-                    {Math.abs(total + fueraDeCompra - cargada.total) > lineas.length + 1 && <span className="ml-1 font-semibold text-red-700">⚠️ no cuadra con lo registrado ({formatearCOP(total + fueraDeCompra)})</span>}
+                    {Math.abs(total + totalInsumos + totalOtros - cargada.total) > lineas.length + 1 && <span className="ml-1 font-semibold text-red-700">⚠️ no cuadra con lo registrado ({formatearCOP(total + totalInsumos + totalOtros)})</span>}
                   </td>
                 </tr>
               )}
@@ -1142,21 +1245,21 @@ function Compras({
         <button
           className={`${boton} mt-3`} disabled={busy}
           onClick={async () => {
+            const factor = (l: LineaForm) => { const c = numeroEscrito(l.cantidad); return l.fact && Number.isFinite(c) ? c / l.fact.cantidad : null; };
             const ok = await correr(() => registrarCompraAlimento({
               proveedor_id: proveedorId && proveedorId !== "nuevo" ? proveedorId : null,
               proveedor_nombre: proveedorId === "nuevo" ? proveedorNuevo : null,
               fecha, numero_factura: factura, observaciones,
-              lineas: lineas.filter((l) => !l.excluir).map((l) => {
-                const c = numeroEscrito(l.cantidad);
-                return {
-                  alimento_id: l.alimento_id, cantidad: l.cantidad, precio_unitario: l.precio,
-                  descripcion_factura: l.fact?.descripcion ?? null, subtotal_factura: l.fact?.total ?? null,
-                  factor: l.fact && Number.isFinite(c) ? c / l.fact.cantidad : null,
-                };
-              }),
+              lineas: lineas.filter((l) => l.tipo === "alimento").map((l) => ({
+                alimento_id: l.alimento_id, cantidad: l.cantidad, precio_unitario: l.precio,
+                descripcion_factura: l.fact?.descripcion ?? null, subtotal_factura: l.fact?.total ?? null, factor: factor(l),
+              })),
+              insumos_lineas: lineas.filter((l) => l.tipo === "insumo" && l.fact).map((l) => ({
+                insumo_id: l.insumo_id, cantidad: numeroEscrito(l.cantidad), total: l.fact!.total, descripcion_factura: l.fact!.descripcion, factor: factor(l),
+              })),
               archivo_id: cargada?.archivoId ?? null, proveedor_nit: cargada?.nit ?? null, fecha_vencimiento: cargada?.vence ?? null,
-              otras_lineas: lineas.filter((l) => l.excluir && l.fact).map((l) => ({ descripcion: l.fact!.descripcion, total: l.fact!.total })),
-            }), "Compra registrada: el inventario subió y el gasto quedó pendiente de pago.");
+              otras_lineas: lineas.filter((l) => l.tipo === "otro" && l.fact).map((l) => ({ descripcion: l.fact!.descripcion, total: l.fact!.total })),
+            }), "Compra registrada: el inventario subió y la factura quedó pendiente de pago.");
             if (ok) limpiar();
           }}
         >Registrar compra</button>

@@ -20,6 +20,7 @@ export default async function AnimalesPage({ searchParams }: { searchParams: Pro
 
   const inicioMes = new Date(`${fechaBogota().slice(0, 7)}-01T00:00:00-05:00`);
 
+  const insumosCompra = prisma.insumoGranja.findMany({ where: { activo: true }, orderBy: { nombre: "asc" }, select: { id: true, nombre: true, unidad: true } });
   const [animalesRaw, categoriasRaw, recintosRaw, alimentosRaw, racionesRaw, bitacoraRaw, empleadosRaw, comprasRaw, proveedoresRaw, novedadesRaw, novedadesMesRaw] = await Promise.all([
     prisma.animal.findMany({
       where: { activo: true },
@@ -274,6 +275,7 @@ export default async function AnimalesPage({ searchParams }: { searchParams: Pro
       empleados={empleadosRaw}
       compras={compras}
       proveedores={proveedoresRaw}
+      insumos={await insumosCompra}
       hoy={fechaBogota()}
       novedades={novedades}
       resumenMes={resumenMes}

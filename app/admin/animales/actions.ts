@@ -19,12 +19,14 @@ import { fechaDelHecho, NOVEDADES_ANIMAL, MOTIVO_OBLIGATORIO_ANIMAL, type TipoMo
 import { recalcularCenso, SaldoNegativoError } from "@/lib/inventario/recalcular";
 import type { Prisma } from "@prisma/client";
 import { aprenderEquivalenciasTx, urlArchivo } from "@/lib/facturas/leer-bd";
+import { recalcularInsumo } from "@/lib/granja/insumos-bd";
 import { limpiarNit } from "@/lib/facturas/factura";
 
 interface Resultado {
   ok: boolean;
   error?: string;
   aviso?: string;
+  id?: string;
 }
 
 const RUTA = "/admin/animales";
@@ -518,7 +520,7 @@ export async function crearAlimento(e: EntradaAlimento): Promise<Resultado> {
 
   await registrarAuditoria({ usuario_id: s.id, entidad: "alimento", entidad_id: a.id, accion: "crear", datos_despues: { nombre, unidad, costo, equiv } });
   revalidatePath(RUTA);
-  return { ok: true };
+  return { ok: true, id: a.id };
 }
 
 export async function editarAlimento(id: string, cambios: EntradaAlimento): Promise<Resultado> {
@@ -616,6 +618,15 @@ export async function registrarMovimientoAlimento(e: {
 // ============================================================ COMPRAS DE ALIMENTO
 
 /** Rubro de gasto de las compras de alimento. Es de la unidad GRANJA: si no existe, se crea dentro de ese grupo. */
+/** Rubro de medicamentos de la granja (MEDICAMENTOS o VETERINARIA bajo GRANJA); si no hay, GRANJA › OTROS. */
+async function rubroMedicamentos(tx: Tx, usuarioId: string): Promise<string> {
+  const granja = await tx.rubroGasto.findFirst({ where: { nombre: { equals: "GRANJA", mode: "insensitive" } } });
+  const med = granja
+    ? await tx.rubroGasto.findFirst({ where: { padre_id: granja.id, OR: [{ nombre: { contains: "MEDICAMENT", mode: "insensitive" } }, { nombre: { contains: "VETERINAR", mode: "insensitive" } }] } })
+    : null;
+  return med?.id ?? (await rubroGranjaOtros(tx, usuarioId));
+}
+
 /** GRANJA › OTROS (o, si no existe, el de alimento de animales). */
 async function rubroGranjaOtros(tx: Tx, usuarioId: string): Promise<string> {
   const granja = await tx.rubroGasto.findFirst({ where: { nombre: { equals: "GRANJA", mode: "insensitive" } } });
@@ -656,7 +667,9 @@ export async function registrarCompraAlimento(e: {
   archivo_id?: string | null;
   proveedor_nit?: string | null;
   fecha_vencimiento?: string | null;
-  /** Líneas de la factura que NO son alimento (medicamentos, otros): van en un egreso aparte. */
+  /** Medicamentos e insumos de la misma factura: entran a su inventario y van en un egreso aparte. */
+  insumos_lineas?: { insumo_id: string; cantidad: number; total: number; descripcion_factura?: string | null; factor?: number | null }[];
+  /** Líneas de la factura que no son ni alimento ni insumo: van en un egreso aparte. */
   otras_lineas?: { descripcion: string; total: number }[];
 }): Promise<Resultado> {
   const s = await granja();
@@ -680,17 +693,29 @@ export async function registrarCompraAlimento(e: {
     entradas.push({ alimento_id: l.alimento_id, cantidad, precio_unitario: precio, subtotal_factura: l.subtotal_factura ?? null });
   }
 
-  const alimentos = await prisma.alimento.findMany({ where: { id: { in: entradas.map((x) => x.alimento_id) }, activo: true } });
-  const calc = calcularLineasCompra(entradas, alimentos);
+  const nit = limpiarNit(e.proveedor_nit);
+  const otras = (e.otras_lineas ?? []).filter((o) => o.descripcion?.trim() && Number.isInteger(o.total) && o.total > 0);
+  const insEnt = e.insumos_lineas ?? [];
+  if (insEnt.some((l) => !l.insumo_id)) return { ok: false, error: "Escoge el medicamento o insumo de cada línea (o créalo)." };
+  for (const l of insEnt) {
+    if (!(Number(l.cantidad) > 0)) return { ok: false, error: "Hay un medicamento o insumo sin cantidad." };
+    if (!Number.isInteger(l.total) || l.total < 0) return { ok: false, error: "Hay un medicamento o insumo sin valor." };
+  }
+  const insumos = insEnt.length ? await prisma.insumoGranja.findMany({ where: { id: { in: insEnt.map((l) => l.insumo_id) }, activo: true } }) : [];
+  if (insumos.length !== new Set(insEnt.map((l) => l.insumo_id)).size) return { ok: false, error: "Hay un medicamento o insumo que no existe o está inactivo." };
+  const insumoDe = new Map(insumos.map((i) => [i.id, i]));
+
+  // Una factura puede traer solo medicamentos u otros: entonces no hay compra de alimento.
+  const soloOtros = entradas.length === 0 && (insEnt.length > 0 || otras.length > 0);
+  const alimentos = soloOtros ? [] : await prisma.alimento.findMany({ where: { id: { in: entradas.map((x) => x.alimento_id) }, activo: true } });
+  const calc = soloOtros ? { ok: true as const, lineas: [], total: 0 } : calcularLineasCompra(entradas, alimentos);
   if (!calc.ok) return { ok: false, error: calc.error };
   const cambiosPrecio = preciosQueCambian(calc.lineas, alimentos);
   const nombreDe = new Map(alimentos.map((a) => [a.id, a.nombre]));
-  const nit = limpiarNit(e.proveedor_nit);
-  const otras = (e.otras_lineas ?? []).filter((o) => o.descripcion?.trim() && Number.isInteger(o.total) && o.total > 0);
   const vence = /^\d{4}-\d{2}-\d{2}$/.test(e.fecha_vencimiento ?? "") ? new Date(`${e.fecha_vencimiento}T00:00:00Z`) : null;
   const archivo = e.archivo_id ? await prisma.facturaArchivo.findUnique({ where: { id: e.archivo_id }, select: { id: true } }) : null;
 
-  const { compraId, saldos } = await prisma.$transaction(async (tx) => {
+  const r = await prisma.$transaction(async (tx) => {
     let proveedorId = e.proveedor_id || null;
     if (proveedorId) {
       if (!(await tx.proveedor.findUnique({ where: { id: proveedorId } }))) throw new Error("Proveedor no encontrado.");
@@ -700,90 +725,98 @@ export async function registrarCompraAlimento(e: {
     }
 
     const factura = texto(e.numero_factura);
-    const gasto = await tx.gasto.create({
-      data: {
-        rubro_gasto_id: await rubroAlimentoAnimales(tx, s.id),
-        proveedor_id: proveedorId,
-        descripcion: `Compra de alimento${factura ? ` · factura ${factura}` : ""} · ${calc.lineas.map((l) => nombreDe.get(l.alimento_id)).join(", ")}`,
-        fecha_gasto: fecha,
-        // El parque no es responsable de IVA: el IVA pagado es costo, va dentro de la base.
-        base_gravable: calc.total,
-        total: calc.total,
-        estado: "pendiente",
-        numero_factura: factura,
-        fecha_vencimiento: vence,
-        soporte_archivo: archivo ? urlArchivo(archivo.id) : null,
-        creado_por: s.id,
-      },
-    });
+    const comun = { proveedor_id: proveedorId, fecha_gasto: fecha, estado: "pendiente" as const, numero_factura: factura, fecha_vencimiento: vence, soporte_archivo: archivo ? urlArchivo(archivo.id) : null, creado_por: s.id };
 
-    // Lo de la misma factura que no es alimento (p. ej. un medicamento) queda como egreso aparte,
-    // por pagar, en GRANJA › OTROS para que se reclasifique si hace falta.
+    // 1) Alimentos: gasto + compra + entrada al kardex de alimentos.
+    let compraId: string | null = null;
+    const saldos: { alimento_id: string; saldo: number }[] = [];
+    if (calc.lineas.length) {
+      const gasto = await tx.gasto.create({
+        data: {
+          ...comun,
+          rubro_gasto_id: await rubroAlimentoAnimales(tx, s.id),
+          descripcion: `Compra de alimento${factura ? ` · factura ${factura}` : ""} · ${calc.lineas.map((l) => nombreDe.get(l.alimento_id)).join(", ")}`,
+          // El parque no es responsable de IVA: el IVA pagado es costo, va dentro de la base.
+          base_gravable: calc.total,
+          total: calc.total,
+        },
+      });
+      const compra = await tx.compraAlimento.create({
+        data: {
+          proveedor_id: proveedorId, fecha_compra: fecha, numero_factura: factura, observaciones: texto(e.observaciones),
+          total: calc.total, gasto_id: gasto.id, creado_por: s.id,
+          detalle: { create: calc.lineas.map((l) => ({ ...l, creado_por: s.id })) },
+        },
+      });
+      compraId = compra.id;
+      for (const l of calc.lineas) {
+        await tx.movimientoAlimento.create({
+          data: { alimento_id: l.alimento_id, tipo: "entrada", cantidad_base: l.cantidad_base, fecha, costo: l.subtotal, motivo: `Compra${factura ? ` factura ${factura}` : ""}`, compra_id: compra.id, creado_por: s.id },
+        });
+        saldos.push({ alimento_id: l.alimento_id, saldo: await recalcularExistencia(tx, l.alimento_id, s.id) });
+      }
+      // Decisión del responsable: el costo del alimento pasa a ser el de la última compra.
+      for (const c of cambiosPrecio) {
+        await tx.alimento.update({ where: { id: c.alimento_id }, data: { costo_unitario: c.despues, actualizado_por: s.id } });
+      }
+    }
+
+    // 2) Medicamentos e insumos: gasto aparte + compra en el kardex de insumos de la granja.
+    if (insEnt.length) {
+      const valor = insEnt.reduce((t, l) => t + l.total, 0);
+      await tx.gasto.create({
+        data: {
+          ...comun,
+          rubro_gasto_id: await rubroMedicamentos(tx, s.id),
+          descripcion: `Medicamentos e insumos${factura ? ` · factura ${factura}` : ""} · ${insEnt.map((l) => insumoDe.get(l.insumo_id)!.nombre).join(", ")}`,
+          base_gravable: valor, total: valor,
+        },
+      });
+      for (const l of insEnt) {
+        await tx.movimientoInsumo.create({
+          data: {
+            insumo_id: l.insumo_id, tipo: "compra", cantidad: Number(l.cantidad), fecha, valor: l.total, proveedor_id: proveedorId,
+            motivo: `Compra${factura ? ` factura ${factura}` : ""}`, creado_por: s.id,
+          },
+        });
+      }
+      for (const id of new Set(insEnt.map((l) => l.insumo_id))) await recalcularInsumo(tx, id, s.id);
+    }
+
+    // 3) Lo que no es alimento ni insumo: egreso aparte en GRANJA › OTROS (se reclasifica si hace falta).
     if (otras.length) {
       const valor = otras.reduce((t, o) => t + o.total, 0);
       await tx.gasto.create({
         data: {
+          ...comun,
           rubro_gasto_id: await rubroGranjaOtros(tx, s.id),
-          proveedor_id: proveedorId,
-          descripcion: `Factura${factura ? ` ${factura}` : ""} · fuera de la compra de alimento: ${otras.map((o) => o.descripcion.trim()).join(", ")}`,
-          fecha_gasto: fecha, base_gravable: valor, total: valor, estado: "pendiente",
-          numero_factura: factura, fecha_vencimiento: vence,
-          soporte_archivo: archivo ? urlArchivo(archivo.id) : null,
-          creado_por: s.id,
+          descripcion: `Factura${factura ? ` ${factura}` : ""} · otros: ${otras.map((o) => o.descripcion.trim()).join(", ")}`,
+          base_gravable: valor, total: valor,
         },
       });
     }
 
     // Aprende qué es cada producto de la factura para la próxima vez.
     await aprenderEquivalenciasTx(tx, nit, [
-      ...(e.lineas ?? []).filter((l) => l.descripcion_factura).map((l) => ({ descripcion: l.descripcion_factura!, alimento_id: l.alimento_id, factor: Number(l.factor) || 1, excluir: false })),
-      ...otras.map((o) => ({ descripcion: o.descripcion, alimento_id: null, factor: 1, excluir: true })),
+      ...(e.lineas ?? []).filter((l) => l.descripcion_factura).map((l) => ({ descripcion: l.descripcion_factura!, alimento_id: l.alimento_id, insumo_id: null, factor: Number(l.factor) || 1, excluir: false })),
+      ...insEnt.filter((l) => l.descripcion_factura).map((l) => ({ descripcion: l.descripcion_factura!, alimento_id: null, insumo_id: l.insumo_id, factor: Number(l.factor) || 1, excluir: false })),
+      ...otras.map((o) => ({ descripcion: o.descripcion, alimento_id: null, insumo_id: null, factor: 1, excluir: true })),
     ], s.id);
 
-    const compra = await tx.compraAlimento.create({
-      data: {
-        proveedor_id: proveedorId,
-        fecha_compra: fecha,
-        numero_factura: factura,
-        observaciones: texto(e.observaciones),
-        total: calc.total,
-        gasto_id: gasto.id,
-        creado_por: s.id,
-        detalle: { create: calc.lineas.map((l) => ({ ...l, creado_por: s.id })) },
-      },
-    });
+    return { ok: true as const, compraId, saldos };
+  }).catch((err: Error) => ({ ok: false as const, compraId: null, saldos: [] as { alimento_id: string; saldo: number }[], error: err.message }));
 
-    const saldos: { alimento_id: string; saldo: number }[] = [];
-    for (const l of calc.lineas) {
-      await tx.movimientoAlimento.create({
-        data: {
-          alimento_id: l.alimento_id,
-          tipo: "entrada",
-          cantidad_base: l.cantidad_base,
-          fecha,
-          costo: l.subtotal,
-          motivo: `Compra${factura ? ` factura ${factura}` : ""}`,
-          compra_id: compra.id,
-          creado_por: s.id,
-        },
-      });
-      saldos.push({ alimento_id: l.alimento_id, saldo: await recalcularExistencia(tx, l.alimento_id, s.id) });
-    }
-
-    // Decisión del responsable: el costo del alimento pasa a ser el de la última compra.
-    for (const c of cambiosPrecio) {
-      await tx.alimento.update({ where: { id: c.alimento_id }, data: { costo_unitario: c.despues, actualizado_por: s.id } });
-    }
-
-    return { compraId: compra.id, saldos };
-  }).catch((err: Error) => ({ compraId: null, saldos: [], error: err.message }));
-
-  if (!compraId) return { ok: false, error: "No se pudo registrar la compra. Revisa el proveedor e intenta de nuevo." };
+  if (!r.ok) return { ok: false, error: "No se pudo registrar la compra. Revisa el proveedor e intenta de nuevo." };
+  const { compraId, saldos } = r;
 
   await registrarAuditoria({
-    usuario_id: s.id, entidad: "compra_alimento", entidad_id: compraId, accion: "crear",
-    datos_despues: { total: calc.total, lineas: calc.lineas.map((l) => ({ ...l })), cambios_precio: cambiosPrecio },
+    usuario_id: s.id, entidad: "compra_alimento", entidad_id: compraId ?? archivo?.id ?? "factura", accion: "crear",
+    datos_despues: {
+      total: calc.total, lineas: calc.lineas.map((l) => ({ ...l })), cambios_precio: cambiosPrecio,
+      insumos: insEnt.map((l) => ({ insumo: insumoDe.get(l.insumo_id)?.nombre, cantidad: l.cantidad, total: l.total })), otras,
+    },
   });
+  revalidatePath("/admin/granja/insumos");
   revalidatePath(RUTA);
   revalidatePath("/admin/gastos");
 
