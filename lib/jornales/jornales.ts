@@ -1,6 +1,7 @@
 // Jornales: días de trabajo de jornaleros (mantenimiento), con su valor y lo que hicieron.
 // Se anotan día a día, se liquidan por semana (lunes a domingo) y se pagan por banco con el
-// archivo de Bancolombia. Cada jornalero está registrado con cédula y cuenta. PURO para probarlo.
+// archivo de Bancolombia, o en efectivo. Cada jornalero está registrado con cédula; si se le paga por
+// banco, también con banco y cuenta. PURO para probarlo.
 
 import { BANCOS } from "@/lib/extras/extras";
 
@@ -22,21 +23,27 @@ const digitos = (t: string | null | undefined) => (t ?? "").replace(/\D/g, "");
 
 // ------------------------------------------------------------------ Jornalero
 
-export interface EntradaJornalero { nombre: string; documento: string; bancoCodigo: number | null; numeroCuenta: string; tipoTransaccion: number | null; telefono?: string | null }
+export interface EntradaJornalero { nombre: string; documento: string; efectivo?: boolean; bancoCodigo: number | null; numeroCuenta: string; tipoTransaccion: number | null; telefono?: string | null }
 
 export function validarJornalero(e: EntradaJornalero):
-  | { ok: true; datos: { nombre: string; documento: string; banco_codigo: number; numero_cuenta: string; tipo_transaccion: number; telefono: string | null } }
+  | { ok: true; datos: { nombre: string; documento: string; pago_efectivo: boolean; banco_codigo: number | null; numero_cuenta: string | null; tipo_transaccion: number | null; telefono: string | null } }
   | { ok: false; error: string } {
   const nombre = limpiar(e.nombre);
   if (nombre.length < 3) return { ok: false, error: "Escribe el nombre completo del jornalero." };
   const documento = digitos(e.documento);
   if (documento.length < 5 || documento.length > 12) return { ok: false, error: "La cédula es obligatoria (solo números)." };
-  if (!e.bancoCodigo || !BANCOS[e.bancoCodigo]) return { ok: false, error: "Escoge el banco." };
+  const telefono = digitos(e.telefono) || null;
   const numero_cuenta = digitos(e.numeroCuenta);
+  if (e.efectivo) {
+    // En efectivo no hace falta banco; si ya trae uno completo se guarda, por si luego se le paga por banco.
+    const conBanco = !!e.bancoCodigo && !!BANCOS[e.bancoCodigo] && numero_cuenta.length >= 6;
+    return { ok: true, datos: { nombre, documento, pago_efectivo: true, banco_codigo: conBanco ? e.bancoCodigo : null, numero_cuenta: conBanco ? numero_cuenta : null, tipo_transaccion: conBanco ? (TIPOS_CUENTA[e.tipoTransaccion ?? 37] ? e.tipoTransaccion ?? 37 : 37) : null, telefono } };
+  }
+  if (!e.bancoCodigo || !BANCOS[e.bancoCodigo]) return { ok: false, error: "Escoge el banco (o marca que se le paga en efectivo)." };
   if (numero_cuenta.length < 6) return { ok: false, error: "Escribe el número de cuenta (o el celular, si es Nequi o Daviplata)." };
   const tipo = e.tipoTransaccion ?? 37;
   if (!TIPOS_CUENTA[tipo]) return { ok: false, error: "Escoge si la cuenta es de ahorros o corriente." };
-  return { ok: true, datos: { nombre, documento, banco_codigo: e.bancoCodigo, numero_cuenta, tipo_transaccion: tipo, telefono: digitos(e.telefono) || null } };
+  return { ok: true, datos: { nombre, documento, pago_efectivo: false, banco_codigo: e.bancoCodigo, numero_cuenta, tipo_transaccion: tipo, telefono } };
 }
 
 // ------------------------------------------------------------------ Jornal

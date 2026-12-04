@@ -67,7 +67,7 @@ export async function guardarJornalero(id: string | null, e: EntradaJornalero & 
       where: { id: conCedula.id },
       data: {
         banco_codigo: conCedula.banco_codigo ?? v.datos.banco_codigo, numero_cuenta: conCedula.numero_cuenta ?? v.datos.numero_cuenta,
-        tipo_transaccion: conCedula.tipo_transaccion ?? v.datos.tipo_transaccion, telefono: conCedula.telefono ?? v.datos.telefono, activo: true, actualizado_por: s.id,
+        tipo_transaccion: conCedula.tipo_transaccion ?? v.datos.tipo_transaccion, telefono: conCedula.telefono ?? v.datos.telefono, pago_efectivo: v.datos.pago_efectivo, activo: true, actualizado_por: s.id,
       },
     });
     refrescar();
@@ -145,9 +145,9 @@ export async function pagarSemanaJornales(liquidacionId: string, cuentaId: strin
   if (!l || l.estado !== "cerrada") return { ok: false, error: "La semana no está pendiente de pago." };
   if (!c?.activo) return { ok: false, error: "Escoge una cuenta activa." };
   if (fecha < dia(c.fecha_inicial)) return { ok: false, error: `La cuenta ${c.nombre} lleva saldo desde el ${dia(c.fecha_inicial)}.` };
-  // Se paga por banco: a todos les tiene que dar el archivo de Bancolombia.
+  // A los de banco les tiene que dar el archivo de Bancolombia; a los de efectivo, la cédula.
   const sinDatos = (await beneficiariosJornales(l.id)).filter((b) => b.faltan.length);
-  if (sinDatos.length) return { ok: false, error: `Faltan datos de banco: ${sinDatos.map((b) => `${b.nombre} (${b.faltan.join(", ")})`).join("; ")}. Complétalos en Jornaleros.` };
+  if (sinDatos.length) return { ok: false, error: `Faltan datos para pagar: ${sinDatos.map((b) => `${b.nombre} (${b.faltan.join(", ")})`).join("; ")}. Complétalos en Jornaleros.` };
   await prisma.$transaction(async (tx) => {
     for (const g of l.gastos) {
       const saldo = g.total - g.pagos.reduce((t, p) => t + p.valor, 0);

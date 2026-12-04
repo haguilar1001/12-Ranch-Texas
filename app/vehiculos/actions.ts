@@ -1,5 +1,6 @@
 "use server";
 
+import { whereChoferes, esChofer } from "@/lib/vehiculos/choferes";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
 import { obtenerSesion, tieneRol, puedeConducir } from "@/lib/auth/sesion";
@@ -89,10 +90,10 @@ export async function aprobarSolicitud(id: string, vehiculoId: string, choferId:
 
   const [vehiculo, chofer] = await Promise.all([
     prisma.vehiculo.findUnique({ where: { id: vehiculoId } }),
-    prisma.usuario.findUnique({ where: { id: choferId } }),
+    prisma.usuario.findUnique({ where: { id: choferId }, include: { perfil: { select: { activo: true, opciones: true } } } }),
   ]);
   if (!vehiculo || !vehiculo.activo) return { ok: false, error: "Ese vehículo no existe o está inactivo." };
-  if (!chofer || !chofer.activo || chofer.rol !== "chofer") return { ok: false, error: "Ese usuario no es un chofer activo." };
+  if (!chofer || !esChofer(chofer)) return { ok: false, error: "Ese usuario no es un chofer activo." };
 
   await prisma.solicitudVehiculo.update({
     where: { id },
@@ -214,10 +215,10 @@ export async function registrarReporteServicio(id: string, input: EntradaFormula
   return { ok: true };
 }
 
-/** Choferes activos (rol "chofer"), para el selector al aprobar. */
+/** Choferes activos (ver lib/vehiculos/choferes), para el selector al aprobar. */
 export async function listarChoferes() {
   return prisma.usuario.findMany({
-    where: { rol: "chofer", activo: true },
+    where: whereChoferes,
     select: { id: true, nombre: true },
     orderBy: { nombre: "asc" },
   });

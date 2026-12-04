@@ -1331,6 +1331,8 @@ model Empleado {
   /// Si la cuenta es de otra persona ("cuenta prestada"): nombre y documento del titular.
   cuenta_titular           String?
   cuenta_titular_documento String?
+  /// Jornaleros: se le paga en EFECTIVO (no necesita banco ni cuenta y no va en el archivo de Bancolombia).
+  pago_efectivo            Boolean         @default(false)
   /// Cargo habitual como extra (se propone al registrar la jornada).
   cargo_extra_id           String?
   /// Salario base mensual en COP entero. Dato sensible: solo supervisor hacia arriba.

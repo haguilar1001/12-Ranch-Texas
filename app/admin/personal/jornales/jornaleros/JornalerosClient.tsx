@@ -9,7 +9,7 @@ import { TIPOS_CUENTA } from "@/lib/jornales/jornales";
 import type { Jornalero } from "@/lib/jornales/jornales-bd";
 import { formatearCOP } from "@/lib/dinero/cop";
 
-const nuevo: DatosJornalero = { id: null, nombre: "", documento: "", bancoCodigo: null, numeroCuenta: "", tipoTransaccion: 37, telefono: "", activo: true };
+const nuevo: DatosJornalero = { id: null, nombre: "", documento: "", efectivo: true, bancoCodigo: null, numeroCuenta: "", tipoTransaccion: 37, telefono: "", activo: true };
 
 export default function JornalerosClient({ lista }: { lista: Jornalero[] }) {
   const router = useRouter();
@@ -25,7 +25,7 @@ export default function JornalerosClient({ lista }: { lista: Jornalero[] }) {
         <h1 className="text-3xl font-black text-ranch-marron">Jornaleros</h1>
         <Link href="/admin/personal/jornales" className="text-sm text-ranch-marron underline">← Semana de jornales</Link>
       </div>
-      <p className="mb-3 text-sm text-ranch-marron/60">Cédula y cuenta de cada jornalero: con esto sale el archivo de pago de Bancolombia. {incompletos > 0 && <b className="text-amber-700">{incompletos} con datos incompletos.</b>}</p>
+      <p className="mb-3 text-sm text-ranch-marron/60">Cédula de cada jornalero y cómo se le paga: en efectivo, o por banco (con su cuenta sale el archivo de Bancolombia). {incompletos > 0 && <b className="text-amber-700">{incompletos} con datos incompletos.</b>}</p>
       {msg && <p className="mb-3 rounded-lg bg-green-50 px-3 py-2 text-sm text-green-700">{msg}</p>}
 
       <div className="mb-3 flex flex-wrap gap-2">
@@ -46,13 +46,13 @@ export default function JornalerosClient({ lista }: { lista: Jornalero[] }) {
               <tr key={j.id} className={`border-t border-ranch-marron/10 ${!j.activo ? "opacity-50" : ""}`}>
                 <td className="py-1.5 pr-2 font-semibold">{j.nombre}{j.vinculo === "extra" && <span className="ml-1 text-[10px] font-normal text-ranch-marron/50">(también extra)</span>}</td>
                 <td className="pr-2">{j.documento ?? <span className="text-amber-700">falta</span>}</td>
-                <td className="pr-2">{j.bancoCodigo ? BANCOS[j.bancoCodigo] ?? j.bancoCodigo : <span className="text-amber-700">falta</span>}</td>
+                <td className="pr-2">{j.efectivo ? <span className="rounded bg-ranch-crema px-1.5 py-0.5 text-xs font-semibold">💵 Efectivo</span> : j.bancoCodigo ? BANCOS[j.bancoCodigo] ?? j.bancoCodigo : <span className="text-amber-700">falta</span>}</td>
                 <td className="pr-2">{j.numeroCuenta ?? <span className="text-amber-700">falta</span>}</td>
                 <td className="pr-2">{j.tipoTransaccion ? TIPOS_CUENTA[j.tipoTransaccion] ?? "" : ""}</td>
                 <td className="pr-2">{j.telefono ?? ""}</td>
                 <td className="pr-2 text-right">{j.ultimoValor ? formatearCOP(j.ultimoValor) : "—"}</td>
                 <td className="text-right">
-                  <button onClick={() => setFicha({ id: j.id, nombre: j.nombre, documento: j.documento ?? "", bancoCodigo: j.bancoCodigo, numeroCuenta: j.numeroCuenta ?? "", tipoTransaccion: j.tipoTransaccion ?? 37, telefono: j.telefono ?? "", activo: j.activo })} className="text-xs text-ranch-marron underline">editar</button>
+                  <button onClick={() => setFicha({ id: j.id, nombre: j.nombre, documento: j.documento ?? "", efectivo: j.efectivo, bancoCodigo: j.bancoCodigo, numeroCuenta: j.numeroCuenta ?? "", tipoTransaccion: j.tipoTransaccion ?? 37, telefono: j.telefono ?? "", activo: j.activo })} className="text-xs text-ranch-marron underline">editar</button>
                 </td>
               </tr>
             ))}

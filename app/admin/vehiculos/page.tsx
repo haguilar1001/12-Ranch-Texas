@@ -1,3 +1,4 @@
+import { whereChoferes } from "@/lib/vehiculos/choferes";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { obtenerSesion, tieneRol } from "@/lib/auth/sesion";
@@ -21,7 +22,7 @@ export default async function VehiculosPage() {
       orderBy: [{ activo: "desc" }, { nombre: "asc" }],
       include: { _count: { select: { solicitudes: true } } },
     }),
-    prisma.usuario.findMany({ where: { rol: "chofer", activo: true }, select: { id: true, nombre: true }, orderBy: { nombre: "asc" } }),
+    prisma.usuario.findMany({ where: whereChoferes, select: { id: true, nombre: true }, orderBy: { nombre: "asc" } }),
   ]);
 
   return (

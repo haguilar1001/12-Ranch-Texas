@@ -9,12 +9,13 @@ export const aFecha = (f: string) => new Date(`${f}T00:00:00Z`);
 
 export interface JornalVista { id: string; fecha: string; empleadoId: string; nombre: string; documento: string | null; valor: number; descripcion: string; unidad: string; liquidado: boolean }
 export interface Jornalero {
-  id: string; nombre: string; documento: string | null; bancoCodigo: number | null; numeroCuenta: string | null; tipoTransaccion: number | null;
+  id: string; nombre: string; documento: string | null; efectivo: boolean; bancoCodigo: number | null; numeroCuenta: string | null; tipoTransaccion: number | null;
   telefono: string | null; activo: boolean; vinculo: string; ultimoValor: number | null; ultimaUnidad: string | null; faltan: string[];
 }
 
-const faltantes = (e: { documento: string | null; banco_codigo: number | null; numero_cuenta: string | null }) =>
-  [!e.documento && "cédula", !e.banco_codigo && "banco", !e.numero_cuenta && "cuenta"].filter((x): x is string => !!x);
+/** Lo que le falta para poder pagarle: en efectivo solo la cédula; por banco, también banco y cuenta. */
+const faltantes = (e: { documento: string | null; pago_efectivo: boolean; banco_codigo: number | null; numero_cuenta: string | null }) =>
+  [!e.documento && "cédula", !e.pago_efectivo && !e.banco_codigo && "banco", !e.pago_efectivo && !e.numero_cuenta && "cuenta"].filter((x): x is string => !!x);
 
 /** Id del rubro de mantenimiento de la unidad (lo crea si no existe). */
 export async function rubroJornales(tx: Tx, unidad: UnidadJornal, usuarioId: string): Promise<string> {
@@ -59,21 +60,21 @@ export async function jornaleros(soloActivos = false): Promise<Jornalero[]> {
     orderBy: [{ activo: "desc" }, { nombre: "asc" }],
   });
   return es.map((e) => ({
-    id: e.id, nombre: e.nombre, documento: e.documento, bancoCodigo: e.banco_codigo, numeroCuenta: e.numero_cuenta, tipoTransaccion: e.tipo_transaccion,
+    id: e.id, nombre: e.nombre, documento: e.documento, efectivo: e.pago_efectivo, bancoCodigo: e.banco_codigo, numeroCuenta: e.numero_cuenta, tipoTransaccion: e.tipo_transaccion,
     telefono: e.telefono, activo: e.activo, vinculo: e.vinculo, ultimoValor: e.jornales[0]?.valor ?? null, ultimaUnidad: e.jornales[0]?.unidad ?? null, faltan: faltantes(e),
   }));
 }
 
 /** A quién se le paga en una liquidación: total por persona con sus datos de banco. */
-export async function beneficiariosJornales(liquidacionId: string): Promise<(Beneficiario & { faltan: string[] })[]> {
+export async function beneficiariosJornales(liquidacionId: string): Promise<(Beneficiario & { faltan: string[]; efectivo: boolean })[]> {
   const js = await prisma.jornal.findMany({
     where: { liquidacion_id: liquidacionId, anulado: false },
-    include: { empleado: { select: { id: true, nombre: true, documento: true, banco_codigo: true, numero_cuenta: true, tipo_transaccion: true } } },
+    include: { empleado: { select: { id: true, nombre: true, documento: true, pago_efectivo: true, banco_codigo: true, numero_cuenta: true, tipo_transaccion: true } } },
   });
-  const m = new Map<string, Beneficiario & { faltan: string[] }>();
+  const m = new Map<string, Beneficiario & { faltan: string[]; efectivo: boolean }>();
   for (const j of js) {
     const e = j.empleado;
-    const b = m.get(e.id) ?? { nombre: e.nombre, documento: e.documento, bancoCodigo: e.banco_codigo, cuenta: e.numero_cuenta, tipoTransaccion: e.tipo_transaccion, centroCosto: null, total: 0, faltan: faltantes(e) };
+    const b = m.get(e.id) ?? { nombre: e.nombre, documento: e.documento, bancoCodigo: e.banco_codigo, cuenta: e.numero_cuenta, tipoTransaccion: e.tipo_transaccion, centroCosto: null, total: 0, faltan: faltantes(e), efectivo: e.pago_efectivo };
     b.total += j.valor;
     m.set(e.id, b);
   }

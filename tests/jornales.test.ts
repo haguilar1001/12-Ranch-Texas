@@ -16,12 +16,20 @@ describe("jornales", () => {
 
   it("el jornalero exige cédula, banco y cuenta (para el archivo de Bancolombia)", () => {
     const j = { nombre: " pedro  perez ", documento: "1.234.567", bancoCodigo: 1507, numeroCuenta: "300 123 4567", tipoTransaccion: 37, telefono: "" };
-    expect(validarJornalero(j)).toEqual({ ok: true, datos: { nombre: "pedro perez", documento: "1234567", banco_codigo: 1507, numero_cuenta: "3001234567", tipo_transaccion: 37, telefono: null } });
+    expect(validarJornalero(j)).toEqual({ ok: true, datos: { nombre: "pedro perez", documento: "1234567", banco_codigo: 1507, numero_cuenta: "3001234567", tipo_transaccion: 37, telefono: null, pago_efectivo: false } });
     expect(validarJornalero({ ...j, documento: "" }).ok).toBe(false);
     expect(validarJornalero({ ...j, bancoCodigo: null }).ok).toBe(false);
     expect(validarJornalero({ ...j, bancoCodigo: 9999 }).ok).toBe(false);
     expect(validarJornalero({ ...j, numeroCuenta: "12" }).ok).toBe(false);
     expect(validarJornalero({ ...j, tipoTransaccion: 99 }).ok).toBe(false);
+  });
+
+  it("en efectivo solo exige nombre y cédula", () => {
+    const j = { nombre: "elkin", documento: "1234567", efectivo: true, bancoCodigo: null, numeroCuenta: "", tipoTransaccion: 37, telefono: "" };
+    expect(validarJornalero(j)).toEqual({ ok: true, datos: { nombre: "elkin", documento: "1234567", pago_efectivo: true, banco_codigo: null, numero_cuenta: null, tipo_transaccion: null, telefono: null } });
+    expect(validarJornalero({ ...j, documento: "" }).ok).toBe(false);
+    // Si ya trae banco completo, se guarda por si luego se le paga por banco.
+    expect(validarJornalero({ ...j, bancoCodigo: 1007, numeroCuenta: "12345678" })).toMatchObject({ ok: true, datos: { pago_efectivo: true, banco_codigo: 1007, numero_cuenta: "12345678", tipo_transaccion: 37 } });
   });
 
   it("resume la semana por persona, por día y por unidad", () => {

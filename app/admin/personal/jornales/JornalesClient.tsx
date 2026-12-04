@@ -77,7 +77,7 @@ export default function JornalesClient({ hoy, lunes, dias, jornales, resumen, li
       </div>
       <p className="mb-3 text-sm text-ranch-marron/60 print:hidden">
         Jornaleros por día: nombre, valor del día y qué hicieron. Al cerrar la semana (lunes a domingo) queda el gasto en <b>Mantenimiento</b> del
-        Parque o de la Granja, según cada jornal. Se paga por banco: descarga el archivo de Bancolombia y registra el pago desde la cuenta en Tesorería.
+        Parque o de la Granja, según cada jornal. Se paga en efectivo (con la planilla firmada) o por banco (con el archivo de Bancolombia), y el pago se registra desde la cuenta en Tesorería.
       </p>
 
       <div className="mb-3 flex flex-wrap gap-1.5 print:hidden">
@@ -104,7 +104,7 @@ export default function JornalesClient({ hoy, lunes, dias, jornales, resumen, li
           {registrando && (
             <div className="mb-3">
               <FichaJornalero
-                inicial={{ id: null, nombre: /\d{5,}/.test(f.texto) ? "" : f.texto, documento: /^\d+$/.test(f.texto.trim()) ? f.texto.trim() : "", bancoCodigo: null, numeroCuenta: "", tipoTransaccion: 37, telefono: "", activo: true }}
+                inicial={{ id: null, nombre: /\d{5,}/.test(f.texto) ? "" : f.texto, documento: /^\d+$/.test(f.texto.trim()) ? f.texto.trim() : "", efectivo: true, bancoCodigo: null, numeroCuenta: "", tipoTransaccion: 37, telefono: "", activo: true }}
                 onGuardado={(id, nombre, aviso) => { setNuevos((x) => [...x, { id, nombre }]); setF((p) => ({ ...p, empleadoId: id, texto: nombre })); setRegistrando(false); setMsg({ ok: true, t: aviso ?? `${nombre} registrado.` }); router.refresh(); }}
                 onCancelar={() => setRegistrando(false)}
               />
@@ -124,7 +124,7 @@ export default function JornalesClient({ hoy, lunes, dias, jornales, resumen, li
                   ? (registrado?.faltan.length
                     ? <span className="text-amber-700">⚠️ le falta {registrado.faltan.join(", ")} para pagarle: complétalo en Jornaleros</span>
                     : <span className="text-ranch-verde">✓ registrado</span>)
-                  : <button type="button" onClick={() => setRegistrando(true)} className="text-ranch-marron underline">＋ Registrar jornalero nuevo (cédula y cuenta)</button>}
+                  : <button type="button" onClick={() => setRegistrando(true)} className="text-ranch-marron underline">＋ Registrar jornalero nuevo (con su cédula)</button>}
               </span>
             </label>
             <label className="text-xs text-ranch-marron/60">Valor del día
@@ -197,7 +197,7 @@ export default function JornalesClient({ hoy, lunes, dias, jornales, resumen, li
       )}
       {faltanDatos.length > 0 && (
         <p className="mb-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800 print:hidden">
-          ⚠️ Para pagar por banco faltan datos: {faltanDatos.map((b) => `${b.nombre} (${b.faltan.join(", ")})`).join("; ")}. <Link href="/admin/personal/jornales/jornaleros" className="underline">Complétalos en Jornaleros</Link>.
+          ⚠️ Para pagar faltan datos: {faltanDatos.map((b) => `${b.nombre} (${b.faltan.join(", ")})`).join("; ")}. <Link href="/admin/personal/jornales/jornaleros" className="underline">Complétalos en Jornaleros</Link>.
         </p>
       )}
 

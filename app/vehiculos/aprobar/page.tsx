@@ -1,3 +1,4 @@
+import { whereChoferes } from "@/lib/vehiculos/choferes";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { obtenerSesion, tieneRol } from "@/lib/auth/sesion";
@@ -25,7 +26,7 @@ export default async function AprobarVehiculoPage() {
       include: { solicitante: { select: { nombre: true } }, vehiculo: { select: { placa: true } }, chofer: { select: { nombre: true } } },
     }),
     prisma.vehiculo.findMany({ where: { activo: true }, select: { id: true, placa: true, marca: true, modelo: true }, orderBy: { placa: "asc" } }),
-    prisma.usuario.findMany({ where: { rol: "chofer", activo: true }, select: { id: true, nombre: true }, orderBy: { nombre: "asc" } }),
+    prisma.usuario.findMany({ where: whereChoferes, select: { id: true, nombre: true }, orderBy: { nombre: "asc" } }),
   ]);
 
   return (

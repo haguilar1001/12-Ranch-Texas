@@ -26,11 +26,11 @@ export async function GET(req: Request) {
     const filas = filasPab({
       nitPagador: p.extras_nit_pagador, tipoPago: p.extras_tipo_pago || "238", cuentaDebito: p.extras_cuenta_debito, tipoCuentaDebito: p.extras_tipo_cuenta_debito || "D",
       descripcion: `JORNALES ${desde.slice(8, 10)}-${hasta.slice(8, 10)}/${hasta.slice(5, 7)}`, fechaAplicacion: l.pagada_en ? dia(l.pagada_en) : fechaBogota(),
-    }, bs);
+    }, bs.filter((b) => !b.efectivo)); // los de efectivo no van al banco
     return respuestaXlsx([{ nombre: "FORMATOPAB", filas }], `pago-jornales-bancolombia_${sufijo}.xlsx`);
   }
   const js = await prisma.jornal.findMany({ where: { liquidacion_id: l.id, anulado: false }, include: { empleado: { select: { nombre: true, documento: true } } }, orderBy: [{ fecha: "asc" }] });
   const jornales = [["Fecha", "Jornalero", "Cédula", "Para", "Qué hizo", "Valor"], ...js.map((j) => [dia(j.fecha), j.empleado.nombre, j.empleado.documento ?? "", ETIQUETA_UNIDAD[j.unidad as UnidadJornal] ?? j.unidad, j.descripcion, j.valor])];
-  const personas = [["Jornalero", "Cédula", "Banco", "Cuenta", "Tipo", "Total", "Falta para pagar"], ...bs.map((b) => [b.nombre, b.documento ?? "", b.bancoCodigo ? BANCOS[b.bancoCodigo] ?? String(b.bancoCodigo) : "", b.cuenta ?? "", b.tipoTransaccion ? TIPOS_CUENTA[b.tipoTransaccion] ?? "" : "", b.total, b.faltan.join(", ")])];
+  const personas = [["Jornalero", "Cédula", "Pago", "Banco", "Cuenta", "Tipo", "Total", "Falta para pagar"], ...bs.map((b) => [b.nombre, b.documento ?? "", b.efectivo ? "Efectivo" : "Banco", b.efectivo ? "" : b.bancoCodigo ? BANCOS[b.bancoCodigo] ?? String(b.bancoCodigo) : "", b.efectivo ? "" : b.cuenta ?? "", b.efectivo ? "" : b.tipoTransaccion ? TIPOS_CUENTA[b.tipoTransaccion] ?? "" : "", b.total, b.faltan.join(", ")])];
   return respuestaXlsx([{ nombre: "Por persona", filas: personas }, { nombre: "Jornales", filas: jornales }], `jornales_${sufijo}.xlsx`);
 }
