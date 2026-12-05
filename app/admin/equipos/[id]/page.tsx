@@ -5,6 +5,7 @@ import { obtenerSesion, tieneRol } from "@/lib/auth/sesion";
 import { formatearCOP, formatearMiles } from "@/lib/dinero/cop";
 import { fechaBogota } from "@/lib/tiempo";
 import HojaVidaAcciones from "./HojaVidaAcciones";
+import FotosEquipo from "./FotosEquipo";
 
 export const dynamic = "force-dynamic";
 
@@ -26,6 +27,7 @@ export default async function HojaVidaPage({ params }: { params: Promise<{ id: s
       mantenimientos: { orderBy: [{ fecha_realizada: "desc" }, { fecha_programada: "desc" }], include: { empleado: { select: { nombre: true } }, proveedor: { select: { nombre: true } }, fotos: { select: { id: true } } } },
       fallas: { orderBy: { creado_en: "desc" }, take: 20, include: { fotos: { select: { id: true } } } },
       lecturas: { orderBy: { fecha: "desc" }, take: 6 },
+      fotos: { where: { activo: true }, orderBy: { creado_en: "asc" }, select: { id: true } },
     },
   });
   if (!e) notFound();
@@ -39,7 +41,7 @@ export default async function HojaVidaPage({ params }: { params: Promise<{ id: s
   const correctivos = realizadas.filter((m) => m.tipo === "correctivo").length;
   const horasParado = realizadas.reduce((t, m) => t + (m.horas_fuera_servicio ?? 0), 0);
   // Una foto de la falla también queda en su orden: se muestra una sola vez.
-  const fotos = [...new Set([...e.mantenimientos.flatMap((m) => m.fotos.map((f) => f.id)), ...e.fallas.flatMap((f) => f.fotos.map((x) => x.id))])].slice(0, 10);
+  const fotosEvidencia = [...new Set([...e.mantenimientos.flatMap((m) => m.fotos.map((f) => f.id)), ...e.fallas.flatMap((f) => f.fotos.map((x) => x.id))])].slice(0, 10);
   const nombre = `${e.nombre}${e.codigo ? ` (${e.codigo})` : ""}`;
   const card = "rounded-2xl border-2 border-ranch-marron/15 bg-white p-4";
 
@@ -68,6 +70,11 @@ export default async function HojaVidaPage({ params }: { params: Promise<{ id: s
           <div key={t} className={card}><p className="text-xs uppercase tracking-wide text-ranch-marron/50">{t}</p><p className="mt-1 text-xl font-black tabular-nums text-ranch-marron">{v}</p><p className="text-xs text-ranch-marron/50">{s2}</p></div>
         ))}
       </div>
+
+      <section className={`${card} mb-5`}>
+        <h2 className="mb-2 font-bold text-ranch-marron">Fotos del equipo <span className="text-xs font-normal text-ranch-marron/50">· cómo es y en qué estado está</span></h2>
+        <FotosEquipo equipoId={e.id} fotos={e.fotos.map((f) => f.id)} />
+      </section>
 
       <div className="mb-5 grid gap-4 lg:grid-cols-3">
         <section className={card}>
@@ -143,9 +150,10 @@ export default async function HojaVidaPage({ params }: { params: Promise<{ id: s
               ["Vida útil", e.vida_util_meses ? `${e.vida_util_meses} meses` : null], ["Unidades", String(e.cantidad)], ["Referencia", e.referencia], ["Observaciones", e.observaciones],
             ].filter(([, v]) => v).map(([k, v]) => <div key={k}><dt className="text-xs text-ranch-marron/50">{k}</dt><dd>{v}</dd></div>)}
           </dl>
-          {fotos.length > 0 && (
+          {fotosEvidencia.length > 0 && (
             <div className="mt-3 flex flex-wrap gap-2">
-              {fotos.map((fid) => (
+              <p className="w-full text-xs text-ranch-marron/50">Fotos de fallas y mantenimientos</p>
+              {fotosEvidencia.map((fid) => (
                 <a key={fid} href={`/admin/equipos/fotos/${fid}`} target="_blank" rel="noreferrer">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={`/admin/equipos/fotos/${fid}`} alt="Foto de evidencia" className="h-16 w-16 rounded-lg object-cover" />

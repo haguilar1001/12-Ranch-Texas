@@ -66,7 +66,7 @@ export default async function AnimalesPage({ searchParams }: { searchParams: Pro
     prisma.movimientoAnimal.findMany({
       orderBy: [{ fecha: "desc" }, { creado_en: "desc" }],
       take: 200,
-      include: { animal: { select: { nombre: true, categoria: { select: { nombre: true } } } } },
+      include: { animal: { select: { nombre: true, categoria: { select: { nombre: true } } } }, fotos: { select: { id: true }, orderBy: { creado_en: "asc" } } },
     }),
     prisma.movimientoAnimal.findMany({
       where: { fecha: { gte: inicioMes }, tipo: { notIn: ["saldo_inicial", "traslado_entrada", "traslado_salida"] } },
@@ -242,6 +242,7 @@ export default async function AnimalesPage({ searchParams }: { searchParams: Pro
     anulado: m.anulado,
     motivo_anulacion: m.motivo_anulacion,
     anulable: !m.anulado && !(m.tipo === "saldo_inicial" && m.creado_por === "migracion"),
+    fotos: m.fotos.map((f) => f.id),
   }));
   const resumenMes = resumirPorTipo(novedadesMesRaw).map((r) => ({ ...r, etiqueta: ETIQUETA_ANIMAL[r.tipo as TipoMovAnimal] ?? r.tipo }));
 

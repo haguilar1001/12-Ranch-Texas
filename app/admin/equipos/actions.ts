@@ -10,6 +10,7 @@ import { recalcularUnidadesEquipo, SaldoNegativoError } from "@/lib/inventario/r
 import type { Tx } from "@/lib/db";
 import { randomUUID } from "node:crypto";
 import * as XLSX from "xlsx";
+import { leerFotosForm } from "@/lib/fotos/leer";
 import { leerFilas, normalizar, claveDuplicado, type Catalogos, type Celda, type ErrorFila, type ResultadoLectura } from "@/lib/equipos/importar";
 
 interface Resultado {
@@ -666,4 +667,41 @@ export async function cargarEquiposExcel(form: FormData): Promise<ResultadoCarga
   });
   revalidatePath(RUTA);
   return { ok: true, confirmado: true, ...resumen };
+}
+
+// ============================================================ FOTOS DEL EQUIPO (inventario)
+
+/** Máximo de fotos vigentes por equipo. */
+const MAX_FOTOS_EQUIPO = 12;
+
+/** Agrega fotos a un equipo (cómo es, en qué estado está). FormData: equipo_id y "fotos". */
+export async function agregarFotosEquipo(form: FormData): Promise<Resultado> {
+  const s = await supervisor();
+  if (!s) return { ok: false, error: SIN_PERMISO };
+  const id = String(form.get("equipo_id") ?? "");
+  const e = await prisma.equipo.findUnique({ where: { id }, select: { id: true, nombre: true, _count: { select: { fotos: { where: { activo: true } } } } } });
+  if (!e) return { ok: false, error: "Equipo no encontrado." };
+  const cupo = MAX_FOTOS_EQUIPO - e._count.fotos;
+  if (cupo <= 0) return { ok: false, error: `Este equipo ya tiene ${MAX_FOTOS_EQUIPO} fotos. Quita alguna para agregar otra.` };
+  const fotos = await leerFotosForm(form, s.id, cupo);
+  if (typeof fotos === "string") return { ok: false, error: fotos === `Máximo ${cupo} fotos.` ? `Solo caben ${cupo} foto(s) más (máximo ${MAX_FOTOS_EQUIPO}).` : fotos };
+  if (!fotos.length) return { ok: false, error: "Agrega al menos una foto." };
+  await prisma.fotoEquipo.createMany({ data: fotos.map((f) => ({ ...f, equipo_id: e.id })) });
+  await registrarAuditoria({ usuario_id: s.id, entidad: "equipo", entidad_id: e.id, accion: "agregar_fotos", datos_despues: { fotos: fotos.length } });
+  revalidatePath(`${RUTA}/${e.id}`);
+  revalidatePath(RUTA);
+  return { ok: true, aviso: `${fotos.length} foto(s) agregada(s) a ${e.nombre}.` };
+}
+
+/** Quita una foto del equipo (baja lógica: no se borra). */
+export async function quitarFotoEquipo(id: string): Promise<Resultado> {
+  const s = await supervisor();
+  if (!s) return { ok: false, error: SIN_PERMISO };
+  const f = await prisma.fotoEquipo.findUnique({ where: { id }, select: { id: true, equipo_id: true, activo: true } });
+  if (!f || !f.activo) return { ok: false, error: "Foto no encontrada." };
+  await prisma.fotoEquipo.update({ where: { id }, data: { activo: false, motivo_baja: "quitada del inventario", actualizado_por: s.id } });
+  await registrarAuditoria({ usuario_id: s.id, entidad: "equipo", entidad_id: f.equipo_id, accion: "quitar_foto", datos_despues: { foto: id } });
+  revalidatePath(`${RUTA}/${f.equipo_id}`);
+  revalidatePath(RUTA);
+  return { ok: true, aviso: "Foto quitada." };
 }

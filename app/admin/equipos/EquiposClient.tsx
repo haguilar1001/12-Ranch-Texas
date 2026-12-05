@@ -22,7 +22,7 @@ export interface EquipoVista {
   id: string; nombre: string; codigo: string | null; categoria_id: string; grupo: string;
   marca: string | null; modelo: string | null; referencia: string | null; serie: string | null;
   area_id: string | null; area: string | null; ubicacion: string | null; cantidad: number;
-  proveedor_id: string | null; proveedor: string | null; responsable_id: string | null; responsable: string | null;
+  proveedor_id: string | null; proveedor: string | null; responsable_id: string | null; responsable: string | null; fotos: number;
   valor_compra: number | null; fecha_compra: string | null; fecha_instalacion: string | null;
   garantia_hasta: string | null; vida_util_meses: number | null; estado: string; observaciones: string | null;
 }
@@ -497,6 +497,7 @@ function FilaEquipo({
         <td className="px-3 py-2 font-mono text-xs text-ranch-marron/70">{e.codigo ?? "—"}</td>
         <td className="px-3 py-2 font-semibold text-ranch-marron">
           <a href={`/admin/equipos/${e.id}`} className="hover:underline" title="Hoja de vida">{e.nombre}</a>
+          {e.fotos > 0 && <a href={`/admin/equipos/${e.id}`} title="Ver fotos" className="ml-1.5 whitespace-nowrap text-xs font-normal text-ranch-marron/60">📷 {e.fotos}</a>}
           <span className="block text-xs font-normal text-ranch-marron/50">
             {[e.serie && `Serie ${e.serie}`, e.responsable && `A cargo: ${e.responsable}`, garantiaVigente && `Garantía hasta ${e.garantia_hasta}`].filter(Boolean).join(" · ")}
           </span>

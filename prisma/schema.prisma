@@ -1440,7 +1440,9 @@ model MovimientoAnimal {
   anulado_por      String?
   anulado_en       DateTime?
 
-  animal Animal @relation(fields: [animal_id], references: [id])
+  animal Animal       @relation(fields: [animal_id], references: [id])
+  /// Fotos de la novedad (p. ej. del animal que murió).
+  fotos  FotoGranja[]
 
   creado_en       DateTime @default(now())
   creado_por      String?
@@ -1804,6 +1806,7 @@ model Equipo {
   planes         PlanMantenimiento[]
   lecturas       LecturaHorometro[]
   fallas         ReporteFalla[]
+  fotos          FotoEquipo[]
 
   creado_en       DateTime @default(now())
   creado_por      String?
@@ -2024,6 +2027,28 @@ enum TipoFotoMantenimiento {
   antes
   despues
   factura
+}
+
+/// Foto del equipo en el inventario (cómo es, en qué estado está): sillas, frenos, herramientas…
+/// Se comprime en el celular antes de subirla. No se borra: se quita con baja lógica.
+model FotoEquipo {
+  id          String  @id @default(uuid())
+  equipo_id   String
+  mime        String
+  tamano      Int
+  contenido   Bytes
+  activo      Boolean @default(true)
+  motivo_baja String?
+
+  equipo Equipo @relation(fields: [equipo_id], references: [id])
+
+  creado_en       DateTime @default(now())
+  creado_por      String?
+  actualizado_en  DateTime @updatedAt
+  actualizado_por String?
+
+  @@index([equipo_id])
+  @@map("fotos_equipo")
 }
 
 /// Foto de evidencia (se comprime en el celular antes de subirla).
@@ -2274,23 +2299,26 @@ model Fumigacion {
   @@map("fumigaciones")
 }
 
-/// Fotos de evidencia de la granja (fumigaciones; luego tratamientos).
+/// Fotos de evidencia de la granja (fumigaciones, tratamientos y novedades del censo, como una muerte).
 model FotoGranja {
-  id             String  @id @default(uuid())
-  fumigacion_id  String?
-  tratamiento_id String?
-  mime           String
-  tamano         Int
-  contenido      Bytes
+  id                   String  @id @default(uuid())
+  fumigacion_id        String?
+  tratamiento_id       String?
+  movimiento_animal_id String?
+  mime                 String
+  tamano               Int
+  contenido            Bytes
 
-  fumigacion  Fumigacion?  @relation(fields: [fumigacion_id], references: [id])
-  tratamiento Tratamiento? @relation(fields: [tratamiento_id], references: [id])
+  fumigacion        Fumigacion?       @relation(fields: [fumigacion_id], references: [id])
+  movimiento_animal MovimientoAnimal? @relation(fields: [movimiento_animal_id], references: [id])
+  tratamiento       Tratamiento?      @relation(fields: [tratamiento_id], references: [id])
 
   creado_en  DateTime @default(now())
   creado_por String?
 
   @@index([fumigacion_id])
   @@index([tratamiento_id])
+  @@index([movimiento_animal_id])
   @@map("fotos_granja")
 }
 

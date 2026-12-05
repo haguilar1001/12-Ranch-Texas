@@ -21,6 +21,7 @@ import type { Prisma } from "@prisma/client";
 import { aprenderEquivalenciasTx, urlArchivo } from "@/lib/facturas/leer-bd";
 import { recalcularInsumo } from "@/lib/granja/insumos-bd";
 import { limpiarNit } from "@/lib/facturas/factura";
+import { leerFotosForm } from "@/lib/fotos/leer";
 
 interface Resultado {
   ok: boolean;
@@ -424,11 +425,12 @@ export async function registrarNovedadAnimal(e: {
   if (valor === "error" || (valor !== null && valor < 0)) return { ok: false, error: "El valor debe ser un entero en pesos." };
 
   let saldo: number;
+  let movId = "";
   try {
     saldo = await prisma.$transaction(async (tx) => {
-      await tx.movimientoAnimal.create({
+      movId = (await tx.movimientoAnimal.create({
         data: { animal_id: animal.id, tipo, cantidad, fecha, motivo, valor, tercero: texto(e.tercero), creado_por: s.id },
-      });
+      })).id;
       const nuevo = await recalcularCenso(tx, animal.id, s.id, animal.nombre);
       // Un individuo (o el último de un grupo) que muere queda marcado como fallecido.
       if (nuevo === 0 && tipo === "muerte") {
@@ -447,7 +449,33 @@ export async function registrarNovedadAnimal(e: {
     datos_despues: { cantidad: saldo, tipo, movidas: cantidad, fecha: e.fecha, motivo, valor },
   });
   revalidatePath(RUTA);
-  return { ok: true, aviso: `${animal.nombre}: ${animal.cantidad} → ${saldo} cabezas.` };
+  return { ok: true, id: movId, aviso: `${animal.nombre}: ${animal.cantidad} → ${saldo} cabezas.` };
+}
+
+/** Máximo de fotos por novedad (p. ej. del animal que murió). */
+const MAX_FOTOS_NOVEDAD = 6;
+
+/**
+ * Anexa fotos a una novedad de MUERTE (al registrarla o después). FormData: novedad_id y "fotos".
+ * Las fotos llegan comprimidas desde el celular.
+ */
+export async function agregarFotosNovedad(form: FormData): Promise<Resultado> {
+  const s = await granja();
+  if (!s) return { ok: false, error: SIN_PERMISO_GRANJA };
+  const id = String(form.get("novedad_id") ?? "");
+  const mov = await prisma.movimientoAnimal.findUnique({ where: { id }, include: { animal: { select: { nombre: true } }, _count: { select: { fotos: true } } } });
+  if (!mov) return { ok: false, error: "Novedad no encontrada." };
+  if (mov.tipo !== "muerte") return { ok: false, error: "Las fotos se anexan a las novedades de muerte." };
+  if (mov.anulado) return { ok: false, error: "La novedad está anulada." };
+  const cupo = MAX_FOTOS_NOVEDAD - mov._count.fotos;
+  if (cupo <= 0) return { ok: false, error: `Esta novedad ya tiene ${MAX_FOTOS_NOVEDAD} fotos.` };
+  const fotos = await leerFotosForm(form, s.id, cupo);
+  if (typeof fotos === "string") return { ok: false, error: fotos === `Máximo ${cupo} fotos.` ? `Solo caben ${cupo} foto(s) más (máximo ${MAX_FOTOS_NOVEDAD}).` : fotos };
+  if (!fotos.length) return { ok: false, error: "Agrega al menos una foto." };
+  await prisma.fotoGranja.createMany({ data: fotos.map((f) => ({ ...f, movimiento_animal_id: mov.id })) });
+  await registrarAuditoria({ usuario_id: s.id, entidad: "animal", entidad_id: mov.animal_id, accion: "fotos_novedad", datos_despues: { novedad: mov.id, tipo: mov.tipo, fotos: fotos.length } });
+  revalidatePath(RUTA);
+  return { ok: true, aviso: `${fotos.length} foto(s) anexada(s) a la muerte de ${mov.animal.nombre}.` };
 }
 
 /** Anula una novedad (y su pareja si es un traslado parcial). Solo administrador. Nada se borra. */

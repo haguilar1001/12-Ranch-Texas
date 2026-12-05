@@ -10,8 +10,9 @@ import {
   crearRacion, editarRacion, cambiarEstadoRacion,
   registrarAlimentacion, anularAlimentacion,
   registrarCompraAlimento, anularCompraAlimento,
-  registrarNovedadAnimal, anularNovedadAnimal,
+  registrarNovedadAnimal, anularNovedadAnimal, agregarFotosNovedad,
 } from "./actions";
+import FotosEvidencia from "@/components/FotosEvidencia";
 import { NOVEDADES_ANIMAL, ETIQUETA_ANIMAL, EFECTO_ANIMAL, MOTIVO_OBLIGATORIO_ANIMAL, type TipoMovAnimal } from "@/lib/inventario/kardex";
 import { subtotalSegunFactura } from "@/lib/animales/compras";
 import CargarFactura from "@/components/CargarFactura";
@@ -75,6 +76,19 @@ export interface NovedadVista {
   id: string; fecha: string; grupo: string; categoria: string; tipo: string; etiqueta: string;
   cantidad: number; motivo: string | null; valor: number | null; tercero: string | null;
   anulado: boolean; motivo_anulacion: string | null; anulable: boolean;
+  /** Fotos anexadas (muertes). */
+  fotos: string[];
+}
+
+/** Máximo de fotos por novedad de muerte (igual que en el servidor). */
+const MAX_FOTOS_NOVEDAD = 6;
+
+/** Sube fotos a una novedad de muerte. */
+function subirFotosNovedad(novedadId: string, fotos: File[]) {
+  const fd = new FormData();
+  fd.set("novedad_id", novedadId);
+  fotos.forEach((f) => fd.append("fotos", f));
+  return agregarFotosNovedad(fd);
 }
 
 export interface ResumenNovedadVista { tipo: string; etiqueta: string; movimientos: number; cantidad: number; valor: number }
@@ -511,6 +525,9 @@ function Novedades({
   const [f, setF] = useState(vacio);
   const [filtro, setFiltro] = useState("");
   const [anulando, setAnulando] = useState<{ id: string; motivo: string } | null>(null);
+  const [fotos, setFotos] = useState<File[]>([]);
+  const [claveFotos, setClaveFotos] = useState(0); // reinicia el selector de fotos
+  const [fotosPara, setFotosPara] = useState<{ id: string; fotos: File[] } | null>(null);
   const tipo = f.tipo as TipoMovAnimal;
   const grupo = animales.find((a) => a.id === f.animal_id);
   const efecto = f.tipo ? EFECTO_ANIMAL[tipo] : null;
@@ -563,13 +580,24 @@ function Novedades({
             value={f.motivo}
             onChange={(e) => setF({ ...f, motivo: e.target.value })}
           />
+          {tipo === "muerte" && (
+            <div className="sm:col-span-3">
+              <FotosEvidencia key={claveFotos} max={MAX_FOTOS_NOVEDAD} onCambio={setFotos} etiqueta="Fotos del animal (opcional, hasta 6)" />
+            </div>
+          )}
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-3">
           <button
             className={boton} disabled={busy}
             onClick={async () => {
-              const ok = await correr(() => registrarNovedadAnimal({ ...f, valor: f.valor || null }), "Novedad registrada.");
-              if (ok) setF({ ...vacio, animal_id: f.animal_id });
+              const conFotos = tipo === "muerte" ? fotos : [];
+              const ok = await correr(async () => {
+                const r = await registrarNovedadAnimal({ ...f, valor: f.valor || null });
+                if (!r.ok || !r.id || !conFotos.length) return r;
+                const rf = await subirFotosNovedad(r.id, conFotos);
+                return { ok: true, aviso: rf.ok ? [r.aviso, rf.aviso].filter(Boolean).join(" ") : `${r.aviso ?? ""} Pero las fotos no se guardaron: ${rf.error} Anéxalas desde el kardex.` };
+              }, "Novedad registrada.");
+              if (ok) { setF({ ...vacio, animal_id: f.animal_id }); setFotos([]); setClaveFotos((k) => k + 1); }
             }}
           >Registrar</button>
           {grupo && quedan !== null && (
@@ -634,6 +662,30 @@ function Novedades({
                   <td className="px-3 py-2 text-xs text-ranch-marron/70">
                     {[x.motivo, x.tercero, x.valor ? formatearCOP(x.valor) : null].filter(Boolean).join(" · ") || "—"}
                     {x.anulado && x.motivo_anulacion && <span className="block text-red-700">Anulada: {x.motivo_anulacion}</span>}
+                    {x.fotos.length > 0 && (
+                      <span className="mt-1 flex flex-wrap gap-1">
+                        {x.fotos.map((fid, i) => (
+                          <a key={fid} href={`/admin/granja/fotos/${fid}`} target="_blank" rel="noreferrer">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img src={`/admin/granja/fotos/${fid}`} alt={`Foto ${i + 1}`} className="h-12 w-12 rounded object-cover" />
+                          </a>
+                        ))}
+                      </span>
+                    )}
+                    {x.tipo === "muerte" && !x.anulado && x.fotos.length < MAX_FOTOS_NOVEDAD && (
+                      fotosPara?.id === x.id ? (
+                        <div className="mt-2 flex flex-wrap items-end gap-2">
+                          <FotosEvidencia max={MAX_FOTOS_NOVEDAD - x.fotos.length} onCambio={(fs) => setFotosPara({ id: x.id, fotos: fs })} etiqueta="Anexar fotos" />
+                          <button
+                            className={botonSec} disabled={busy || !fotosPara.fotos.length}
+                            onClick={async () => { if (await correr(() => subirFotosNovedad(x.id, fotosPara.fotos), "Fotos anexadas.")) setFotosPara(null); }}
+                          >Guardar fotos</button>
+                          <button className={botonSec} onClick={() => setFotosPara(null)}>Cancelar</button>
+                        </div>
+                      ) : (
+                        <button className="mt-1 block text-xs text-ranch-marron underline" onClick={() => setFotosPara({ id: x.id, fotos: [] })}>📷 {x.fotos.length ? "Más fotos" : "Anexar fotos"}</button>
+                      )
+                    )}
                   </td>
                   <td className="px-3 py-2 text-right">
                     {esAdmin && x.anulable && (
