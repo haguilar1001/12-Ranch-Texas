@@ -36,6 +36,16 @@ export function horaBogota(now: Date = new Date()): string {
   }).format(now);
 }
 
+/**
+ * Fecha AA/MM/DD en Bogotá ("26/12/10"). Acepta un Date, un ISO o un día "YYYY-MM-DD"
+ * (este último se toma tal cual, sin correrlo por zona horaria).
+ */
+export function fechaAMD(d: Date | string | null | undefined): string {
+  if (!d) return "—";
+  const ymd = typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : fechaBogota(typeof d === "string" ? new Date(d) : d);
+  return `${ymd.slice(2, 4)}/${ymd.slice(5, 7)}/${ymd.slice(8, 10)}`;
+}
+
 /** Fecha corta con día de la semana ("jue, 24 sep"), sin hora — para resúmenes por día. */
 export function formatearFechaCortaBogota(d: Date): string {
   return new Intl.DateTimeFormat("es-CO", { timeZone: TZ, weekday: "short", day: "numeric", month: "short" })

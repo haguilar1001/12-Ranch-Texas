@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { obtenerSesion, tieneRol } from "@/lib/auth/sesion";
-import { fechaBogota } from "@/lib/tiempo";
+import { fechaAMD, fechaBogota } from "@/lib/tiempo";
 import { formatearMiles } from "@/lib/dinero/cop";
 import { rangoDe } from "../reportes/periodo";
 import FiltroPeriodo from "../reportes/FiltroPeriodo";
@@ -24,7 +24,7 @@ export default async function ActividadPage({ searchParams }: { searchParams: Pr
 
   const [filas, usuarios, ultimoUso] = await Promise.all([
     actividadEntre(periodo.inicio, periodo.fin),
-    prisma.usuario.findMany({ select: { id: true, nombre: true, rol: true, ultimo_ingreso: true, activo: true } }),
+    prisma.usuario.findMany({ select: { id: true, nombre: true, rol: true, ultimo_ingreso: true, activo: true, perfil: { select: { nombre: true } } } }),
     ultimoUsoPorUsuario(),
   ]);
   // Días sin usar la app (de toda la historia, no solo del período): lo último que hizo o su último ingreso.
@@ -37,9 +37,11 @@ export default async function ActividadPage({ searchParams }: { searchParams: Pr
   const personas = r.usuarios.filter((u) => u.id !== ID_SISTEMA);
   const sistema = r.usuarios.find((u) => u.id === ID_SISTEMA);
   const sinUso = usuarios.filter((u) => u.activo && !personas.some((p) => p.id === u.id));
-  const max = Math.max(1, ...personas.map((u) => u.total));
+  // Participación: qué parte de todo lo hecho en el período (registros + cambios de las personas) hizo cada uno.
+  const totalPersonas = Math.max(1, personas.reduce((t, u) => t + u.total, 0));
+  const perfilDe = new Map(usuarios.map((u) => [u.id, u.perfil?.nombre ?? null]));
   const card = "rounded-2xl border-2 border-ranch-marron/15 bg-white";
-  const fecha = (t: string | null) => (t ? new Date(t.length === 10 ? `${t}T12:00:00-05:00` : t).toLocaleDateString("es-CO", { timeZone: "America/Bogota", day: "2-digit", month: "short", year: "numeric" }) : "—");
+  const fecha = fechaAMD;
 
   return (
     <main className="mx-auto max-w-6xl p-4 sm:p-6">
@@ -62,25 +64,36 @@ export default async function ActividadPage({ searchParams }: { searchParams: Pr
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-ranch-marron/15 text-left text-xs uppercase text-ranch-marron/50">
-              <th className="px-3 py-2">#</th><th className="px-3 py-2">Usuario</th><th className="px-3 py-2 text-right">Registros</th><th className="px-3 py-2 text-right">Cambios</th>
+              <th className="px-3 py-2">#</th><th className="px-3 py-2">Usuario</th><th className="px-3 py-2">Perfil</th>
+              <th className="px-3 py-2" title="Qué parte de todo lo hecho en el período (registros + cambios) hizo cada uno">Participación</th><th className="px-3 py-2 text-right">Registros</th><th className="px-3 py-2 text-right">Cambios</th>
               <th className="px-3 py-2 text-right">Días activo</th><th className="px-3 py-2">En qué la usa</th><th className="px-3 py-2">Último ingreso</th><th className="px-3 py-2 text-right">Días sin usar</th>
             </tr>
           </thead>
           <tbody>
-            {!personas.length && <tr><td colSpan={8} className="px-3 py-6 text-center text-ranch-marron/50">Nadie registró nada en el período.</td></tr>}
+            {!personas.length && <tr><td colSpan={10} className="px-3 py-6 text-center text-ranch-marron/50">Nadie registró nada en el período.</td></tr>}
             {personas.map((u, i) => (
               <tr key={u.id} className="border-b border-ranch-marron/10 align-top">
                 <td className="px-3 py-2 font-bold text-ranch-marron/60">{i + 1}</td>
                 <td className="px-3 py-2">
                   <Link href={`/admin/actividad/trazabilidad?usuario=${u.id}`} className="font-bold text-ranch-marron hover:underline">{u.nombre}</Link>
-                  <span className="block text-xs text-ranch-marron/50">{u.rol}</span>
-                  <span className="mt-1 block h-1.5 rounded-full bg-ranch-dorado" style={{ width: `${Math.max(4, (u.total / max) * 100)}%` }} />
+                </td>
+                <td className="px-3 py-2 text-xs uppercase">
+                  {perfilDe.get(u.id) ?? "—"}
+                  <span className="block normal-case text-ranch-marron/50">nivel {u.rol}</span>
+                </td>
+                <td className="px-3 py-2">
+                  <span className="flex items-center gap-2">
+                    <span className="h-1.5 w-20 overflow-hidden rounded-full bg-ranch-marron/10">
+                      <span className="block h-full rounded-full bg-ranch-dorado" style={{ width: `${Math.max(2, (u.total / totalPersonas) * 100)}%` }} />
+                    </span>
+                    <span className="w-10 text-right text-xs tabular-nums text-ranch-marron/70">{Math.round((u.total / totalPersonas) * 100)}%</span>
+                  </span>
                 </td>
                 <td className="px-3 py-2 text-right tabular-nums font-semibold">{formatearMiles(u.registros)}</td>
                 <td className="px-3 py-2 text-right tabular-nums">{formatearMiles(u.cambios)}</td>
                 <td className="px-3 py-2 text-right tabular-nums">{u.diasActivos}</td>
                 <td className="px-3 py-2 text-xs text-ranch-marron/70">{u.porModulo.slice(0, 3).map((m) => `${m.modulo} (${formatearMiles(m.n)})`).join(" · ") || "Solo cambios"}</td>
-                <td className="px-3 py-2 text-xs">{fecha(u.ultimoIngreso)}</td>
+                <td className="whitespace-nowrap px-3 py-2 text-xs tabular-nums">{fecha(u.ultimoIngreso)}</td>
                 <td className={`px-3 py-2 text-right text-xs ${colorDias(sinUsar.get(u.id) ?? null)}`}>{textoDias(sinUsar.get(u.id) ?? null)}</td>
               </tr>
             ))}
@@ -93,7 +106,7 @@ export default async function ActividadPage({ searchParams }: { searchParams: Pr
       <div className={`${card} mb-5 grid gap-x-6 p-3 text-sm sm:grid-cols-2`}>
         {porDias.map((u) => (
           <div key={u.id} className="flex justify-between gap-2 border-b border-ranch-marron/10 py-1.5">
-            <span>{u.nombre} <span className="text-xs text-ranch-marron/50">· {u.rol}</span></span>
+            <span>{u.nombre} <span className="text-xs text-ranch-marron/50">· {u.perfil?.nombre ?? u.rol}</span></span>
             <span className={`whitespace-nowrap ${colorDias(sinUsar.get(u.id) ?? null)}`}>{textoDias(sinUsar.get(u.id) ?? null)}</span>
           </div>
         ))}
@@ -106,7 +119,7 @@ export default async function ActividadPage({ searchParams }: { searchParams: Pr
         </section>
         <section className={`${card} p-4`}>
           <h2 className="mb-3 font-bold text-ranch-marron">Actividad por día</h2>
-          <Barras datos={r.porDia.map((d) => ({ etiqueta: fecha(d.dia).slice(0, 6), valor: d.n }))} vacio="Sin actividad." formato="numero" />
+          <Barras datos={r.porDia.map((d) => ({ etiqueta: fecha(d.dia), valor: d.n }))} vacio="Sin actividad." formato="numero" />
         </section>
       </div>
 

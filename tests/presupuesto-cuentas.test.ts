@@ -13,6 +13,7 @@ describe("presupuesto por cuenta", () => {
     expect(cuentaDeRubro(["INSUMOS Y SUMINISTROS", "CAFETERÍA"], set)).toBe("ALIMENTO PERSONAL");
     expect(cuentaDeRubro(["GRANJA", "HERRAJES"], set)).toBe("HERRAJES"); // rubro nuevo con el nombre de la cuenta
     expect(cuentaDeRubro(["ACTIVIDADES Y SHOWS"], set)).toBeNull();
+    expect(cuentaDeRubro(["INSUMOS Y SUMINISTROS", "INSUMOS PISCINA"], new Set(["INSUMO PISCINA"]))).toBe("INSUMO PISCINA");
   });
 
   it("una fila por cuenta, juntas las que la app no separa, y al final lo que no está presupuestado", () => {
