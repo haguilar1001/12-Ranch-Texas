@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import FotosEvidencia from "@/components/FotosEvidencia";
 import { ETIQUETA_CATEGORIA, formatearCantidad } from "@/lib/granja/insumos";
 import { registrarFumigacion, anularFumigacion } from "../actions";
+import { fechaSemanaAMD } from "@/lib/tiempo";
 
 interface Insumo { id: string; nombre: string; unidad: string; categoria: string; existencia: number }
 interface Fum {
@@ -19,7 +20,7 @@ interface Props {
 const input = "w-full rounded-lg border border-ranch-marron/30 px-3 py-2 text-base sm:text-sm";
 const card = "rounded-2xl border-2 border-ranch-marron/15 bg-white";
 const PLAGAS = ["MOSCAS", "MOSQUITOS", "GARRAPATAS", "PULGAS", "ÁCAROS", "CUCARACHAS", "ROEDORES", "HORMIGAS"];
-const fechaCorta = (f: string) => new Date(`${f}T12:00:00-05:00`).toLocaleDateString("es-CO", { weekday: "short", day: "2-digit", month: "short", year: "numeric" });
+const fechaCorta = (f: string) => fechaSemanaAMD(f);
 // Primero los venenos de fumigación, luego desinfección y lo demás.
 const ORDEN: Record<string, number> = { fumigacion: 0, desinfeccion: 1, aseo: 2, medicamento: 3, insumo_medico: 4, otro: 5 };
 

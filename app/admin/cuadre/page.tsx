@@ -3,7 +3,7 @@ import Link from "next/link";
 import { obtenerSesion, tieneRol } from "@/lib/auth/sesion";
 import { cuadreDiario } from "@/lib/caja/cuadreDiario";
 import { formatearCOP } from "@/lib/dinero/cop";
-import { fechaBogota } from "@/lib/tiempo";
+import { fechaBogota, fechaAMD } from "@/lib/tiempo";
 import DiaNav from "./DiaNav";
 
 export const dynamic = "force-dynamic";
@@ -32,7 +32,7 @@ export default async function CuadreDiaPage({ searchParams }: { searchParams: Pr
       <style>{`@media print { .no-print { display:none !important } @page { margin: 12mm } }`}</style>
 
       <h1 className="mb-1 text-2xl font-black text-ranch-marron">Cuadre diario consolidado</h1>
-      <p className="mb-3 text-sm text-ranch-marron/60">Ventas y efectivo recaudado el {fecha}, por fecha de la venta (hora Bogotá).</p>
+      <p className="mb-3 text-sm text-ranch-marron/60">Ventas y efectivo recaudado el {fechaAMD(fecha)}, por fecha de la venta (hora Bogotá).</p>
 
       <DiaNav fecha={fecha} />
 

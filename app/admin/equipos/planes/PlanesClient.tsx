@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { crearPlan, editarPlan, cambiarEstadoPlan, type EntradaPlan } from "../mantenimiento/actions";
 import { formatearCOP, formatearMiles, parseCOP } from "@/lib/dinero/cop";
+import { fechaAMD } from "@/lib/tiempo";
 
 interface Plan {
   id: string; nombre: string; instrucciones: string; activo: boolean; alcance: string; categoria_id: string; equipo_id: string; aplicaA: string;
@@ -123,7 +124,7 @@ export default function PlanesClient({ planes, grupos, equipos }: { planes: Plan
                   <td className="py-2 pr-2 font-semibold">{p.nombre}{!p.activo && <span className="ml-1 text-xs font-normal">(inactivo)</span>}</td>
                   <td className="pr-2">{p.aplicaA}</td>
                   <td className="pr-2">{frecuenciaTxt(p)}<span className="block text-xs text-ranch-marron/40">avisa {p.aviso_dias} días antes</span></td>
-                  <td className="whitespace-nowrap pr-2">{p.proxima ? new Date(p.proxima).toLocaleDateString("es-CO", { timeZone: "America/Bogota", day: "numeric", month: "short" }) : "—"}<span className="block text-xs text-ranch-marron/40">{p.pendientes} orden(es) abiertas</span></td>
+                  <td className="whitespace-nowrap pr-2">{p.proxima ? fechaAMD(p.proxima) : "—"}<span className="block text-xs text-ranch-marron/40">{p.pendientes} orden(es) abiertas</span></td>
                   <td className="text-right tabular-nums">{p.costo_estimado ? formatearCOP(p.costo_estimado) : "—"}</td>
                   <td className="whitespace-nowrap text-right">
                     <button onClick={() => editar(p)} className="mr-1 rounded border border-ranch-marron/30 px-2 py-0.5 text-xs">Editar</button>

@@ -9,10 +9,10 @@ import { ETIQUETA_UNIDAD, type FilaJornales, type UnidadJornal } from "@/lib/jor
 import type { JornalVista, Jornalero } from "@/lib/jornales/jornales-bd";
 import FichaJornalero from "./FichaJornalero";
 import { formatearCOP, formatearMiles, parseCOP } from "@/lib/dinero/cop";
+import { fechaAMD } from "@/lib/tiempo";
 
 const DIAS = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
-const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
-const corta = (f: string) => `${Number(f.slice(8, 10))} ${MESES[Number(f.slice(5, 7)) - 1]}`;
+const corta = (f: string) => fechaAMD(f);
 const miles = (v: number) => (v ? (v / 1000).toLocaleString("es-CO") : "");
 
 interface Liq { id: string; estado: string; total: number; personas: number; jornales: number; pagadaEn: string | null; cuentaPago: string | null }

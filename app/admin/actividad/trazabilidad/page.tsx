@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { obtenerSesion, tieneRol } from "@/lib/auth/sesion";
-import { fechaBogota } from "@/lib/tiempo";
+import { fechaBogota, fechaHoraAMD } from "@/lib/tiempo";
 import { formatearMiles } from "@/lib/dinero/cop";
 import { resumenCambio } from "@/lib/reportes/actividad";
 
@@ -49,7 +49,7 @@ export default async function TrazabilidadAppPage({ searchParams }: {
     prisma.logAuditoria.findMany({ distinct: ["accion"], select: { accion: true }, orderBy: { accion: "asc" } }),
   ]);
   const nombre = new Map(usuarios.map((u) => [u.id, u.nombre]));
-  const hora = (d: Date) => d.toLocaleString("es-CO", { timeZone: "America/Bogota", day: "2-digit", month: "short", hour: "numeric", minute: "2-digit" });
+  const hora = (d: Date) => fechaHoraAMD(d);
   const input = "rounded-lg border border-ranch-marron/30 px-3 py-2 text-sm";
   const paginas = Math.ceil(total / POR_PAGINA);
   const enlace = (p: number) => `?${new URLSearchParams({ ...Object.fromEntries(Object.entries(q).filter(([, v]) => v) as [string, string][]), pagina: String(p) })}`;

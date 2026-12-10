@@ -7,6 +7,7 @@ import { formatearCantidad } from "@/lib/granja/insumos";
 import { ETIQUETA_ESTADO_TRATAMIENTO, diasDeTratamiento } from "@/lib/granja/tratamientos";
 import { agregarSeguimiento, finalizarTratamiento, anularTratamiento } from "../../tratamientos-actions";
 import LineasMedicamentos, { lineaVacia, type InsumoMed, type LineaMed } from "../LineasMedicamentos";
+import { fechaSemanaAMD } from "@/lib/tiempo";
 
 interface T {
   id: string; numero: string; fecha: string; estado: "en_curso" | "finalizado" | "anulado";
@@ -20,7 +21,7 @@ interface T {
 const input = "w-full rounded-lg border border-ranch-marron/30 px-3 py-2 text-base sm:text-sm";
 const boton = "rounded-lg bg-ranch-marron px-4 py-2 text-sm font-semibold text-ranch-crema disabled:opacity-50";
 const card = "rounded-2xl border-2 border-ranch-marron/15 bg-white print:border-0";
-const fechaLarga = (f: string) => new Date(`${f}T12:00:00-05:00`).toLocaleDateString("es-CO", { weekday: "short", day: "2-digit", month: "short", year: "numeric" });
+const fechaLarga = (f: string) => fechaSemanaAMD(f);
 
 export default function ReporteClient({ t, hoy, esSupervisor, insumos }: { t: T; hoy: string; esSupervisor: boolean; insumos: InsumoMed[] }) {
   const router = useRouter();

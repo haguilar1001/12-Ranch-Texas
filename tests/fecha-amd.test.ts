@@ -9,3 +9,25 @@ describe("fechaAMD", () => {
     expect(fechaAMD(null)).toBe("—");
   });
 });
+
+import { fechaHoraAMD, fechaSemanaAMD, formatearFechaCortaBogota, formatearFechaHoraBogota, formatearFechaHoraCortaBogota } from "../lib/tiempo";
+
+describe("fecha y hora AA/MM/DD", () => {
+  const d = new Date("2026-12-10T19:35:00Z"); // 14:35 en Bogotá
+  it("fechaHoraAMD", () => {
+    expect(fechaHoraAMD(d)).toBe("26/12/10 14:35");
+    expect(fechaHoraAMD("2026-12-10")).toBe("26/12/10");
+    expect(fechaHoraAMD(new Date("2026-12-11T03:05:00Z"))).toBe("26/12/10 22:05");
+    expect(fechaHoraAMD(null)).toBe("—");
+  });
+  it("fechaSemanaAMD", () => {
+    expect(fechaSemanaAMD("2026-12-10")).toBe("jue 26/12/10");
+    expect(fechaSemanaAMD(new Date("2026-12-11T03:00:00Z"))).toBe("jue 26/12/10");
+    expect(fechaSemanaAMD(undefined)).toBe("—");
+  });
+  it("funciones heredadas usan el nuevo formato", () => {
+    expect(formatearFechaHoraBogota(d)).toBe("26/12/10 14:35");
+    expect(formatearFechaHoraCortaBogota(d)).toBe("26/12/10 14:35");
+    expect(formatearFechaCortaBogota(d)).toBe("jue 26/12/10");
+  });
+});

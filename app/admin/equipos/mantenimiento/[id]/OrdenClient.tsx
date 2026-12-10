@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { iniciarOrden, cerrarOrden, cancelarOrden, reprogramarOrden, type RepuestoEntrada } from "../actions";
 import FotosEvidencia from "@/components/FotosEvidencia";
 import { formatearCOP, formatearMiles, parseCOP } from "@/lib/dinero/cop";
+import { fechaAMD } from "@/lib/tiempo";
 
 interface Orden {
   id: string; tipo: string; descripcion: string; estado: string; fechaProgramada: string | null; fechaInicio: string | null; fechaRealizada: string | null;
@@ -16,7 +17,7 @@ interface Orden {
 }
 interface Equipo { id: string; nombre: string; codigo: string | null; grupo: string; ubicacion: string | null; estado: string; usaHorometro: boolean; horometro: number | null; garantia: string | null }
 
-const fecha = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("es-CO", { timeZone: "America/Bogota", day: "numeric", month: "long", year: "numeric" }) : "—");
+const fecha = (iso: string | null) => (iso ? fechaAMD(iso) : "—");
 const ESTADO: Record<string, [string, string]> = {
   programado: ["Programada", "bg-amber-100 text-amber-800"], en_proceso: ["En proceso", "bg-blue-100 text-blue-800"],
   realizado: ["Realizada", "bg-green-100 text-green-800"], cancelado: ["Cancelada", "bg-ranch-marron/10 text-ranch-marron/60"],

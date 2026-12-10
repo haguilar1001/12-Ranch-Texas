@@ -7,6 +7,7 @@ import { guardarCliente, crearCuentaManual, anularCuenta, registrarAbono, anular
 import { EDADES, sumarDias, type Edad } from "@/lib/cxc/cxc";
 import type { CuentaVista } from "@/lib/cxc/cxc-bd";
 import { formatearCOP, formatearMiles, parseCOP } from "@/lib/dinero/cop";
+import { fechaAMD } from "@/lib/tiempo";
 
 interface ClienteFila { id: string; nombre: string; nit: string | null; tipo: string; plazo: number; activo: boolean; saldo: number; vencido: number; cuentas: number; aFavor: number; masVieja: string | null }
 interface Detalle {
@@ -75,7 +76,7 @@ export default function CarteraClient({ hoy, edadInicial, resumen, clientes, cue
             {porEdad.map((c) => (
               <tr key={c.id} className="border-t border-ranch-marron/10">
                 <td className="py-1"><Link href={`?cliente=${c.clienteId}`} className="font-semibold underline">{c.cliente}</Link><span className="block text-xs text-ranch-marron/60">N.° {c.numero} · {c.concepto}</span></td>
-                <td className="text-xs">vence {c.vence}{c.diasVencida > 0 && <span className="block text-red-700">hace {c.diasVencida} días</span>}</td>
+                <td className="text-xs">vence {fechaAMD(c.vence)}{c.diasVencida > 0 && <span className="block text-red-700">hace {c.diasVencida} días</span>}</td>
                 <td className="text-right font-bold">{formatearCOP(c.saldo)}</td>
               </tr>
             ))}
@@ -148,7 +149,7 @@ export default function CarteraClient({ hoy, edadInicial, resumen, clientes, cue
                 <table className="mb-4 w-full text-sm"><tbody>
                   {detalle.cuentas.map((c) => (
                     <tr key={c.id} className={`border-t border-ranch-marron/10 ${c.estado !== "pendiente" ? "text-ranch-marron/50" : ""}`}>
-                      <td className="py-1">N.° {c.numero} · {c.concepto}<span className="block text-xs">{ORIGEN[c.origen]} · {c.fecha} · vence {c.vence}{c.estado === "pendiente" && c.diasVencida > 0 && <b className="text-red-700"> · vencida {c.diasVencida} días</b>}</span></td>
+                      <td className="py-1">N.° {c.numero} · {c.concepto}<span className="block text-xs">{ORIGEN[c.origen]} · {fechaAMD(c.fecha)} · vence {fechaAMD(c.vence)}{c.estado === "pendiente" && c.diasVencida > 0 && <b className="text-red-700"> · vencida {c.diasVencida} días</b>}</span></td>
                       <td className="text-right text-xs">{formatearCOP(c.valor)}{c.abonado > 0 && <span className="block text-ranch-verde">abonado {formatearCOP(c.abonado)}</span>}</td>
                       <td className="text-right font-bold">{c.estado === "pagada" ? <span className="text-ranch-verde">Pagada</span> : formatearCOP(c.saldo)}</td>
                       <td className="w-36 text-right">{c.estado === "pendiente" && c.origen !== "taquilla" && anularBoton(c.id, "cuenta")}</td>

@@ -34,11 +34,10 @@ export default async function ActividadPage({ searchParams }: { searchParams: Pr
   const porDias = usuarios.filter((u) => u.activo).sort((a, b) => (sinUsar.get(b.id) ?? 99999) - (sinUsar.get(a.id) ?? 99999));
   const info = new Map<string, UsuarioInfo>(usuarios.map((u) => [u.id, { nombre: u.nombre, rol: u.rol, ultimo_ingreso: u.ultimo_ingreso?.toISOString() ?? null }]));
   const r = resumirActividad(filas, info);
-  const personas = r.usuarios.filter((u) => u.id !== ID_SISTEMA);
+  // Ordenados por días activo en el período (y, a igual días, por lo que hicieron).
+  const personas = r.usuarios.filter((u) => u.id !== ID_SISTEMA).sort((a, b) => b.diasActivos - a.diasActivos || b.total - a.total);
   const sistema = r.usuarios.find((u) => u.id === ID_SISTEMA);
   const sinUso = usuarios.filter((u) => u.activo && !personas.some((p) => p.id === u.id));
-  // Participación: qué parte de todo lo hecho en el período (registros + cambios de las personas) hizo cada uno.
-  const totalPersonas = Math.max(1, personas.reduce((t, u) => t + u.total, 0));
   const perfilDe = new Map(usuarios.map((u) => [u.id, u.perfil?.nombre ?? null]));
   const card = "rounded-2xl border-2 border-ranch-marron/15 bg-white";
   const fecha = fechaAMD;
@@ -64,30 +63,21 @@ export default async function ActividadPage({ searchParams }: { searchParams: Pr
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-ranch-marron/15 text-left text-xs uppercase text-ranch-marron/50">
-              <th className="px-3 py-2">#</th><th className="px-3 py-2">Usuario</th><th className="px-3 py-2">Perfil</th>
-              <th className="px-3 py-2" title="Qué parte de todo lo hecho en el período (registros + cambios) hizo cada uno">Participación</th><th className="px-3 py-2 text-right">Registros</th><th className="px-3 py-2 text-right">Cambios</th>
+              <th className="px-3 py-2">#</th><th className="px-3 py-2">Usuario</th><th className="px-3 py-2">Perfil</th><th className="px-3 py-2 text-right">Registros</th><th className="px-3 py-2 text-right">Cambios</th>
               <th className="px-3 py-2 text-right">Días activo</th><th className="px-3 py-2">En qué la usa</th><th className="px-3 py-2">Último ingreso</th><th className="px-3 py-2 text-right">Días sin usar</th>
             </tr>
           </thead>
           <tbody>
-            {!personas.length && <tr><td colSpan={10} className="px-3 py-6 text-center text-ranch-marron/50">Nadie registró nada en el período.</td></tr>}
+            {!personas.length && <tr><td colSpan={9} className="px-3 py-6 text-center text-ranch-marron/50">Nadie registró nada en el período.</td></tr>}
             {personas.map((u, i) => (
               <tr key={u.id} className="border-b border-ranch-marron/10 align-top">
                 <td className="px-3 py-2 font-bold text-ranch-marron/60">{i + 1}</td>
-                <td className="px-3 py-2">
+                <td className="whitespace-nowrap px-3 py-2">
                   <Link href={`/admin/actividad/trazabilidad?usuario=${u.id}`} className="font-bold text-ranch-marron hover:underline">{u.nombre}</Link>
                 </td>
-                <td className="px-3 py-2 text-xs uppercase">
+                <td className="whitespace-nowrap px-3 py-2 text-xs uppercase">
                   {perfilDe.get(u.id) ?? "—"}
                   <span className="block normal-case text-ranch-marron/50">nivel {u.rol}</span>
-                </td>
-                <td className="px-3 py-2">
-                  <span className="flex items-center gap-2">
-                    <span className="h-1.5 w-20 overflow-hidden rounded-full bg-ranch-marron/10">
-                      <span className="block h-full rounded-full bg-ranch-dorado" style={{ width: `${Math.max(2, (u.total / totalPersonas) * 100)}%` }} />
-                    </span>
-                    <span className="w-10 text-right text-xs tabular-nums text-ranch-marron/70">{Math.round((u.total / totalPersonas) * 100)}%</span>
-                  </span>
                 </td>
                 <td className="px-3 py-2 text-right tabular-nums font-semibold">{formatearMiles(u.registros)}</td>
                 <td className="px-3 py-2 text-right tabular-nums">{formatearMiles(u.cambios)}</td>

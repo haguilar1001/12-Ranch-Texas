@@ -1,5 +1,6 @@
 // Resumen de un reporte de falla para compartir por WhatsApp (imagen + texto).
 // La parte de datos es pura (testeable); el dibujo en canvas vive en el componente cliente.
+import { fechaSemanaAMD, horaBogota } from "@/lib/tiempo";
 
 export interface DatosResumenFalla {
   id: string;
@@ -28,9 +29,7 @@ export const PRIORIDAD_FALLA: Record<string, { label: string; color: string; emo
 export const numeroReporte = (id: string) => id.replace(/-/g, "").slice(0, 8).toUpperCase();
 
 export function fechaResumen(iso: string): string {
-  return new Date(iso).toLocaleString("es-CO", {
-    timeZone: "America/Bogota", weekday: "short", day: "2-digit", month: "short", year: "numeric", hour: "numeric", minute: "2-digit",
-  });
+  return `${fechaSemanaAMD(iso)} ${horaBogota(new Date(iso))}`;
 }
 
 /** Filas etiqueta/valor que van en la imagen (y en el texto). */

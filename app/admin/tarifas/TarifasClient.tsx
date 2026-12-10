@@ -9,6 +9,7 @@ import {
   crearMotivo, editarMotivo, cambiarEstadoMotivo,
   crearAutorizador, editarAutorizador, cambiarEstadoAutorizador,
 } from "./actions";
+import { fechaAMD } from "@/lib/tiempo";
 
 interface HistLinea { valor: number; desde: string; hasta: string | null; motivo: string }
 type Disponibilidad = "todos" | "semana" | "fin_semana_festivo";
@@ -468,7 +469,7 @@ export default function TarifasClient({
                           {t.historial.map((h, i) => (
                             <li key={i}>
                               <span className="font-semibold">{h.valor > 0 ? formatearCOP(h.valor) : "Gratis"}</span>{" "}
-                              <span className="text-ranch-marron/50">desde {h.desde}{h.hasta ? ` hasta ${h.hasta}` : " (vigente)"}</span>
+                              <span className="text-ranch-marron/50">desde {fechaAMD(h.desde)}{h.hasta ? ` hasta ${fechaAMD(h.hasta)}` : " (vigente)"}</span>
                               {h.motivo && <span className="text-ranch-marron/40"> · {h.motivo}</span>}
                             </li>
                           ))}

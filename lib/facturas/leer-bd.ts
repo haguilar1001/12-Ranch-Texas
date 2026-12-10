@@ -2,6 +2,7 @@ import { prisma, type Tx } from "@/lib/db";
 import { abrirZipFactura, leerXmlFactura, ErrorFactura } from "./xml";
 import { leerConIa } from "./ia";
 import { alimentoParecido, limpiarNit, normalizar, type FacturaLeida } from "./factura";
+import { fechaAMD } from "@/lib/tiempo";
 
 // Cargar una factura: abrirla (ZIP/XML exactos, o foto/PDF con IA), guardarla como soporte y
 // cruzarla con lo que ya conoce la app (proveedor por NIT, productos aprendidos, duplicados).
@@ -79,8 +80,8 @@ export async function registrarLectura(
     ]);
     const g = gastos.find((x) => numeroIgual(x.numero_factura, factura.numero));
     const c = compras.find((x) => numeroIgual(x.numero_factura, factura.numero));
-    if (c) duplicada = `La factura ${factura.numero} ya está registrada como compra de alimento del ${c.fecha_compra.toISOString().slice(0, 10)}.`;
-    else if (g) duplicada = `La factura ${factura.numero} ya está registrada como egreso del ${g.fecha_gasto.toISOString().slice(0, 10)}.`;
+    if (c) duplicada = `La factura ${factura.numero} ya está registrada como compra de alimento del ${fechaAMD(c.fecha_compra.toISOString().slice(0, 10))}.`;
+    else if (g) duplicada = `La factura ${factura.numero} ya está registrada como egreso del ${fechaAMD(g.fecha_gasto.toISOString().slice(0, 10))}.`;
   }
 
   const eqDe = new Map(equivalencias.map((e) => [e.descripcion, e]));

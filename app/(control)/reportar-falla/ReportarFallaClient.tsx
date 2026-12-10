@@ -6,6 +6,7 @@ import { editarFalla, reportarFalla } from "@/app/admin/equipos/mantenimiento/ac
 import FotosEvidencia from "@/components/FotosEvidencia";
 import ResumenFallaWhatsApp from "@/components/ResumenFallaWhatsApp";
 import type { DatosResumenFalla } from "@/lib/equipos/resumen-falla";
+import { fechaHoraAMD } from "@/lib/tiempo";
 
 interface EquipoOpcion { id: string; nombre: string; codigo: string | null; grupo: string; ubicacion: string | null; estado: string }
 interface Mio { id: string; equipo: string; codigo: string | null; grupo: string; ubicacion: string | null; descripcion: string; solucion: string | null; estado: string; prioridad: string; detenido: boolean; fotos: number; fotoIds: string[]; fecha: string }
@@ -151,7 +152,7 @@ export default function ReportarFallaClient({ equipos, mias, usuario }: { equipo
                   </div>
                 )}
                 <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-xs text-ranch-marron/40">{new Date(m.fecha).toLocaleString("es-CO", { timeZone: "America/Bogota", dateStyle: "short", timeStyle: "short" })}</p>
+                  <p className="text-xs text-ranch-marron/40">{fechaHoraAMD(m.fecha)}</p>
                   <div className="flex gap-3">
                     {(m.estado === "abierta" || m.estado === "en_atencion") && (
                       <button type="button" className="text-xs font-semibold text-ranch-marron underline"

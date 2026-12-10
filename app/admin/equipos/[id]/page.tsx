@@ -3,13 +3,13 @@ import { notFound, redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { obtenerSesion, tieneRol } from "@/lib/auth/sesion";
 import { formatearCOP, formatearMiles } from "@/lib/dinero/cop";
-import { fechaBogota } from "@/lib/tiempo";
+import { fechaBogota, fechaAMD } from "@/lib/tiempo";
 import HojaVidaAcciones from "./HojaVidaAcciones";
 import FotosEquipo from "./FotosEquipo";
 
 export const dynamic = "force-dynamic";
 
-const fecha = (d: Date | null | undefined) => (d ? d.toLocaleDateString("es-CO", { timeZone: "America/Bogota", day: "numeric", month: "short", year: "numeric" }) : "—");
+const fecha = (d: Date | null | undefined) => (d ? fechaAMD(d) : "—");
 const ESTADO: Record<string, string> = { operativo: "bg-green-100 text-green-800", en_mantenimiento: "bg-blue-100 text-blue-800", fuera_servicio: "bg-red-100 text-red-700", dado_de_baja: "bg-ranch-marron/10 text-ranch-marron/60" };
 const ESTADO_ORDEN: Record<string, string> = { programado: "Programada", en_proceso: "En proceso", realizado: "Realizada", cancelado: "Cancelada" };
 const ESTADO_FALLA: Record<string, string> = { abierta: "Abierta", en_atencion: "En reparación", resuelta: "Resuelta", descartada: "Descartada" };

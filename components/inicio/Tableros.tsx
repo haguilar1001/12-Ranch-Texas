@@ -4,12 +4,13 @@ import { formatearCOP, formatearMiles } from "@/lib/dinero/cop";
 import { formatearCantidad } from "@/lib/granja/insumos";
 import { BarrasAnioVsAnterior, BarrasH, BarraEstados } from "@/components/graficos";
 import { tableroTaquilla, tableroVentas, tableroEgresos, tableroEquipos, tableroGranja } from "@/lib/inicio-tableros";
+import { fechaAMD } from "@/lib/tiempo";
 
 // Pestañas del Inicio (server components). Cada una trae sus datos.
 
 const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
 const card = "min-w-0 rounded-2xl border-2 border-ranch-marron/15 bg-white p-4 shadow-sm";
-const fechaCorta = (f: string) => new Date(`${f}T12:00:00-05:00`).toLocaleDateString("es-CO", { day: "2-digit", month: "short" });
+const fechaCorta = (f: string) => fechaAMD(f);
 
 function Kpi({ titulo, valor, sub, alerta }: { titulo: string; valor: string; sub?: ReactNode; alerta?: boolean }) {
   return (

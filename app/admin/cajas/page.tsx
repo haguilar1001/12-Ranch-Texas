@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { obtenerSesion, tieneRol } from "@/lib/auth/sesion";
 import { estadoDeCajas, tiempoAbierto, type CajaEnEstado } from "@/lib/caja/estado";
-import { fechaBogota, formatearFechaHoraBogota } from "@/lib/tiempo";
+import { fechaBogota, fechaSemanaAMD, formatearFechaHoraBogota } from "@/lib/tiempo";
 import { formatearCOP, formatearMiles } from "@/lib/dinero/cop";
 
 export const dynamic = "force-dynamic";
@@ -13,9 +13,7 @@ function soloHora(d: Date): string {
 }
 
 function fechaLarga(iso: string): string {
-  return new Intl.DateTimeFormat("es-CO", {
-    timeZone: "America/Bogota", weekday: "long", day: "numeric", month: "long", year: "numeric",
-  }).format(new Date(`${iso}T12:00:00-05:00`));
+  return fechaSemanaAMD(iso);
 }
 
 function Kpi({ label, valor, sub, alerta }: { label: string; valor: string; sub?: string; alerta?: boolean }) {

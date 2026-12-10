@@ -6,7 +6,7 @@ import { datosInicio } from "@/lib/inicio";
 import { catalogoOpciones } from "@/lib/menu";
 import { variacionPct } from "@/lib/reportes/util";
 import { formatearCOP, formatearMiles } from "@/lib/dinero/cop";
-import { fechaBogota } from "@/lib/tiempo";
+import { fechaBogota, fechaSemanaAMD } from "@/lib/tiempo";
 import AppShell from "@/components/AppShell";
 import { BarrasAnioVsAnterior, BarrasDiarias, ResultadoMensual, BarrasH, Medidor, BarraEstados, millones } from "@/components/graficos";
 import { TableroTaquilla, TableroVentas, TableroEgresos, TableroEquipos, TableroGranja } from "@/components/inicio/Tableros";
@@ -123,7 +123,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
     <header className="mb-3">
       <h1 className="text-2xl font-black text-ranch-marron sm:text-3xl">Hola, {s.nombre.split(" ")[0]}</h1>
       <p className="text-sm text-ranch-marron/60">
-        {new Date().toLocaleDateString("es-CO", { timeZone: "America/Bogota", weekday: "long", day: "numeric", month: "long", year: "numeric" })} · así va el parque
+        {fechaSemanaAMD(new Date())} · así va el parque
       </p>
     </header>
   );
@@ -171,7 +171,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
           <div>
             <h1 className="text-2xl font-black text-ranch-marron sm:text-3xl">Hola, {s.nombre.split(" ")[0]}</h1>
             <p className="text-sm text-ranch-marron/60">
-              {new Date().toLocaleDateString("es-CO", { timeZone: "America/Bogota", weekday: "long", day: "numeric", month: "long", year: "numeric" })} · así va el parque
+              {fechaSemanaAMD(new Date())} · así va el parque
             </p>
           </div>
           {atajos.length > 0 && (

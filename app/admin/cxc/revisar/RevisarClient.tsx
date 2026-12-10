@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { pasarACredito } from "../actions";
 import { formatearCOP } from "@/lib/dinero/cop";
+import { fechaAMD } from "@/lib/tiempo";
 
 interface Venta { pagoId: string; ventaId: string; numero: number; fecha: string; monto: number; cliente: string | null; nit: string | null; asistentes: number; yaEnCartera: boolean }
 
@@ -46,7 +47,7 @@ export default function RevisarClient({ medio, ventas }: { medio: string; ventas
             {ventas.map((v) => (
               <Fragment key={v.pagoId}>
                 <tr className="border-t border-ranch-marron/10">
-                  <td className="py-1.5">{v.fecha}</td>
+                  <td className="py-1.5">{fechaAMD(v.fecha)}</td>
                   <td>N.° {v.numero}</td>
                   <td>{v.cliente ?? <span className="text-ranch-marron/40">sin nombre</span>}{v.nit && <span className="block text-xs text-ranch-marron/50">NIT {v.nit}</span>}</td>
                   <td className="text-right">{v.asistentes.toLocaleString("es-CO")}</td>

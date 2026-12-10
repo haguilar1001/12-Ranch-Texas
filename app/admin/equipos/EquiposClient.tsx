@@ -12,6 +12,7 @@ import {
   type EntradaEquipo, type ResultadoCarga,
 } from "./actions";
 import MenuAcciones from "@/components/MenuAcciones";
+import { fechaAMD } from "@/lib/tiempo";
 
 /** Minúsculas y sin tildes, para que "platica" encuentre "PLÁSTICA". */
 const sinTildes = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
@@ -572,7 +573,7 @@ function FilaEquipo({
               <ul className="space-y-1 text-sm text-ranch-marron/75">
                 {propios.map((m) => (
                   <li key={m.id} className={m.anulado ? "line-through opacity-60" : ""}>
-                    <span className="text-ranch-marron/50">{m.fecha}</span> · <strong>{m.etiqueta}</strong> ({formatearMiles(m.cantidad)})
+                    <span className="text-ranch-marron/50">{fechaAMD(m.fecha)}</span> · <strong>{m.etiqueta}</strong> ({formatearMiles(m.cantidad)})
                     {(m.origen || m.destino) && <> · {m.origen ?? "—"} → {m.destino ?? "—"}</>}
                     {m.motivo && <span className="text-ranch-marron/50"> · {m.motivo}</span>}
                   </li>
@@ -718,7 +719,7 @@ function Novedades({
               const signo = ef === "entrada" ? "+" : ef === "salida" ? "−" : ef === "ajuste" ? "=" : "↔";
               return (
                 <tr key={m.id} className={`border-t border-ranch-marron/10 align-top ${m.anulado ? "opacity-50" : ""}`}>
-                  <td className="whitespace-nowrap px-3 py-2 text-ranch-marron/70">{m.fecha}</td>
+                  <td className="whitespace-nowrap px-3 py-2 text-ranch-marron/70">{fechaAMD(m.fecha)}</td>
                   <td className="px-3 py-2 font-semibold text-ranch-marron">{m.equipo}{m.codigo && <span className="block font-mono text-xs font-normal text-ranch-marron/50">{m.codigo}</span>}</td>
                   <td className="px-3 py-2 text-ranch-marron/80">
                     {m.etiqueta}

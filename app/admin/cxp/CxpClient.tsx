@@ -7,6 +7,7 @@ import { pagarFactura, anularPago, programarPago, cambiarVencimiento } from "./a
 import { TRAMOS, diasEntre, type Tramo } from "@/lib/cxp/cxp";
 import type { FacturaPorPagar } from "@/lib/cxp/cxp-bd";
 import { formatearCOP, formatearMiles, parseCOP } from "@/lib/dinero/cop";
+import { fechaAMD } from "@/lib/tiempo";
 
 interface Cuenta { id: string; nombre: string; saldo: number; fechaInicial: string }
 type Accion = { id: string; tipo: "pagar" | "programar" | "vence" | "historial" };
@@ -104,7 +105,7 @@ export default function CxpClient({
               <tbody>
                 {x.pagos.map((p) => (
                   <tr key={p.id} className={p.anulado ? "text-ranch-marron/40 line-through" : ""}>
-                    <td className="py-0.5">{p.fecha}</td><td>{p.cuenta}</td><td>{p.referencia ?? ""}</td><td className="text-right">{formatearCOP(p.valor)}</td>
+                    <td className="py-0.5">{fechaAMD(p.fecha)}</td><td>{p.cuenta}</td><td>{p.referencia ?? ""}</td><td className="text-right">{formatearCOP(p.valor)}</td>
                     <td className="text-right no-underline">
                       {!p.anulado && (
                         <span className="inline-flex gap-1">
@@ -130,9 +131,9 @@ export default function CxpClient({
           <b>{x.proveedor}</b>
           <span className="block text-xs text-ranch-marron/60">{x.numero ? `Factura ${x.numero} · ` : ""}{x.descripcion}</span>
         </td>
-        <td className="whitespace-nowrap text-xs">{x.fecha}</td>
+        <td className="whitespace-nowrap text-xs">{fechaAMD(x.fecha)}</td>
         <td className={`whitespace-nowrap text-xs font-semibold ${x.tramo === "vencida" ? "text-red-700" : x.tramo === "hoy" ? "text-amber-700" : "text-ranch-marron/70"}`}>
-          {x.vence}<span className="block font-normal">{venceTexto(x.vence, hoy)}</span>
+          {fechaAMD(x.vence)}<span className="block font-normal">{venceTexto(x.vence, hoy)}</span>
         </td>
         <td className="whitespace-nowrap text-right text-xs">{formatearCOP(x.total)}{x.pagado > 0 && <span className="block text-ranch-verde">abonado {formatearCOP(x.pagado)}</span>}</td>
         <td className="whitespace-nowrap text-right font-bold">{formatearCOP(x.saldo)}</td>
@@ -212,7 +213,7 @@ export default function CxpClient({
           {porFecha.map(([fecha, xs]) => (
             <section key={fecha} className="overflow-x-auto rounded-2xl border-2 border-ranch-marron/15 bg-white p-3">
               <h2 className={`mb-1 font-bold ${fecha < hoy ? "text-red-700" : "text-ranch-marron"}`}>
-                📅 {fecha} {fecha < hoy ? "· atrasado" : fecha === hoy ? "· hoy" : ""} <span className="float-right">{formatearCOP(xs.reduce((t, x) => t + x.saldo, 0))}</span>
+                📅 {fechaAMD(fecha)} {fecha < hoy ? "· atrasado" : fecha === hoy ? "· hoy" : ""} <span className="float-right">{formatearCOP(xs.reduce((t, x) => t + x.saldo, 0))}</span>
               </h2>
               <table className="w-full text-sm">{cabeza}<tbody>{xs.map((x) => fila(x))}</tbody></table>
             </section>

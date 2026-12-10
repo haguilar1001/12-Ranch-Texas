@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { anularVentaOtra, registrarVentaOtra } from "./actions";
 import FormularioFiltros from "../reportes/FormularioFiltros";
 import { formatearCOP, formatearMiles, parseCOP } from "@/lib/dinero/cop";
+import { fechaAMD } from "@/lib/tiempo";
 
 interface FilaVentaOtra {
   id: string; fecha: string; linea: string; valor: number; descripcion: string;
@@ -115,7 +116,7 @@ export default function VentasOtrasClient({
             <tbody>
               {ventas.map((v) => (
                 <tr key={v.id} className={`border-t border-ranch-marron/10 ${v.estado === "anulada" ? "text-ranch-marron/40 line-through" : ""}`}>
-                  <td className="py-1">{v.fecha}</td>
+                  <td className="py-1">{fechaAMD(v.fecha)}</td>
                   <td>{v.linea}</td>
                   <td>
                     {v.descripcion}

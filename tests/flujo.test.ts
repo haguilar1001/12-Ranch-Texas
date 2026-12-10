@@ -4,7 +4,7 @@ import { semanasDelMes, semanasProyeccion, agrupar, totalPorSemana, proyectar, a
 describe("flujo de caja", () => {
   it("parte el mes en semanas de lunes a domingo, recortadas al mes", () => {
     const s = semanasDelMes("2026-11"); // 1-nov es domingo
-    expect(s[0]).toEqual({ desde: "2026-11-01", hasta: "2026-11-01", label: "1 nov" });
+    expect(s[0]).toEqual({ desde: "2026-11-01", hasta: "2026-11-01", label: "26/11/01" });
     expect(s[1]).toMatchObject({ desde: "2026-11-02", hasta: "2026-11-08" });
     expect(s.at(-1)).toMatchObject({ desde: "2026-11-30", hasta: "2026-11-30" });
     expect(s).toHaveLength(6);

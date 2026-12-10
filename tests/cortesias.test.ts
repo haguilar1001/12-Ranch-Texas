@@ -143,7 +143,7 @@ describe("período del informe de cortesías", () => {
     const r = rangoDe({ fecha: "2026-09-13" }, HOY);
     expect(r.inicio.toISOString()).toBe("2026-09-13T05:00:00.000Z");
     expect(r.fin.toISOString()).toBe("2026-09-14T05:00:00.000Z");
-    expect(r.etiqueta).toBe("13 de septiembre de 2026");
+    expect(r.etiqueta).toBe("26/09/13");
     expect(r.clave).toBe("2026-09-13");
     expect(r.fecha).toBe("2026-09-13");
   });
@@ -152,7 +152,7 @@ describe("período del informe de cortesías", () => {
   // haya quedado en la URL de antes.
   it("la fecha manda sobre el mes que venga en la URL", () => {
     const r = rangoDe({ fecha: "2026-03-05", anio: 2026, mes: 9 }, HOY);
-    expect(r.etiqueta).toBe("5 de marzo de 2026");
+    expect(r.etiqueta).toBe("26/03/05");
   });
 
   it("diciembre cierra en enero del año siguiente", () => {
@@ -217,7 +217,7 @@ describe("compatibilidad con el filtro viejo de día", () => {
 
   it("entiende el parámetro viejo `dia`", () => {
     const r = rangoDe({ anio: 2026, mes: 9, dia: 13 }, HOY);
-    expect(r.etiqueta).toBe("13 de septiembre de 2026");
+    expect(r.etiqueta).toBe("26/09/13");
     expect(r.fecha).toBe("2026-09-13");
     expect(r.inicio.toISOString()).toBe("2026-09-13T05:00:00.000Z");
   });

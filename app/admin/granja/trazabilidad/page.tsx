@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { obtenerSesion, puedeOperarGranja } from "@/lib/auth/sesion";
-import { fechaBogota } from "@/lib/tiempo";
+import { fechaBogota, fechaSemanaAMD } from "@/lib/tiempo";
 import { formatearCOP } from "@/lib/dinero/cop";
 import { formatearCantidad } from "@/lib/granja/insumos";
 import { trazabilidad, esHuevos, huevosDe, ETIQUETA_MOV_PRODUCTO, type TipoMovProducto } from "@/lib/granja/produccion";
@@ -48,7 +48,7 @@ export default async function TrazabilidadPage({ searchParams }: { searchParams:
   const q2 = (n: number) => (n ? cant(n) : "—");
   const card = "rounded-2xl border-2 border-ranch-marron/15 bg-white";
   const input = "rounded-lg border border-ranch-marron/30 px-3 py-2 text-sm";
-  const fechaCorta = (f: string) => new Date(`${f}T12:00:00-05:00`).toLocaleDateString("es-CO", { weekday: "short", day: "2-digit", month: "short" });
+  const fechaCorta = (f: string) => fechaSemanaAMD(f);
   const kpis: [string, number, string?][] = [
     ["Saldo al inicio", t.inicial],
     ["Producido", t.totales.produccion],

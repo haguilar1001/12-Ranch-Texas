@@ -6,6 +6,7 @@ import FotosEvidencia from "@/components/FotosEvidencia";
 import { ETIQUETA_ESTADO_TRATAMIENTO, diasDeTratamiento } from "@/lib/granja/tratamientos";
 import { registrarTratamiento } from "../tratamientos-actions";
 import LineasMedicamentos, { lineaVacia, type InsumoMed, type LineaMed } from "./LineasMedicamentos";
+import { fechaAMD } from "@/lib/tiempo";
 
 interface Animal { id: string; nombre: string; codigo: string | null; cantidad: number; estado: string; categoria: string }
 interface Trat {
@@ -16,7 +17,7 @@ interface Props { hoy: string; animales: Animal[]; empleados: { id: string; nomb
 
 const input = "w-full rounded-lg border border-ranch-marron/30 px-3 py-2 text-base sm:text-sm";
 const card = "rounded-2xl border-2 border-ranch-marron/15 bg-white";
-const fechaCorta = (f: string) => new Date(`${f}T12:00:00-05:00`).toLocaleDateString("es-CO", { day: "2-digit", month: "short", year: "numeric" });
+const fechaCorta = (f: string) => fechaAMD(f);
 const COLOR = { en_curso: "bg-amber-100 text-amber-800", finalizado: "bg-green-100 text-green-800", anulado: "bg-ranch-marron/10 text-ranch-marron/50" };
 
 export default function TratamientosClient(p: Props) {

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { guardarGastosRapidos, anularGastoRapido } from "./actions";
 import { formatearCOP, formatearMiles, parseCOP } from "@/lib/dinero/cop";
+import { fechaAMD } from "@/lib/tiempo";
 
 interface Fila { fecha: string; tercero: string; rubro: string; descripcion: string; valor: string; areaId: string }
 interface Cuenta { id: string; nombre: string; tipo: string; fechaInicial: string }
@@ -121,7 +122,7 @@ export default function RapidoClient({ hoy, fecha, rubros, proveedores, sugerido
       </div>
 
       <section className="rounded-2xl border-2 border-ranch-marron/15 bg-white p-4">
-        <h2 className="mb-2 font-bold text-ranch-marron">Gastos rápidos del {fecha} · {formatearCOP(totalDia)}</h2>
+        <h2 className="mb-2 font-bold text-ranch-marron">Gastos rápidos del {fechaAMD(fecha)} · {formatearCOP(totalDia)}</h2>
         <table className="w-full text-sm">
           <tbody>
             {delDia.map((g) => (

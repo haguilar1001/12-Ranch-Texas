@@ -5,7 +5,7 @@ import { prisma } from "@/lib/db";
 import { obtenerSesion, tieneRol } from "@/lib/auth/sesion";
 import { registrarAuditoria } from "@/lib/audit";
 import { totalGasto } from "@/lib/gastos/calculo";
-import { fechaBogota } from "@/lib/tiempo";
+import { fechaBogota, fechaAMD } from "@/lib/tiempo";
 import { registrarPagoTx } from "@/lib/cxp/pagar-bd";
 
 export interface ResultadoGasto {
@@ -71,7 +71,7 @@ export async function crearGasto(e: EntradaGasto): Promise<ResultadoGasto> {
   if (e.cuenta_pago_id && e.estado === "pagado") {
     if (!cuenta?.activo) return { ok: false, error: "La cuenta de pago no existe o está inactiva." };
     if (e.fecha_gasto > fechaBogota()) return { ok: false, error: "Una factura pagada no puede tener fecha futura." };
-    if (e.fecha_gasto < cuenta.fecha_inicial.toISOString().slice(0, 10)) return { ok: false, error: `La cuenta ${cuenta.nombre} lleva saldo desde el ${cuenta.fecha_inicial.toISOString().slice(0, 10)}.` };
+    if (e.fecha_gasto < cuenta.fecha_inicial.toISOString().slice(0, 10)) return { ok: false, error: `La cuenta ${cuenta.nombre} lleva saldo desde el ${fechaAMD(cuenta.fecha_inicial.toISOString().slice(0, 10))}.` };
   }
 
   let proveedor_id: string | null = null;

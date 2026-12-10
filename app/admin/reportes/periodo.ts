@@ -1,4 +1,5 @@
 // Qué período está mirando un informe: un mes completo o un día.
+import { fechaAMD } from "@/lib/tiempo";
 //
 // Vive aparte porque lo usan VARIOS sitios: las pantallas de ventas, cortesías y
 // dashboard, y las rutas que bajan su Excel. Si cada una interpretara los parámetros
@@ -92,7 +93,7 @@ export function rangoDe(
           fecha: `${anio}-${dosDigitos(mes)}-${dosDigitos(dia)}`,
           inicio,
           fin: new Date(inicio.getTime() + 24 * 3600_000),
-          etiqueta: `${dia} de ${MESES[mes - 1]} de ${anio}`,
+          etiqueta: fechaAMD(`${anio}-${dosDigitos(mes)}-${dosDigitos(dia)}`),
           clave: `${anio}-${dosDigitos(mes)}-${dosDigitos(dia)}`,
         };
       }

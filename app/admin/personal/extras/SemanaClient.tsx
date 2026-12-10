@@ -6,10 +6,10 @@ import { useRouter } from "next/navigation";
 import { cerrarSemana, pagarSemana, anularLiquidacion } from "./actions";
 import { sumarDias, type FilaLiquidacion } from "@/lib/extras/extras";
 import { formatearCOP } from "@/lib/dinero/cop";
+import { fechaAMD } from "@/lib/tiempo";
 
 const DIAS = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
-const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
-const corta = (f: string) => `${Number(f.slice(8, 10))} ${MESES[Number(f.slice(5, 7)) - 1]}`;
+const corta = (f: string) => fechaAMD(f);
 const miles = (v: number) => (v ? (v / 1000).toLocaleString("es-CO") : "");
 
 interface Liq { id: string; estado: string; total: number; personas: number; jornadas: number; numeroP3: number | null; numeroL15: number | null; pagadaEn: string | null; gastoId: string | null; cuentaPago: string | null; origen: string | null }
@@ -63,7 +63,7 @@ export default function SemanaClient({ hoy, lunes, dias, calc, liquidacion, sinL
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <Link href={`?semana=${sumarDias(lunes, -7)}`} className="rounded border bg-white px-2 py-1">‹</Link>
-        <span className="text-lg font-bold text-ranch-marron">Semana del {corta(lunes)} al {corta(domingo)} {domingo.slice(0, 4)}</span>
+        <span className="text-lg font-bold text-ranch-marron">Semana del {corta(lunes)} al {corta(domingo)}</span>
         <Link href={`?semana=${sumarDias(lunes, 7)}`} className="rounded border bg-white px-2 py-1">›</Link>
         <span className={`rounded-full px-3 py-1 text-xs font-bold uppercase ${colorEstado(estado)}`}>{estado}</span>
       </div>

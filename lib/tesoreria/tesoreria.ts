@@ -1,4 +1,5 @@
 // Tesorería: cuentas donde está la plata del parque fuera de las taquillas y sus movimientos.
+import { fechaAMD } from "@/lib/tiempo";
 // Esta parte es PURA (sin base de datos) para poder probarla. Ver modelo CuentaTesoreria.
 //
 // Reglas:
@@ -100,7 +101,7 @@ export function validarTraslado(e: EntradaTraslado, hoy: string, fechasIniciales
 function validarFecha(fecha: string, hoy: string, fechaInicial: string): string | null {
   if (!FECHA.test(fecha ?? "")) return "Fecha inválida.";
   if (fecha > hoy) return "La fecha no puede ser futura.";
-  if (fecha < fechaInicial) return `La cuenta lleva saldo desde el ${fechaInicial}: la fecha no puede ser anterior.`;
+  if (fecha < fechaInicial) return `La cuenta lleva saldo desde el ${fechaAMD(fechaInicial)}: la fecha no puede ser anterior.`;
   return null;
 }
 

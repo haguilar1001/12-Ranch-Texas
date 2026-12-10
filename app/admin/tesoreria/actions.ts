@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
 import { obtenerSesion, tieneRol } from "@/lib/auth/sesion";
 import { registrarAuditoria } from "@/lib/audit";
-import { fechaBogota } from "@/lib/tiempo";
+import { fechaBogota, fechaAMD } from "@/lib/tiempo";
 import {
   validarCuenta, validarMovimiento, validarTraslado, recepcionVenta,
   type EntradaCuenta, type EntradaMovimiento, type EntradaTraslado,
@@ -39,7 +39,7 @@ export async function guardarCuenta(id: string | null, e: EntradaCuenta): Promis
     const antes = await prisma.cuentaTesoreria.findUnique({ where: { id } });
     if (!antes) return { ok: false, error: "La cuenta no existe." };
     const previo = await prisma.movimientoTesoreria.findFirst({ where: { cuenta_id: id, anulado: false, fecha: { lt: data.fecha_inicial } } });
-    if (previo) return { ok: false, error: `Hay movimientos antes del ${d.fechaInicial}: la fecha del saldo inicial no puede ser posterior a ellos.` };
+    if (previo) return { ok: false, error: `Hay movimientos antes del ${fechaAMD(d.fechaInicial)}: la fecha del saldo inicial no puede ser posterior a ellos.` };
     await prisma.cuentaTesoreria.update({ where: { id }, data: { ...data, actualizado_por: s.id } });
     await registrarAuditoria({
       usuario_id: s.id, entidad: "cuenta_tesoreria", entidad_id: id, accion: "editar",

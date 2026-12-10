@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { guardarContrato, generarCuotas } from "../actions";
 import { formatearCOP, formatearMiles, parseCOP } from "@/lib/dinero/cop";
+import { fechaAMD } from "@/lib/tiempo";
 
 interface Contrato { id: string; clienteId: string; cliente: string; descripcion: string; cuota: number; diaCobro: number; desde: string; hasta: string | null; activo: boolean; pendientes: number; debe: number }
 
@@ -73,7 +74,7 @@ export default function ArriendosClient({ hoy, clientes, contratos, manuales }: 
           <tbody>
             {contratos.map((c) => (
               <tr key={c.id} className={`border-t border-ranch-marron/10 ${c.activo ? "" : "text-ranch-marron/40"}`}>
-                <td className="py-1"><b>{c.cliente}</b><span className="block text-xs">{c.descripcion} · desde {c.desde}{c.hasta ? ` hasta ${c.hasta}` : ""}</span></td>
+                <td className="py-1"><b>{c.cliente}</b><span className="block text-xs">{c.descripcion} · desde {fechaAMD(c.desde)}{c.hasta ? ` hasta ${fechaAMD(c.hasta)}` : ""}</span></td>
                 <td className="text-right">{formatearCOP(c.cuota)}</td>
                 <td className="text-xs">día {c.diaCobro}{c.pendientes > 0 && <span className="block text-amber-800">{c.pendientes} por generar</span>}</td>
                 <td className="text-right font-semibold">{formatearCOP(c.debe)}</td>

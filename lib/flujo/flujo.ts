@@ -7,10 +7,11 @@
 //    gastos y devoluciones de la caja de taquilla.
 //  · Los recaudos y traslados entre cajas no son flujo: no se cuentan.
 
+import { fechaAMD } from "../tiempo";
+
 export interface Semana { desde: string; hasta: string; label: string }
 
-const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
-const corta = (f: string) => `${Number(f.slice(8, 10))} ${MESES[Number(f.slice(5, 7)) - 1]}`;
+const corta = (f: string) => fechaAMD(f);
 const sumarDias = (f: string, n: number) => { const d = new Date(`${f}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const diaSemana = (f: string) => { const d = new Date(`${f}T00:00:00Z`).getUTCDay(); return d === 0 ? 7 : d; };
 
@@ -24,7 +25,7 @@ export function semanasDelMes(mes: string): Semana[] {
   while (desde <= ultimo) {
     const fin = sumarDias(desde, 7 - diaSemana(desde));
     const hasta = fin > ultimo ? ultimo : fin;
-    out.push({ desde, hasta, label: desde === hasta ? corta(desde) : `${corta(desde)}–${Number(hasta.slice(8, 10))}` });
+    out.push({ desde, hasta, label: desde === hasta ? corta(desde) : `${corta(desde)}–${corta(hasta)}` });
     desde = sumarDias(hasta, 1);
   }
   return out;

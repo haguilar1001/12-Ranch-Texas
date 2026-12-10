@@ -9,6 +9,7 @@ import { calcularRetencion, tarifaTexto, vencimientoSegun, diasCredito } from "@
 import { formatearCOP, formatearMiles, parseCOP } from "@/lib/dinero/cop";
 import CargarFactura from "@/components/CargarFactura";
 import type { ResultadoLectura } from "@/lib/facturas/leer-bd";
+import { fechaAMD } from "@/lib/tiempo";
 
 interface GastoFila {
   id: string; fecha: string; rubro: string; proveedor: string; descripcion: string; total: number; estado: string;
@@ -102,7 +103,7 @@ export default function GastosClient({
     const r = await crearGasto(entrada);
     setEnviando(false);
     if (r.ok) {
-      setMsg({ ok: true, t: f.estado === "pagado" ? "Factura registrada y pagada." : `Factura registrada: vence el ${vence}.` });
+      setMsg({ ok: true, t: f.estado === "pagado" ? "Factura registrada y pagada." : `Factura registrada: vence el ${fechaAMD(vence)}.` });
       setF((p) => ({ ...inicial, fecha_gasto: p.fecha_gasto, estado: p.estado, cuenta_id: p.cuenta_id }));
       setManual({ rf: false, ica: false, vence: false });
       setCargaKey((k) => k + 1);
@@ -237,7 +238,7 @@ export default function GastosClient({
             <tbody>
               {gastos.map((g) => (
                 <tr key={g.id} className="border-t border-ranch-marron/10 align-top">
-                  <td className="whitespace-nowrap py-1 pr-3 tabular-nums">{g.fecha}</td>
+                  <td className="whitespace-nowrap py-1 pr-3 tabular-nums">{fechaAMD(g.fecha)}</td>
                   <td className="py-1 pr-3">{g.rubro}</td>
                   <td className="py-1 pr-3">{g.proveedor}</td>
                   <td className="py-1 pr-3 text-ranch-marron/70">{g.area ?? "—"}</td>

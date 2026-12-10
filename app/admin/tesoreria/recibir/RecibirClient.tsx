@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { recibirRecaudos, recibirVentaElectronica } from "../actions";
 import type { RecaudoPendiente, VentaPendiente } from "@/lib/tesoreria/tesoreria-bd";
 import { formatearCOP, formatearMiles, parseCOP } from "@/lib/dinero/cop";
+import { fechaAMD } from "@/lib/tiempo";
 
 export default function RecibirClient({ hoy, cajas, recaudos, ventas }: { hoy: string; cajas: { id: string; nombre: string }[]; recaudos: RecaudoPendiente[]; ventas: VentaPendiente[] }) {
   const router = useRouter();
@@ -66,7 +67,7 @@ export default function RecibirClient({ hoy, cajas, recaudos, ventas }: { hoy: s
               {recaudos.map((r) => (
                 <tr key={r.id} onClick={() => alternar(r.id)} className={`cursor-pointer border-t border-ranch-marron/10 ${sel.has(r.id) ? "bg-ranch-dorado/15" : "hover:bg-ranch-crema/40"}`}>
                   <td><input type="checkbox" readOnly checked={sel.has(r.id)} /></td>
-                  <td className="whitespace-nowrap py-1.5">{r.fecha}</td>
+                  <td className="whitespace-nowrap py-1.5">{fechaAMD(r.fecha)}</td>
                   <td>{r.caja}{r.numero ? <span className="text-xs text-ranch-marron/50"> · N.° {r.numero}</span> : null}</td>
                   <td>{r.tercero ?? "—"}</td>
                   <td className="text-xs text-ranch-marron/70">{r.concepto}</td>
@@ -90,7 +91,7 @@ export default function RecibirClient({ hoy, cajas, recaudos, ventas }: { hoy: s
               const cambiar = (k: "valor" | "fecha", x: string) => setLlego((p) => ({ ...p, [clave(v)]: { valor: p[clave(v)]?.valor ?? "", fecha: p[clave(v)]?.fecha ?? "", [k]: x } }));
               return (
                 <tr key={clave(v)} className="border-t border-ranch-marron/10">
-                  <td className="whitespace-nowrap py-1.5">{v.dia}</td>
+                  <td className="whitespace-nowrap py-1.5">{fechaAMD(v.dia)}</td>
                   <td>{v.medio} <span className="text-xs text-ranch-marron/50">· {v.n} pago(s)</span></td>
                   <td className="text-xs">{v.cuenta}</td>
                   <td className="whitespace-nowrap text-right font-semibold">{formatearCOP(v.vendido)}</td>

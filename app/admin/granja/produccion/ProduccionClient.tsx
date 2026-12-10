@@ -9,6 +9,7 @@ import {
   registrarMovProducto, anularMovProducto, registrarEgresoGranja, anularEgresoGranja, guardarProducto, cargarExcelGranja,
   type Resultado, type ResultadoCargaGranja,
 } from "../produccion-actions";
+import { fechaAMD } from "@/lib/tiempo";
 
 interface Producto { id: string; nombre: string; unidad: string; precio: number | null; existencia: number; activo: boolean }
 interface Mov {
@@ -27,7 +28,7 @@ const botonSec = "rounded-lg border border-ranch-marron/30 px-3 py-1.5 text-xs f
 const card = "rounded-2xl border-2 border-ranch-marron/15 bg-white";
 const MESES = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
 const ICONO: Record<string, string> = { HUEVOS: "🥚", QUESO: "🧀", SUERO: "🥛" };
-const fechaCorta = (f: string) => new Date(`${f}T12:00:00-05:00`).toLocaleDateString("es-CO", { day: "2-digit", month: "short" });
+const fechaCorta = (f: string) => fechaAMD(f);
 
 type Accion = "produccion" | "venta" | "donacion" | "otro" | "egreso";
 const ACCIONES: { id: Accion; label: string }[] = [

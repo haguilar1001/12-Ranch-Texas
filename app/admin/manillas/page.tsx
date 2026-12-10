@@ -3,6 +3,7 @@ import { obtenerSesion, tieneRol } from "@/lib/auth/sesion";
 import { buscarManillas } from "@/lib/manillas/buscar";
 import BuscadorForm from "./BuscadorForm";
 import FilaAcciones from "./FilaAcciones";
+import { fechaAMD } from "@/lib/tiempo";
 
 export const dynamic = "force-dynamic";
 
@@ -60,7 +61,7 @@ export default async function ManillasPage({ searchParams }: { searchParams: Pro
                     <td className="text-ranch-marron/70">#{m.numeroVenta}</td>
                     <td className="text-xs text-ranch-marron/60">{m.caja} · {m.cajero}</td>
                     <td className="text-xs text-ranch-marron/50">{m.emitida}</td>
-                    <td className="text-xs text-ranch-marron/50">{m.vence}</td>
+                    <td className="text-xs text-ranch-marron/50">{fechaAMD(m.vence)}</td>
                     <td className="text-right">
                       <FilaAcciones manillaId={m.id} ventaId={m.ventaId} estado={m.estado} puedeAnular />
                     </td>

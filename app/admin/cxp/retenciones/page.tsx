@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { obtenerSesion, tieneRol } from "@/lib/auth/sesion";
-import { fechaBogota } from "@/lib/tiempo";
+import { fechaBogota, fechaAMD } from "@/lib/tiempo";
 import { formatearCOP } from "@/lib/dinero/cop";
 import { conceptosRetencion, retencionesDelMes, valorUvt } from "@/lib/cxp/cxp-bd";
 import RetencionesClient from "./RetencionesClient";
@@ -69,7 +69,7 @@ export default async function RetencionesPage({ searchParams }: { searchParams: 
           <tbody>
             {r.detalle.map((d) => (
               <tr key={d.id} className="border-t border-ranch-marron/10">
-                <td className="py-1">{d.fecha}</td><td>{d.proveedor}</td><td>{d.nit ?? "—"}</td><td>{d.numero ?? "—"}</td>
+                <td className="py-1">{fechaAMD(d.fecha)}</td><td>{d.proveedor}</td><td>{d.nit ?? "—"}</td><td>{d.numero ?? "—"}</td>
                 <td className="text-right">{formatearCOP(d.base)}</td>
                 <td className="text-right">{d.retefuente ? formatearCOP(d.retefuente) : ""}<span className="block text-xs text-ranch-marron/50">{d.conceptoRetefuente}</span></td>
                 <td className="text-right">{d.reteica ? formatearCOP(d.reteica) : ""}</td>

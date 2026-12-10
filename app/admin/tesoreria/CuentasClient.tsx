@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { guardarCuenta, activarCuenta, asignarCuentaMedio } from "./actions";
 import { TIPOS_CUENTA, type TipoCuenta } from "@/lib/tesoreria/tesoreria";
 import { formatearCOP, formatearMiles, parseCOP } from "@/lib/dinero/cop";
+import { fechaAMD } from "@/lib/tiempo";
 
 interface Cuenta {
   id: string; nombre: string; tipo: TipoCuenta; entidad: string | null; numero: string | null; saldoInicial: number;
@@ -111,7 +112,7 @@ export default function CuentasClient({ hoy, cuentas, medios }: { hoy: string; c
                 <td className="py-1.5">{c.nombre}{c.entidad ? <span className="text-xs text-ranch-marron/50"> · {c.entidad}{c.numero ? ` ${c.numero}` : ""}</span> : null}</td>
                 <td>{TIPOS_CUENTA.find((t) => t.id === c.tipo)?.label}</td>
                 <td className="text-right">{formatearCOP(c.saldoInicial)}</td>
-                <td>{c.fechaInicial}</td>
+                <td>{fechaAMD(c.fechaInicial)}</td>
                 <td className="whitespace-nowrap text-right">
                   <button onClick={() => abrir(c)} className="mr-1 rounded border px-2 py-0.5 text-xs">Editar</button>
                   <button onClick={() => ejecutar(activarCuenta(c.id, !c.activo))} className="rounded border px-2 py-0.5 text-xs">{c.activo ? "Inactivar" : "Activar"}</button>

@@ -8,6 +8,7 @@ import {
   estadoStock, formatearCantidad, type CategoriaInsumo, type TipoMovInsumo,
 } from "@/lib/granja/insumos";
 import { guardarInsumo, cambiarEstadoInsumo, registrarMovimientoInsumo, anularMovimientoInsumo, type Resultado } from "../actions";
+import { fechaAMD } from "@/lib/tiempo";
 
 interface Mov {
   id: string; tipo: TipoMovInsumo; cantidad: number; fecha: string; motivo: string | null; valor: number | null; proveedor: string | null;
@@ -25,7 +26,7 @@ const botonSec = "rounded-lg border border-ranch-marron/30 px-3 py-1.5 text-xs f
 const card = "rounded-2xl border-2 border-ranch-marron/15 bg-white";
 const COLOR_STOCK = { agotado: "bg-red-100 text-red-700", bajo: "bg-amber-100 text-amber-800", disponible: "bg-green-100 text-green-800" };
 const norm = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-const fechaCorta = (f: string) => new Date(`${f}T12:00:00-05:00`).toLocaleDateString("es-CO", { day: "2-digit", month: "short", year: "numeric" });
+const fechaCorta = (f: string) => fechaAMD(f);
 
 export default function InsumosClient(p: Props) {
   const router = useRouter();

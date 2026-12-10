@@ -2,20 +2,14 @@ import { Fragment } from "react";
 import { redirect } from "next/navigation";
 import FormularioFiltros from "@/app/admin/reportes/FormularioFiltros";
 import { obtenerSesion, tieneRol } from "@/lib/auth/sesion";
-import { fechaBogota } from "@/lib/tiempo";
+import { fechaBogota, fechaSemanaAMD } from "@/lib/tiempo";
 import { programacionDelDia, type PedidoDelDia } from "@/lib/eventos/cotizaciones";
 
 export const dynamic = "force-dynamic";
 
-/** "domingo, 13 de septiembre de 2026" a partir de un YYYY-MM-DD. */
+/** "dom 26/09/13" a partir de un YYYY-MM-DD. */
 function fechaLarga(iso: string): string {
-  return new Intl.DateTimeFormat("es-CO", {
-    timeZone: "America/Bogota",
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  }).format(new Date(`${iso}T12:00:00-05:00`));
+  return fechaSemanaAMD(iso);
 }
 
 /** "1 unidad" / "24 unidades": una sola cosa no va en plural. */

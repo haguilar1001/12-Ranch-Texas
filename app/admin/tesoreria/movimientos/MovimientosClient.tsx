@@ -7,6 +7,7 @@ import { registrarMovimiento, registrarTraslado, anularMovimiento } from "../act
 import { CATEGORIAS_MANUALES, ETIQUETA_CATEGORIA, TIPOS_CUENTA, type CategoriaMov, type TipoMov, type TipoCuenta } from "@/lib/tesoreria/tesoreria";
 import type { FilaExtracto } from "@/lib/tesoreria/tesoreria-bd";
 import { formatearCOP, formatearMiles, parseCOP } from "@/lib/dinero/cop";
+import { fechaAMD } from "@/lib/tiempo";
 
 interface Cuenta { id: string; nombre: string; tipo: TipoCuenta; saldo: number; fechaInicial: string; saldoInicial: number }
 interface Extracto { saldoAnterior: number; filas: FilaExtracto[]; ingresos: number; egresos: number; saldoFinal: number; abreEnEsteMes: boolean }
@@ -128,7 +129,7 @@ export default function MovimientosClient({ hoy, mes, cuentas, cuentaId, extract
           </div>
         ))}
       </div>
-      {extracto.abreEnEsteMes && <p className="mb-2 text-xs text-ranch-marron/60">La cuenta abre el {cuenta.fechaInicial} con saldo inicial de {formatearCOP(cuenta.saldoInicial)} (incluido en el saldo anterior).</p>}
+      {extracto.abreEnEsteMes && <p className="mb-2 text-xs text-ranch-marron/60">La cuenta abre el {fechaAMD(cuenta.fechaInicial)} con saldo inicial de {formatearCOP(cuenta.saldoInicial)} (incluido en el saldo anterior).</p>}
 
       <div className="overflow-x-auto rounded-2xl border-2 border-ranch-marron/15 bg-white p-3">
         <table className="w-full text-sm">
@@ -138,7 +139,7 @@ export default function MovimientosClient({ hoy, mes, cuentas, cuentaId, extract
           <tbody>
             {extracto.filas.map((x) => (
               <tr key={x.id} className={`border-t border-ranch-marron/10 align-top ${x.anulado ? "text-ranch-marron/40" : ""}`}>
-                <td className="whitespace-nowrap py-1.5">{x.fecha}</td>
+                <td className="whitespace-nowrap py-1.5">{fechaAMD(x.fecha)}</td>
                 <td className={x.anulado ? "line-through" : ""}>
                   {x.concepto}
                   {(x.tercero || x.referencia) && <span className="block text-xs text-ranch-marron/50">{[x.tercero, x.referencia && `Ref. ${x.referencia}`].filter(Boolean).join(" · ")}</span>}

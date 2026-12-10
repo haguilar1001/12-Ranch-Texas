@@ -24,6 +24,7 @@ import type { ResultadoLectura } from "@/lib/facturas/leer-bd";
 import { precioConIva } from "@/lib/facturas/factura";
 import MenuAcciones from "@/components/MenuAcciones";
 import PlanillaAlimentacion from "./PlanillaAlimentacion";
+import { fechaAMD } from "@/lib/tiempo";
 
 /** Minúsculas y sin tildes, para que "pekin" encuentre "PEKÍN". */
 const sinTildes = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
@@ -492,7 +493,7 @@ function FilaAnimal({
               <ul className="space-y-1 text-sm text-ranch-marron/75">
                 {a.historial.map((h, i) => (
                   <li key={i}>
-                    <span className="text-ranch-marron/50">{h.fecha}</span> · {h.origen ?? "sin ubicación"} → <strong>{h.destino}</strong> ({h.cantidad} cabezas)
+                    <span className="text-ranch-marron/50">{fechaAMD(h.fecha)}</span> · {h.origen ?? "sin ubicación"} → <strong>{h.destino}</strong> ({h.cantidad} cabezas)
                     {h.motivo && <span className="text-ranch-marron/50"> · {h.motivo}</span>}
                   </li>
                 ))}
@@ -648,7 +649,7 @@ function Novedades({
               const signo = ef === "entrada" ? "+" : ef === "salida" ? "−" : "=";
               return (
                 <tr key={x.id} className={`border-t border-ranch-marron/10 align-top ${x.anulado ? "opacity-50" : ""}`}>
-                  <td className="whitespace-nowrap px-3 py-2 text-ranch-marron/70">{x.fecha}</td>
+                  <td className="whitespace-nowrap px-3 py-2 text-ranch-marron/70">{fechaAMD(x.fecha)}</td>
                   <td className="px-3 py-2 font-semibold text-ranch-marron">
                     {x.grupo}<span className="block text-xs font-normal text-ranch-marron/50">{x.categoria}</span>
                   </td>
@@ -1358,7 +1359,7 @@ function FilaCompra({
   return (
     <>
       <tr className={`border-t border-ranch-marron/10 ${anulada ? "opacity-50" : ""}`}>
-        <td className="whitespace-nowrap px-3 py-2 text-ranch-marron/70">{c.fecha}</td>
+        <td className="whitespace-nowrap px-3 py-2 text-ranch-marron/70">{fechaAMD(c.fecha)}</td>
         <td className="px-3 py-2 font-semibold text-ranch-marron">{c.proveedor}</td>
         <td className="px-3 py-2 text-ranch-marron/70">{c.numero_factura ?? "—"}</td>
         <td className="px-3 py-2 text-ranch-marron/70">
@@ -1699,7 +1700,7 @@ function Bitacora({
               <>
                 <tr key={b.id} className={`border-t border-ranch-marron/10 ${b.anulado ? "opacity-50 line-through" : ""}`}>
                   <td className="px-3 py-2 text-ranch-marron/60">
-                    {b.fecha}
+                    {fechaAMD(b.fecha)}
                     {b.franja && (
                       <span className="mt-1 block w-fit rounded-full bg-ranch-verde/15 px-2 py-0.5 text-[10px] font-semibold text-ranch-verde">
                         {b.automatico ? "auto" : "turno"} {b.franja}

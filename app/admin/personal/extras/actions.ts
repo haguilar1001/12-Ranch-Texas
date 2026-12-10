@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
 import { obtenerSesion, tieneRol } from "@/lib/auth/sesion";
 import { registrarAuditoria } from "@/lib/audit";
-import { fechaBogota } from "@/lib/tiempo";
+import { fechaBogota, fechaAMD } from "@/lib/tiempo";
 import { valorJornada, lunesDe, diasSemana, liquidar, sumarDias } from "@/lib/extras/extras";
 import { tarifasPorCargo, parametrosExtras, rubroPersonalExtra, aFecha, dia, CLAVES_EXTRAS, type ClaveExtras } from "@/lib/extras/extras-bd";
 import { registrarPagoTx, anularPagoTx } from "@/lib/cxp/pagar-bd";
@@ -41,7 +41,7 @@ export async function registrarJornada(e: EntradaJornada): Promise<Resultado> {
   if (!emp?.activo || emp.vinculo !== "extra") return { ok: false, error: "La persona no existe o no está activa como extra." };
   if (!cargo?.activo) return { ok: false, error: "Escoge un cargo activo." };
   const v = valorJornada(tarifas.get(cargo.id) ?? [], e.fecha);
-  if (!v) return { ok: false, error: `El cargo ${cargo.nombre} no tiene tarifa vigente el ${e.fecha}.` };
+  if (!v) return { ok: false, error: `El cargo ${cargo.nombre} no tiene tarifa vigente el ${fechaAMD(e.fecha)}.` };
   if (!e.permitirDoble) {
     const ya = await prisma.jornadaExtra.findFirst({ where: { empleado_id: emp.id, fecha: aFecha(e.fecha), anulado: false } });
     if (ya) return { ok: false, error: `${emp.nombre} ya tiene jornada ese día. Si fue doble jornada, márcalo como doble.` };
@@ -147,7 +147,7 @@ export async function pagarSemana(liquidacionId: string, cuentaId: string, fecha
   ]);
   if (!l || l.estado !== "cerrada") return { ok: false, error: "La liquidación no está pendiente de pago." };
   if (!c?.activo) return { ok: false, error: "Escoge una cuenta activa." };
-  if (fecha < dia(c.fecha_inicial)) return { ok: false, error: `La cuenta ${c.nombre} lleva saldo desde el ${dia(c.fecha_inicial)}.` };
+  if (fecha < dia(c.fecha_inicial)) return { ok: false, error: `La cuenta ${c.nombre} lleva saldo desde el ${fechaAMD(dia(c.fecha_inicial))}.` };
   const g = l.gastos[0];
   if (!g) return { ok: false, error: "La liquidación no tiene gasto." };
   const pagado = g.pagos.filter((p) => !p.anulado).reduce((t, p) => t + p.valor, 0);

@@ -2,6 +2,8 @@
 // navegador). Cada uno escala al ancho de su tarjeta (viewBox). Las etiquetas de valor van
 // impresas; el detalle completo de cada barra queda en su <title> al pasar el mouse.
 
+import { fechaAMD } from "@/lib/tiempo";
+
 const MESES = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
 
 /** $4.632 M · $515 M · $850 K */
@@ -63,7 +65,7 @@ export function BarrasDiarias({ dias }: { dias: { fecha: string; ingreso: number
   const conVenta = dias.filter((d) => d.ingreso > 0);
   const prom = conVenta.length ? conVenta.reduce((t, d) => t + d.ingreso, 0) / conVenta.length : 0;
   const iMax = dias.findIndex((d) => d.ingreso === max);
-  const dia = (f: string) => `${+f.slice(8, 10)}/${+f.slice(5, 7)}`;
+  const dia = (f: string) => fechaAMD(f);
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label="Ingresos de taquilla de los últimos 30 días">
       <line x1={ml} x2={W - ml} y1={y(0)} y2={y(0)} className="stroke-ranch-marron/20" />

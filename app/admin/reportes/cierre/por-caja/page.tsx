@@ -3,16 +3,13 @@ import Link from "next/link";
 import FormularioFiltros from "../../FormularioFiltros";
 import { obtenerSesion, tieneRol } from "@/lib/auth/sesion";
 import { cierreDelDia } from "@/lib/reportes/cierre";
-import { fechaBogota } from "@/lib/tiempo";
+import { fechaBogota, fechaSemanaAMD } from "@/lib/tiempo";
 import { formatearCOP } from "@/lib/dinero/cop";
 
 export const dynamic = "force-dynamic";
 
 function fechaLarga(iso: string): string {
-  return new Intl.DateTimeFormat("es-CO", {
-    timeZone: "America/Bogota",
-    weekday: "long", day: "numeric", month: "long", year: "numeric",
-  }).format(new Date(`${iso}T12:00:00-05:00`));
+  return fechaSemanaAMD(iso);
 }
 
 /** Las cifras nunca parten en dos líneas: una columna de plata se lee de un golpe. */

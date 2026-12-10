@@ -7,12 +7,13 @@ import { crearOrden, crearOrdenDesdeFalla, descartarFalla } from "./actions";
 import type { AlertaEquipo } from "@/lib/equipos/mantenimiento";
 import type { IndicadoresMantenimiento } from "@/lib/equipos/indicadores";
 import { formatearCOP } from "@/lib/dinero/cop";
+import { fechaAMD, fechaHoraAMD } from "@/lib/tiempo";
 
 interface Falla { id: string; equipo: string; codigo: string | null; equipoId: string; descripcion: string; solucion: string | null; prioridad: string; detenido: boolean; fecha: string; reporto: string; fotos: string[] }
 interface Abierta { id: string; equipo: string; codigo: string | null; grupo: string; equipoId: string; tipo: string; descripcion: string; estado: string; fecha: string | null; horasObjetivo: number | null; horometro: number | null; vencimiento: "vencido" | "proximo" | "al_dia"; dePlan: boolean }
 interface Realizada { id: string; equipo: string; codigo: string | null; tipo: string; descripcion: string; fecha: string | null; quien: string; costo: number }
 
-const fecha = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("es-CO", { timeZone: "America/Bogota", day: "numeric", month: "short", year: "numeric" }) : "—");
+const fecha = (iso: string | null) => (iso ? fechaAMD(iso) : "—");
 const millones = (v: number) => (Math.abs(v) >= 1e6 ? `$${(v / 1e6).toLocaleString("es-CO", { maximumFractionDigits: 1 })} M` : formatearCOP(v));
 const pct = (v: number | null) => (v == null ? "—" : `${(v * 100).toLocaleString("es-CO", { maximumFractionDigits: 1 })}%`);
 const PRIO: Record<string, string> = { critica: "bg-red-600 text-white", alta: "bg-orange-500 text-white", media: "bg-amber-200 text-amber-900", baja: "bg-ranch-marron/10 text-ranch-marron" };
@@ -124,7 +125,7 @@ export default function MantenimientoClient(p: {
                   </div>
                   <p className="mt-1 text-sm text-ranch-marron/80">{f.descripcion}</p>
                   {f.solucion && <p className="text-sm text-ranch-marron/70"><b>Solución sugerida:</b> {f.solucion}</p>}
-                  <p className="text-xs text-ranch-marron/50">Reportó {f.reporto} · {new Date(f.fecha).toLocaleString("es-CO", { timeZone: "America/Bogota", dateStyle: "short", timeStyle: "short" })}</p>
+                  <p className="text-xs text-ranch-marron/50">Reportó {f.reporto} · {fechaHoraAMD(f.fecha)}</p>
                   {f.fotos.length > 0 && (
                     <div className="mt-2 flex gap-2">
                       {f.fotos.map((id) => (

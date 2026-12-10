@@ -16,7 +16,7 @@ describe("resumen de falla para WhatsApp", () => {
     expect(f.Prioridad).toBe("Crítica");
     expect(f["Estado del equipo"]).toMatch(/DETENIDO/);
     expect(f.Fecha).toMatch(/27/);
-    expect(f.Fecha).toMatch(/3:30/); // 20:30 UTC = 3:30 p. m. Bogotá
+    expect(f.Fecha).toMatch(/15:30/); // 20:30 UTC = 15:30 Bogotá
     expect(f.Fotos).toBe("2 adjuntas en la app");
   });
 

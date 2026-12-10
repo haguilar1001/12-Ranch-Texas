@@ -1,4 +1,5 @@
 import { prisma, type Tx } from "../db";
+import { fechaAMD } from "@/lib/tiempo";
 
 // Mantenimiento de equipos: programación de preventivos por fecha y por horas de uso, estado de
 // vencimiento de cada orden y alertas del módulo. Lo puro va arriba (se prueba sin base de datos).
@@ -133,7 +134,7 @@ export interface AlertaEquipo {
   href: string;
 }
 
-const fechaCorta = (d: Date) => d.toLocaleDateString("es-CO", { timeZone: "America/Bogota", day: "numeric", month: "short" });
+const fechaCorta = (d: Date) => fechaAMD(d);
 
 /** Todo lo que necesita atención en el módulo, de lo más urgente a lo menos. */
 export async function alertasEquipos(hoy = new Date()): Promise<AlertaEquipo[]> {

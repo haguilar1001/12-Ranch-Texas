@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
 import { obtenerSesion, tieneRol } from "@/lib/auth/sesion";
 import { registrarAuditoria } from "@/lib/audit";
-import { fechaBogota } from "@/lib/tiempo";
+import { fechaBogota, fechaAMD } from "@/lib/tiempo";
 import { lunesDe, diasSemana, sumarDias } from "@/lib/extras/extras";
 import { validarJornal, validarJornalero, resumirSemana, UNIDADES_JORNAL, ETIQUETA_UNIDAD, type EntradaJornal, type EntradaJornalero } from "@/lib/jornales/jornales";
 import { rubroJornales, beneficiariosJornales } from "@/lib/jornales/jornales-bd";
@@ -144,7 +144,7 @@ export async function pagarSemanaJornales(liquidacionId: string, cuentaId: strin
   ]);
   if (!l || l.estado !== "cerrada") return { ok: false, error: "La semana no está pendiente de pago." };
   if (!c?.activo) return { ok: false, error: "Escoge una cuenta activa." };
-  if (fecha < dia(c.fecha_inicial)) return { ok: false, error: `La cuenta ${c.nombre} lleva saldo desde el ${dia(c.fecha_inicial)}.` };
+  if (fecha < dia(c.fecha_inicial)) return { ok: false, error: `La cuenta ${c.nombre} lleva saldo desde el ${fechaAMD(dia(c.fecha_inicial))}.` };
   // A los de banco les tiene que dar el archivo de Bancolombia; a los de efectivo, la cédula.
   const sinDatos = (await beneficiariosJornales(l.id)).filter((b) => b.faltan.length);
   if (sinDatos.length) return { ok: false, error: `Faltan datos para pagar: ${sinDatos.map((b) => `${b.nombre} (${b.faltan.join(", ")})`).join("; ")}. Complétalos en Jornaleros.` };
