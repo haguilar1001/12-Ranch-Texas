@@ -7,6 +7,7 @@ import { fechaBogota } from "@/lib/tiempo";
 import { formatearCOP } from "@/lib/dinero/cop";
 import Barras from "@/components/Barras";
 import { rankingConsumo, type FilaConsumo } from "@/lib/gastos/consumo";
+import { presupuestoPorGrupoApp } from "@/lib/presupuesto/grupos-app";
 
 export const dynamic = "force-dynamic";
 
@@ -30,7 +31,7 @@ export default async function ReporteGastosPage({ searchParams }: { searchParams
   const rubros = await rubrosPlano();
   const grupoDeRubro = new Map(rubros.map((r) => [r.id, { grupo: r.grupo, grupoId: r.grupoId }]));
 
-  const [gastos, presupuestos, ventasAgg] = await Promise.all([
+  const [gastos, presupuestos, ventasAgg, archivoPres] = await Promise.all([
     prisma.gasto.findMany({
       where: { fecha_gasto: { gte: inicio, lt: fin }, estado: { not: "anulado" } },
       select: {
@@ -40,7 +41,14 @@ export default async function ReporteGastosPage({ searchParams }: { searchParams
     }),
     prisma.presupuesto.findMany({ where: { anio, OR: [{ mes }, { mes: null }] }, select: { rubro_gasto_id: true, monto_presupuestado: true } }),
     prisma.venta.aggregate({ where: { estado: "completada", creado_en: { gte: inicio, lt: fin } }, _sum: { total_cobrado: true } }),
+    // El presupuesto del año que se cargó en Archivos de contabilidad (cuentas del P&G, valor mensual).
+    prisma.archivoCargado.findFirst({ where: { tipo: "presupuesto", estado: "procesado", anio }, orderBy: { creado_en: "desc" }, select: { id: true } }),
   ]);
+  const lineasPres = archivoPres
+    ? await prisma.presupuestoPygLinea.findMany({ where: { archivo_id: archivoPres.id, seccion: "gasto" }, select: { cuenta: true, valor: true } })
+    : [];
+  const gruposApp = rubros.filter((r) => r.id === r.grupoId).map((r) => ({ id: r.id, nombre: r.nombre }));
+  const presPyg = presupuestoPorGrupoApp(lineasPres, gruposApp);
 
   const ejec = new Map<string, { grupo: string; monto: number }>();
   for (const g of gastos) {
@@ -56,13 +64,21 @@ export default async function ReporteGastosPage({ searchParams }: { searchParams
     if (!gr) continue;
     pres.set(gr.grupoId, (pres.get(gr.grupoId) ?? 0) + p.monto_presupuestado);
   }
+  for (const [gid, v] of presPyg.porGrupo) pres.set(gid, (pres.get(gid) ?? 0) + v);
 
   const grupoIds = new Set([...ejec.keys(), ...pres.keys()]);
   const filas = [...grupoIds].map((gid) => ({
     grupo: ejec.get(gid)?.grupo ?? rubros.find((r) => r.grupoId === gid)?.grupo ?? "—",
     presupuesto: pres.get(gid) ?? 0,
     ejecutado: ejec.get(gid)?.monto ?? 0,
-  })).sort((a, b) => b.ejecutado - a.ejecutado);
+    propia: false,
+  })).concat(
+    // Cuentas del presupuesto cuyo rubro aún no existe en la app (p. ej. ALIMENTO PERSONAL): fila propia.
+    presPyg.sinGrupo.map((x) => ({ grupo: x.cuenta, presupuesto: x.valor, ejecutado: 0, propia: true })),
+  ).sort((a, b) => b.presupuesto - a.presupuesto || b.ejecutado - a.ejecutado);
+  const totPres = filas.reduce((t, f) => t + f.presupuesto, 0);
+  const totEjec = filas.reduce((t, f) => t + f.ejecutado, 0);
+  const pctEjec = (e: number, p: number) => (p ? `${Math.round((e / p) * 100)}%` : "—");
 
   const totalGastos = filas.reduce((a, f) => a + f.ejecutado, 0);
 
@@ -94,21 +110,37 @@ export default async function ReporteGastosPage({ searchParams }: { searchParams
       <section className="mb-4 rounded-xl border-2 border-ranch-marron/20 bg-white p-4">
         <h2 className="mb-2 font-bold text-ranch-marron">Presupuesto vs. ejecutado — {MESES[mes - 1]} {anio}</h2>
         <table className="w-full text-sm">
-          <thead><tr className="text-left text-ranch-marron/60"><th className="py-1">Grupo</th><th className="text-right">Presupuesto</th><th className="text-right">Ejecutado</th><th className="text-right">Diferencia</th></tr></thead>
+          <thead><tr className="text-left text-ranch-marron/60"><th className="py-1">Grupo</th><th className="text-right">Presupuesto</th><th className="text-right">Ejecutado</th><th className="text-right">% ejecutado</th><th className="text-right">Diferencia</th></tr></thead>
           <tbody>
             {filas.map((f) => (
               <tr key={f.grupo} className="border-t border-ranch-marron/10">
-                <td className="py-1">{f.grupo}</td>
+                <td className="py-1">{f.grupo}{f.propia && <span className="ml-1 text-xs text-amber-700" title="Crea este rubro en Catálogos para registrar sus gastos">· sin rubro en la app</span>}</td>
                 <td className="text-right">{f.presupuesto ? formatearCOP(f.presupuesto) : "—"}</td>
                 <td className="text-right">{formatearCOP(f.ejecutado)}</td>
+                <td className={`text-right tabular-nums ${f.presupuesto && f.ejecutado > f.presupuesto ? "font-semibold text-red-600" : "text-ranch-marron/60"}`}>{pctEjec(f.ejecutado, f.presupuesto)}</td>
                 <td className={`text-right ${f.presupuesto && f.ejecutado > f.presupuesto ? "text-red-600" : "text-ranch-marron/70"}`}>
                   {f.presupuesto ? formatearCOP(f.presupuesto - f.ejecutado) : "—"}
                 </td>
               </tr>
             ))}
-            {filas.length === 0 && <tr><td colSpan={4} className="py-2 text-ranch-marron/40">Sin gastos en el periodo.</td></tr>}
+            {filas.length === 0 && <tr><td colSpan={5} className="py-2 text-ranch-marron/40">Sin gastos en el periodo.</td></tr>}
+            {filas.length > 1 && (
+              <tr className="border-t-2 border-ranch-marron/20 font-bold text-ranch-marron">
+                <td className="py-1">TOTAL</td>
+                <td className="text-right">{totPres ? formatearCOP(totPres) : "—"}</td>
+                <td className="text-right">{formatearCOP(totEjec)}</td>
+                <td className="text-right tabular-nums">{pctEjec(totEjec, totPres)}</td>
+                <td className="text-right">{totPres ? formatearCOP(totPres - totEjec) : "—"}</td>
+              </tr>
+            )}
           </tbody>
         </table>
+        <p className="mt-2 text-xs text-ranch-marron/50">
+          {archivoPres
+            ? <>El presupuesto es el mensual cargado en Archivos de contabilidad, con cada cuenta en su grupo de rubros. El ejecutado son las facturas y gastos registrados en la app: lo que no se registra aquí (p. ej. nómina o energía, si se pagan por fuera) sale por debajo. Para comparar contra la contabilidad, mira <a href="/admin/presupuesto" className="underline">Presupuesto</a>.</>
+            : <>No hay presupuesto cargado para {anio}.</>}
+          {presPyg.sinGrupo.length > 0 && <> Las marcadas «sin rubro en la app» no tienen todavía un grupo de rubros con ese nombre: créalo en Catálogos para que sus gastos se comparen.</>}
+        </p>
       </section>
 
       {filas.length > 0 && (

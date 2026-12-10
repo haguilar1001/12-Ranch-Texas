@@ -230,25 +230,23 @@ export default function GastosClient({
           <Link href="/admin/cxp" className="text-sm text-ranch-marron underline">Pagar y abonar en Cuentas por pagar →</Link>
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead><tr className="text-left text-ranch-marron/60">
-              <th className="py-1">Fecha</th><th>Rubro</th><th>Proveedor</th><th>Área · pidió</th><th className="text-right">Total</th><th>Estado</th>
+          <table className="w-full text-xs uppercase leading-tight">
+            <thead><tr className="text-left text-[11px] text-ranch-marron/60">
+              <th className="whitespace-nowrap py-1 pr-3">Fecha</th><th className="pr-3">Rubro</th><th className="pr-3">Proveedor</th><th className="pr-3">Área</th><th className="pr-3">Pidió</th><th className="whitespace-nowrap pr-3 text-right">Total</th><th className="whitespace-nowrap">Estado</th>
             </tr></thead>
             <tbody>
               {gastos.map((g) => (
-                <tr key={g.id} className="border-t border-ranch-marron/10">
-                  <td className="py-1">{g.fecha}</td>
-                  <td>{g.rubro}</td>
-                  <td>{g.proveedor}</td>
-                  <td className="text-ranch-marron/70">
-                    {g.area ?? "—"}
-                    {g.solicitante && <span className="block text-xs text-ranch-marron/50">{g.solicitante}</span>}
-                  </td>
-                  <td className="text-right">{formatearCOP(g.total)}</td>
-                  <td><span className={g.estado === "pagado" ? "text-ranch-verde" : g.estado === "anulado" ? "text-red-600" : "text-ranch-dorado"}>{g.estado === "pendiente" ? "por pagar" : g.estado}</span></td>
+                <tr key={g.id} className="border-t border-ranch-marron/10 align-top">
+                  <td className="whitespace-nowrap py-1 pr-3 tabular-nums">{g.fecha}</td>
+                  <td className="py-1 pr-3">{g.rubro}</td>
+                  <td className="py-1 pr-3">{g.proveedor}</td>
+                  <td className="py-1 pr-3 text-ranch-marron/70">{g.area ?? "—"}</td>
+                  <td className="py-1 pr-3 text-ranch-marron/70">{g.solicitante ?? "—"}</td>
+                  <td className="whitespace-nowrap py-1 pr-3 text-right tabular-nums">{formatearCOP(g.total)}</td>
+                  <td className="whitespace-nowrap py-1"><span className={g.estado === "pagado" ? "text-ranch-verde" : g.estado === "anulado" ? "text-red-600" : "text-ranch-dorado"}>{g.estado === "pendiente" ? "por pagar" : g.estado}</span></td>
                 </tr>
               ))}
-              {gastos.length === 0 && <tr><td colSpan={6} className="py-2 text-ranch-marron/40">Sin registros aún.</td></tr>}
+              {gastos.length === 0 && <tr><td colSpan={7} className="py-2 text-ranch-marron/40">Sin registros aún.</td></tr>}
             </tbody>
           </table>
         </div>

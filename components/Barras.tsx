@@ -19,12 +19,18 @@ export interface Barra {
  *   · el PORCENTAJE es contra el total, que es lo que significa "participación".
  * Por eso la barra más larga llega al extremo aunque su porcentaje no sea 100%.
  */
-/** `formato`: "cop" (por defecto) muestra pesos; "numero", cantidades (registros, personas…). */
-export default function Barras({ datos, vacio = "Sin datos en el periodo.", formato = "cop" }: { datos: Barra[]; vacio?: string; formato?: "cop" | "numero" }) {
+/**
+ * `formato`: "cop" (por defecto) muestra pesos; "numero", cantidades (registros, personas…).
+ * `izquierda`: etiquetas alineadas a la izquierda. `totalizar`: fila de total al final (100%).
+ */
+export default function Barras({ datos, vacio = "Sin datos en el periodo.", formato = "cop", izquierda = false, totalizar = false }: {
+  datos: Barra[]; vacio?: string; formato?: "cop" | "numero"; izquierda?: boolean; totalizar?: boolean;
+}) {
   if (datos.length === 0) return <p className="text-sm text-ranch-marron/40">{vacio}</p>;
 
   const max = Math.max(1, ...datos.map((d) => d.valor));
   const total = datos.reduce((a, d) => a + d.valor, 0);
+  const cifra = (v: number) => (formato === "numero" ? formatearMiles(v) : formatearCOP(v));
 
   return (
     <div className="space-y-1.5">
@@ -39,7 +45,7 @@ export default function Barras({ datos, vacio = "Sin datos en el periodo.", form
                 El `title` deja ver el nombre completo si aun así no cabe. */}
             <span
               title={d.etiqueta}
-              className="w-48 shrink-0 truncate text-right text-ranch-marron/60"
+              className={`w-48 shrink-0 truncate text-ranch-marron/60 ${izquierda ? "text-left" : "text-right"}`}
             >
               {d.etiqueta}
             </span>
@@ -47,7 +53,7 @@ export default function Barras({ datos, vacio = "Sin datos en el periodo.", form
               <div className="h-4 rounded bg-ranch-dorado" style={{ width: `${(d.valor / max) * 100}%` }} />
             </div>
             <span className="w-28 shrink-0 whitespace-nowrap text-right text-xs tabular-nums text-ranch-marron/70">
-              {formato === "numero" ? formatearMiles(d.valor) : formatearCOP(d.valor)}
+              {cifra(d.valor)}
             </span>
             <span className="w-12 shrink-0 whitespace-nowrap text-right text-xs tabular-nums text-ranch-marron/45">
               {parte === null ? "" : formatearPct(parte)}
@@ -55,6 +61,14 @@ export default function Barras({ datos, vacio = "Sin datos en el periodo.", form
           </div>
         );
       })}
+      {totalizar && (
+        <div className="flex items-center gap-2 border-t border-ranch-marron/15 pt-1.5 text-sm font-bold text-ranch-marron">
+          <span className={`w-48 shrink-0 ${izquierda ? "text-left" : "text-right"}`}>TOTAL</span>
+          <div className="flex-1" />
+          <span className="w-28 shrink-0 whitespace-nowrap text-right tabular-nums">{cifra(total)}</span>
+          <span className="w-12 shrink-0 whitespace-nowrap text-right text-xs tabular-nums">{total > 0 ? formatearPct(100) : ""}</span>
+        </div>
+      )}
     </div>
   );
 }

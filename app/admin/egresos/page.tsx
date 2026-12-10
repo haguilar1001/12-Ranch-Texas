@@ -25,7 +25,11 @@ export default async function EgresosPage({ searchParams }: { searchParams: Prom
   const parque = e.egresos.filter((x) => !x.granja), granja = e.egresos.filter((x) => x.granja);
   const porPagar = e.egresos.filter((x) => x.pendiente).reduce((t, x) => t + x.valor, 0);
   const card = "rounded-2xl border-2 border-ranch-marron/15 bg-white";
-  const fecha = (f: string) => new Date(`${f}T12:00:00-05:00`).toLocaleDateString("es-CO", { day: "2-digit", month: "short" });
+  // El cuadro es de un mes: basta el día (con el día de la semana).
+  const dia = (f: string) => {
+    const d = new Date(`${f}T12:00:00-05:00`);
+    return { n: d.getUTCDate(), sem: d.toLocaleDateString("es-CO", { weekday: "short", timeZone: "America/Bogota" }).replace(".", "") };
+  };
 
   return (
     <main className="mx-auto max-w-6xl p-4 sm:p-6">
@@ -61,33 +65,32 @@ export default async function EgresosPage({ searchParams }: { searchParams: Prom
         ))}
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-3">
-        <section className={`${card} p-4`}>
-          <h2 className="mb-3 font-bold text-ranch-marron">Por grupo de rubro</h2>
-          <Barras datos={e.porGrupo.map((g) => ({ etiqueta: g.grupo, valor: g.valor }))} vacio="Sin egresos en el mes." />
-        </section>
-        <section className={`${card} overflow-x-auto lg:col-span-2`}>
+      <section className={`${card} mb-4 p-4`}>
+        <h2 className="mb-3 font-bold text-ranch-marron">Por grupo de rubro</h2>
+        <Barras datos={e.porGrupo.map((g) => ({ etiqueta: g.grupo, valor: g.valor }))} vacio="Sin egresos en el mes." izquierda totalizar />
+      </section>
+      <section className={`${card} overflow-x-auto`}>
           <table className="w-full text-sm">
             <thead><tr className="border-b border-ranch-marron/15 text-left text-xs uppercase text-ranch-marron/50">
-              <th className="px-3 py-2">Fecha</th><th className="px-3 py-2">Egreso</th><th className="px-3 py-2">Rubro</th><th className="px-3 py-2 text-right">Valor</th>
+              <th className="px-3 py-2">Día</th><th className="px-3 py-2">Egreso</th><th className="px-3 py-2">Rubro</th><th className="px-3 py-2 text-right">Valor</th><th className="px-3 py-2">Estado</th>
             </tr></thead>
             <tbody>
-              {!e.egresos.length && <tr><td colSpan={4} className="px-3 py-6 text-center text-ranch-marron/50">No hay egresos registrados en el mes.</td></tr>}
+              {!e.egresos.length && <tr><td colSpan={5} className="px-3 py-6 text-center text-ranch-marron/50">No hay egresos registrados en el mes.</td></tr>}
               {e.egresos.map((x) => (
                 <tr key={`${x.origen}-${x.id}`} className="border-b border-ranch-marron/10 align-top">
-                  <td className="whitespace-nowrap px-3 py-1.5 text-xs">{fecha(x.fecha)}</td>
+                  <td className="whitespace-nowrap px-3 py-1.5 tabular-nums"><b>{dia(x.fecha).n}</b> <span className="text-xs uppercase text-ranch-marron/50">{dia(x.fecha).sem}</span></td>
                   <td className="px-3 py-1.5">
                     <span className={`mr-1 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${x.origen === "caja" ? "bg-ranch-crema text-ranch-marron" : "bg-blue-50 text-blue-800"}`}>{x.origen === "caja" ? "Caja" : "Factura"}</span>
                     {x.descripcion}{x.tercero && <span className="block text-xs text-ranch-marron/50">{x.tercero}</span>}
                   </td>
                   <td className="px-3 py-1.5 text-xs">{x.ruta}{x.granja && <span className="ml-1 text-ranch-verde">· granja</span>}</td>
-                  <td className="whitespace-nowrap px-3 py-1.5 text-right tabular-nums"><b>{formatearCOP(x.valor)}</b>{x.pendiente && <span className="block text-xs text-amber-700">por pagar</span>}</td>
+                  <td className="whitespace-nowrap px-3 py-1.5 text-right tabular-nums"><b>{formatearCOP(x.valor)}</b></td>
+                  <td className="whitespace-nowrap px-3 py-1.5 text-xs font-semibold uppercase">{x.pendiente ? <span className="text-amber-700">Por pagar</span> : <span className="text-ranch-verde">Pagado</span>}</td>
                 </tr>
               ))}
             </tbody>
           </table>
-        </section>
-      </div>
+      </section>
       <p className="mt-3 text-xs text-ranch-marron/50">{formatearMiles(e.egresos.length)} egreso(s) · total {formatearCOP(e.total)}. Los recaudos de caja son efectivo que se lleva a la oficina: no son gasto y no entran al estado de resultados.</p>
     </main>
   );
