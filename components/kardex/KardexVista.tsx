@@ -57,10 +57,10 @@ export default function KardexVista({
   const Kg = ({ v, it }: { v: number; it: ItemKardex }) => (it.conKg ? <span className="block text-[10px] normal-case text-ranch-marron/45">{kg(v, it)}</span> : null);
 
   return (
-    <main className="mx-auto max-w-7xl p-4 sm:p-6 print:max-w-none print:p-0">
+    <main className="mx-auto max-w-7xl p-4 sm:p-6 print:max-w-none print:px-[6mm] print:py-0">
       {/* PDF: hoja carta horizontal; con un solo artículo (body[data-kardex-solo]) se oculta lo demás. */}
       <style>{`@media print {
-        @page { size: letter landscape; margin: 10mm }
+        @page { size: letter landscape; margin: 12mm 12mm }
         body { background: white !important }
         tr, td, th { break-inside: avoid }
         thead { display: table-header-group }
@@ -160,33 +160,44 @@ export default function KardexVista({
               <table className="kardex-tabla w-full text-xs uppercase leading-tight">
                 <thead>
                   <tr className="border-b border-ranch-marron/15 text-left text-[11px] text-ranch-marron/50">
-                    <th className="px-2 py-2">Fecha</th><th className="px-2 py-2">{soloDia ? "Registrado" : "Hora"}</th><th className="px-2 py-2">Movimiento</th><th className="px-2 py-2">Detalle</th>
-                    <th className={th}>Entrada</th><th className={th}>Salida</th><th className={th}>Ajuste</th><th className={th}>Saldo</th><th className="px-2 py-2">Registró</th>
+                    <th className="px-2 py-2">Fecha</th><th className="px-2 py-2">{soloDia ? "Registrado" : "Hora"}</th><th className="px-2 py-2">Concepto</th><th className="px-2 py-2">Detalle</th>
+                    <th className="px-2 py-2">Movimiento</th><th className={th}>Cantidad</th><th className={th}>Saldo</th><th className="px-2 py-2">Registró</th>
                   </tr>
                 </thead>
                 <tbody>
                   <tr className="border-b border-ranch-marron/10 font-semibold">
-                    <td className="px-2 py-1.5" colSpan={7}>Existencia inicial</td>
+                    <td className="px-2 py-1.5" colSpan={6}>Existencia inicial</td>
                     <td className={td}>{cant(it.k.inicial, it, decDetalle)}</td><td />
                   </tr>
-                  {it.k.lineas.map((l, i) => (
-                    <tr key={i} className={`border-b border-ranch-marron/10 align-top ${l.tipo === "ajuste" ? "bg-amber-50/70" : l.tipo === "entrada" ? "bg-emerald-50/50" : ""}`}>
-                      <td className="whitespace-nowrap px-2 py-1.5 tabular-nums">{fechaAMD(l.dia)}</td>
-                      <td className="whitespace-nowrap px-2 py-1.5 tabular-nums">{soloDia ? (l.creado_en ? fechaHoraAMD(l.creado_en) : "—") : horaBogota(l.fecha)}</td>
-                      <td className="whitespace-nowrap px-2 py-1.5 font-semibold">{movimiento(l)}</td>
-                      <td className="px-2 py-1.5">{detalle(l)}</td>
-                      <td className={`${td} text-ranch-verde`}>{l.entrada ? <>+{cant(l.entrada, it, decDetalle)}<Kg v={l.entrada} it={it} /></> : ""}</td>
-                      <td className={`${td} text-red-700`}>{l.salida ? <>−{cant(l.salida, it, decDetalle)}<Kg v={l.salida} it={it} /></> : ""}</td>
-                      <td className={`${td} ${l.ajuste < 0 ? "text-red-700" : ""}`}>{l.ajuste ? conSigno(l.ajuste, it, decDetalle) : ""}</td>
-                      <td className={`${td} font-semibold ${l.saldo < 0 ? "text-red-700" : ""}`}>{Math.abs(l.saldo) < 1e-9 ? "0" : cant(l.saldo, it, decDetalle)}</td>
-                      <td className="whitespace-nowrap px-2 py-1.5 text-ranch-marron/60">{l.quien ?? "—"}</td>
-                    </tr>
-                  ))}
+                  {it.k.lineas.map((l, i) => {
+                    // Una sola columna de cantidad con su signo; el tipo va en "Movimiento".
+                    const v = l.tipo === "entrada" ? l.entrada : l.tipo === "salida" ? -l.salida : l.ajuste;
+                    const color = l.tipo === "entrada" ? "text-ranch-verde" : v < 0 ? "text-red-700" : "text-ranch-marron";
+                    return (
+                      <tr key={i} className={`border-b border-ranch-marron/10 align-top ${l.tipo === "ajuste" ? "bg-amber-50/70" : l.tipo === "entrada" ? "bg-emerald-50/50" : ""}`}>
+                        <td className="whitespace-nowrap px-2 py-1.5 tabular-nums">{fechaAMD(l.dia)}</td>
+                        <td className="whitespace-nowrap px-2 py-1.5 tabular-nums">{soloDia ? (l.creado_en ? fechaHoraAMD(l.creado_en) : "—") : horaBogota(l.fecha)}</td>
+                        <td className="whitespace-nowrap px-2 py-1.5">{movimiento(l)}</td>
+                        <td className="px-2 py-1.5">{detalle(l)}</td>
+                        <td className={`whitespace-nowrap px-2 py-1.5 font-semibold ${color}`}>{l.tipo === "entrada" ? "Entrada" : l.tipo === "salida" ? "Salida" : "Ajuste"}</td>
+                        <td className={`${td} ${color}`}>{v ? <>{v > 0 ? "+" : "−"}{cant(Math.abs(v), it, decDetalle)}<Kg v={v} it={it} /></> : "0"}</td>
+                        <td className={`${td} font-semibold ${l.saldo < 0 ? "text-red-700" : ""}`}>{Math.abs(l.saldo) < 1e-9 ? "0" : cant(l.saldo, it, decDetalle)}</td>
+                        <td className="whitespace-nowrap px-2 py-1.5 text-ranch-marron/60">{l.quien ?? "—"}</td>
+                      </tr>
+                    );
+                  })}
+                  {([["Total entradas", it.k.entradas, "Entrada"], ["Total salidas", -it.k.salidas, "Salida"], ["Total ajuste por conteo", it.k.ajuste, "Ajuste"]] as const)
+                    .filter(([, v]) => Math.abs(v) > 1e-9)
+                    .map(([t, v, m]) => (
+                      <tr key={t} className="kardex-total border-t border-ranch-marron/20 font-semibold text-ranch-marron">
+                        <td className="px-2 py-1.5" colSpan={4}>{t}</td>
+                        <td className="px-2 py-1.5">{m}</td>
+                        <td className={`${td} ${v < 0 ? "text-red-700" : m === "Entrada" ? "text-ranch-verde" : ""}`}>{v > 0 ? "+" : "−"}{cant(Math.abs(v), it, decDetalle)}</td>
+                        <td /><td />
+                      </tr>
+                    ))}
                   <tr className="kardex-total border-t-2 border-ranch-marron/20 font-bold text-ranch-marron">
-                    <td className="px-2 py-1.5" colSpan={4}>Existencia final</td>
-                    <td className={td}>{it.k.entradas ? `+${cant(it.k.entradas, it, decDetalle)}` : ""}</td>
-                    <td className={td}>{it.k.salidas ? `−${cant(it.k.salidas, it, decDetalle)}` : ""}</td>
-                    <td className={td}>{it.k.ajuste ? conSigno(it.k.ajuste, it, decDetalle) : ""}</td>
+                    <td className="px-2 py-1.5" colSpan={6}>Existencia final</td>
                     <td className={td}>{cant(it.k.final, it, decDetalle)}</td><td />
                   </tr>
                 </tbody>
