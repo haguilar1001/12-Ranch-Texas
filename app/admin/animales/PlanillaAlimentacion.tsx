@@ -1,21 +1,27 @@
 "use client";
 
-// Planilla de alimentación por turno: la app propone lo TEÓRICO de la dieta y el
-// operario confirma con el chulito o corrige lo REAL. Solo se guarda lo marcado.
+// Planilla de alimentación por turno, en CUADRO: una fila por animal o grupo y una columna
+// por alimento. La app trae lo TEÓRICO de la dieta en cada celda; el operario corrige lo
+// real y marca la fila. Una fila marcada guarda todas sus celdas; solo se guarda lo marcado.
+// Pensada para el celular en la pesebrera: la primera columna queda fija al desplazarse.
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { cargarPlanilla, guardarPlanilla, type Planilla } from "./actions";
+import { cargarPlanilla, guardarPlanilla, type FilaPlanilla, type Planilla } from "./actions";
+import { agruparPlanilla, categoriasDelCuadro, filtrarDestinos, redondear2 } from "@/lib/animales/planilla-cuadro";
+import { parseNumero } from "@/lib/animales/dietas";
+import FueraDeDieta from "./FueraDeDieta";
 
 const input = "rounded-lg border border-ranch-marron/30 px-3 py-2 text-sm";
 const boton = "rounded-lg bg-ranch-marron px-4 py-2 text-sm font-semibold text-ranch-crema disabled:opacity-50";
 const botonSec = "rounded-lg border border-ranch-marron/30 px-3 py-1.5 text-xs font-semibold text-ranch-marron hover:bg-ranch-crema/60";
 const card = "rounded-2xl border-2 border-ranch-marron/15 bg-white";
-const th = "px-3 py-2 text-xs uppercase text-ranch-marron/60";
+const th = "px-2 py-2 text-xs uppercase text-ranch-marron/60 align-bottom";
 
-type Fila = { cantidad: string; nota: string; marcada: boolean };
+const nombreUnidad = (u: string, n: number) => (u === "paca" ? (n === 1 ? "paca" : "pacas") : u);
+const numero = (n: number) => n.toLocaleString("es-CO", { maximumFractionDigits: 2 });
 
 export default function PlanillaAlimentacion({
-  hoy, busy, correr, empleados, version,
+  hoy, busy, correr, empleados, version, animales, alimentos, esSupervisor,
 }: {
   hoy: string;
   busy: boolean;
@@ -23,13 +29,24 @@ export default function PlanillaAlimentacion({
   empleados: { id: string; nombre: string }[];
   /** Cambia cuando algo se anula en la bitácora, para recargar. */
   version: number;
+  animales: { id: string; nombre: string; categoria: string; cantidad: number }[];
+  alimentos: { id: string; nombre: string; unidad_medida: string; equivalencia_g: number | null; costo_unitario: number | null; activo: boolean }[];
+  /** Solo un supervisor crea suplementos de varios días o los termina. */
+  esSupervisor: boolean;
 }) {
   const [fecha, setFecha] = useState(hoy);
   const [franja, setFranja] = useState<string>("07:00");
   const [planilla, setPlanilla] = useState<Planilla | null>(null);
   const [cargando, setCargando] = useState(false);
-  const [filas, setFilas] = useState<Record<string, Fila>>({});
+  // Lo real de cada celda (por turno y ración), y lo marcado / la nota de cada fila (por turno y destino).
+  const [valores, setValores] = useState<Record<string, string>>({});
+  const [marcadas, setMarcadas] = useState<Record<string, boolean>>({});
+  const [notas, setNotas] = useState<Record<string, string>>({});
   const [empleado, setEmpleado] = useState("");
+  const [categoria, setCategoria] = useState("");
+  const [busca, setBusca] = useState("");
+  const [errorLocal, setErrorLocal] = useState<string | null>(null);
+  const [recarga, setRecarga] = useState(0);
 
   const recargar = useCallback(async (f: string) => {
     setCargando(true);
@@ -37,50 +54,82 @@ export default function PlanillaAlimentacion({
     setCargando(false);
     setPlanilla(p);
     // Lo real arranca igual a lo teórico: si se dio lo que tocaba, basta el chulito.
-    const nuevas: Record<string, Fila> = {};
-    for (const t of p.turnos) for (const x of t.filas) nuevas[`${t.franja}|${x.racion_id}`] = { cantidad: x.sugerido, nota: "", marcada: false };
-    setFilas(nuevas);
+    const nuevos: Record<string, string> = {};
+    for (const t of p.turnos) for (const x of t.filas) nuevos[`${t.franja}|${x.racion_id}`] = x.sugerido;
+    setValores(nuevos);
+    setMarcadas({});
+    setNotas({});
+    setErrorLocal(null);
     if (p.turnos.length > 0 && !p.turnos.some((t) => t.franja === franja)) setFranja(p.turnos[0].franja);
   }, [franja]);
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { void recargar(fecha); }, [fecha, version]);
+  useEffect(() => { void recargar(fecha); }, [fecha, version, recarga]);
 
   const turno = planilla?.turnos.find((t) => t.franja === franja) ?? null;
-  const pendientes = useMemo(() => (turno ? turno.filas.filter((x) => !x.registrado) : []), [turno]);
-  const marcadas = pendientes.filter((x) => filas[`${franja}|${x.racion_id}`]?.marcada);
+  const cuadro = useMemo(() => agruparPlanilla(turno?.filas ?? []), [turno]);
+  const categorias = useMemo(() => categoriasDelCuadro(cuadro.destinos), [cuadro]);
+  const visibles = useMemo(() => filtrarDestinos(cuadro.destinos, { categoria, busca }), [cuadro, categoria, busca]);
 
-  const cambiar = (id: string, c: Partial<Fila>) =>
-    setFilas((prev) => ({ ...prev, [`${franja}|${id}`]: { ...prev[`${franja}|${id}`], ...c } }));
+  const k = (racionId: string) => `${franja}|${racionId}`;
+  const kd = (destinoKey: string) => `${franja}|${destinoKey}`;
+  const pendientesDe = (celdas: FilaPlanilla[][]) => celdas.flat().filter((x) => !x.registrado);
+  const celdasDe = (d: (typeof cuadro.destinos)[number]) => Object.values(d.celdas);
 
-  const marcarTodas = (v: boolean) =>
-    setFilas((prev) => {
+  // Filas con algo por registrar (las ya registradas completas no se marcan).
+  const conPendiente = useMemo(() => visibles.filter((d) => pendientesDe(celdasDe(d)).length > 0), [visibles]); // eslint-disable-line react-hooks/exhaustive-deps
+  const todasConPendiente = useMemo(() => cuadro.destinos.filter((d) => pendientesDe(celdasDe(d)).length > 0), [cuadro]); // eslint-disable-line react-hooks/exhaustive-deps
+  const marcadasLista = todasConPendiente.filter((d) => marcadas[kd(d.key)]);
+  const entregas = marcadasLista.reduce((t, d) => t + pendientesDe(celdasDe(d)).length, 0);
+
+  const marcarVisibles = (v: boolean) =>
+    setMarcadas((prev) => {
       const n = { ...prev };
-      for (const x of pendientes) n[`${franja}|${x.racion_id}`] = { ...n[`${franja}|${x.racion_id}`], marcada: v };
+      for (const d of conPendiente) n[kd(d.key)] = v;
       return n;
     });
 
+  const cambiarValor = (racionId: string, destinoKey: string, v: string) => {
+    setValores((prev) => ({ ...prev, [k(racionId)]: v }));
+    // Cambiar el número ya es confirmar la fila.
+    setMarcadas((prev) => ({ ...prev, [kd(destinoKey)]: true }));
+  };
+
+  // Lo que se va a dar, por alimento, de las filas marcadas.
+  const totalMarcado = (alimentoId: string) => {
+    let t = 0;
+    for (const d of marcadasLista) for (const x of d.celdas[alimentoId] ?? []) if (!x.registrado) t += parseNumero(valores[k(x.racion_id)]) ?? 0;
+    return redondear2(t);
+  };
+
   async function guardar() {
+    const filas: { racion_id: string; cantidad: string; nota: string | null }[] = [];
+    for (const d of marcadasLista) {
+      const nota = notas[kd(d.key)]?.trim() || null;
+      for (const x of pendientesDe(celdasDe(d))) {
+        const v = valores[k(x.racion_id)] ?? "";
+        if (parseNumero(v) === null) {
+          setErrorLocal(`${d.destino} · ${x.alimento}: escriba la cantidad real (0 si no se dio nada).`);
+          return;
+        }
+        filas.push({ racion_id: x.racion_id, cantidad: v, nota: nota && v.trim() !== x.sugerido ? nota : null });
+      }
+    }
+    setErrorLocal(null);
     const ok = await correr(
-      () => guardarPlanilla({
-        fecha, franja, empleado_id: empleado || null,
-        filas: marcadas.map((x) => {
-          const f = filas[`${franja}|${x.racion_id}`];
-          return { racion_id: x.racion_id, cantidad: f.cantidad, nota: f.nota || null };
-        }),
-      }),
-      `Turno guardado: ${marcadas.length} entrega(s).`,
+      () => guardarPlanilla({ fecha, franja, empleado_id: empleado || null, filas }),
+      `Turno guardado: ${marcadasLista.length} fila(s), ${filas.length} entrega(s).`,
     );
     if (ok) await recargar(fecha);
   }
 
   return (
-    <section className={`mb-4 ${card} p-4`}>
+    <section className={`mb-4 ${card} p-3 sm:p-4`}>
       <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="font-bold text-ranch-marron">Planilla de alimentación</h2>
           <p className="text-xs text-ranch-marron/55">
-            La app trae lo teórico de la dieta. Escriba lo real que se dio y marque el chulito; solo se guarda lo marcado.
+            Una fila por animal o grupo. Corrija lo real que se dio y marque la fila; solo se guarda lo marcado.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -91,6 +140,8 @@ export default function PlanillaAlimentacion({
           </select>
         </div>
       </div>
+
+      <FueraDeDieta hoy={hoy} busy={busy} correr={correr} animales={animales} alimentos={alimentos} version={version} esSupervisor={esSupervisor} onCambio={() => setRecarga((n) => n + 1)} />
 
       {planilla && !planilla.ok && <p className="mb-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{planilla.error}</p>}
 
@@ -112,96 +163,140 @@ export default function PlanillaAlimentacion({
       </div>
 
       {turno && (
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead className="bg-ranch-crema/60">
-              <tr>
-                <th className={`${th} w-10 text-center`}>
-                  <input
-                    type="checkbox" aria-label="Marcar todas"
-                    checked={pendientes.length > 0 && marcadas.length === pendientes.length}
-                    onChange={(e) => marcarTodas(e.target.checked)}
-                    disabled={pendientes.length === 0}
-                  />
-                </th>
-                <th className={th}>Destino</th>
-                <th className={th}>Alimento</th>
-                <th className={`${th} text-right`}>Teórico</th>
-                <th className={th}>Real</th>
-                <th className={th}>Nota</th>
-              </tr>
-            </thead>
-            <tbody>
-              {turno.filas.map((x) => {
-                const f = filas[`${franja}|${x.racion_id}`];
-                const distinto = f && f.cantidad.trim() !== x.sugerido;
-                if (x.registrado) {
+        <>
+          <div className="mb-2 flex flex-wrap items-center gap-2">
+            <select className={input} value={categoria} onChange={(e) => setCategoria(e.target.value)} aria-label="Filtrar por categoría">
+              <option value="">Todas las categorías</option>
+              {categorias.map((c) => <option key={c} value={c}>{c}</option>)}
+            </select>
+            <input className={`${input} w-44`} placeholder="Buscar por nombre…" value={busca} onChange={(e) => setBusca(e.target.value)} />
+            <button className={botonSec} disabled={conPendiente.length === 0} onClick={() => marcarVisibles(true)}>Marcar todo ({conPendiente.length})</button>
+            <button className={botonSec} disabled={conPendiente.length === 0} onClick={() => marcarVisibles(false)}>Quitar marcas</button>
+            <span className="text-xs text-ranch-marron/50">{visibles.length} de {cuadro.destinos.length} filas</span>
+          </div>
+
+          <div className="max-h-[70vh] overflow-auto rounded-xl border border-ranch-marron/10">
+            <table className="min-w-max border-separate border-spacing-0 text-left text-sm">
+              <thead>
+                <tr className="bg-ranch-crema">
+                  <th className={`${th} sticky left-0 top-0 z-30 min-w-[9.5rem] border-r border-ranch-marron/10 bg-ranch-crema`}>
+                    <label className="flex items-center gap-2">
+                      <input
+                        type="checkbox" aria-label="Marcar todas las filas que se ven"
+                        checked={conPendiente.length > 0 && conPendiente.every((d) => marcadas[kd(d.key)])}
+                        onChange={(e) => marcarVisibles(e.target.checked)}
+                        disabled={conPendiente.length === 0}
+                      />
+                      Animal / grupo
+                    </label>
+                  </th>
+                  {cuadro.columnas.map((c) => (
+                    <th key={c.alimento_id} className={`${th} sticky top-0 z-20 min-w-[5.5rem] bg-ranch-crema text-center`}>
+                      <span className="block leading-tight">{c.alimento}</span>
+                      <span className="block text-[10px] font-normal normal-case text-ranch-marron/55">
+                        {numero(c.totalTeorico)} {nombreUnidad(c.unidad, c.totalTeorico)}
+                      </span>
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {visibles.map((d) => {
+                  const pend = pendientesDe(celdasDe(d));
+                  const completa = pend.length === 0;
+                  const marcada = !!marcadas[kd(d.key)];
                   return (
-                    <tr key={x.racion_id} className="border-t border-ranch-marron/10 bg-ranch-verde/5">
-                      <td className="px-3 py-2 text-center text-ranch-verde">✔</td>
-                      <td className="px-3 py-2 font-semibold text-ranch-marron">{x.destino}</td>
-                      <td className="px-3 py-2 text-ranch-marron/70">{x.alimento}</td>
-                      <td className="px-3 py-2 text-right text-ranch-marron/60">{x.teoricoTexto}</td>
-                      <td className="px-3 py-2 font-semibold text-ranch-marron">
-                        {x.registrado.realTexto}
-                        <span className={`ml-2 rounded-full px-2 py-0.5 text-[10px] font-semibold ${x.registrado.estado === "realizada" ? "bg-ranch-verde/15 text-ranch-verde" : x.registrado.estado === "parcial" ? "bg-amber-100 text-amber-700" : "bg-red-100 text-red-700"}`}>
-                          {x.registrado.automatico ? "auto" : x.registrado.estado}
-                        </span>
+                    <tr key={d.key} className={marcada ? "bg-ranch-crema/50" : completa ? "bg-ranch-verde/5" : ""}>
+                      <td className={`sticky left-0 z-10 min-w-[9.5rem] border-r border-t border-ranch-marron/10 px-2 py-1.5 ${marcada ? "bg-ranch-crema" : completa ? "bg-green-50" : "bg-white"}`}>
+                        <label className="flex items-center gap-2">
+                          {completa
+                            ? <span className="w-4 text-center text-ranch-verde">✔</span>
+                            : <input type="checkbox" aria-label={`Confirmar ${d.destino}`} checked={marcada} onChange={(e) => setMarcadas((p) => ({ ...p, [kd(d.key)]: e.target.checked }))} />}
+                          <span className="font-semibold text-ranch-marron">{d.destino}</span>
+                        </label>
+                        {marcada && !completa && (
+                          <input
+                            className="mt-1 w-full rounded border border-ranch-marron/20 px-2 py-1 text-xs"
+                            placeholder="Nota (si cambió algo)"
+                            value={notas[kd(d.key)] ?? ""}
+                            onChange={(e) => setNotas((p) => ({ ...p, [kd(d.key)]: e.target.value }))}
+                          />
+                        )}
                       </td>
-                      <td className="px-3 py-2 text-xs text-ranch-marron/50">{x.registrado.motivo}</td>
+                      {cuadro.columnas.map((c) => {
+                        const celdas = d.celdas[c.alimento_id];
+                        if (!celdas) return <td key={c.alimento_id} className="border-t border-ranch-marron/10 bg-gray-100" aria-label="sin ración" />;
+                        return (
+                          <td key={c.alimento_id} className="border-t border-ranch-marron/10 px-1.5 py-1 text-center align-middle">
+                            {celdas.map((x) => {
+                              const marca = x.suplemento ? "rounded-md border border-amber-400 bg-amber-50 p-0.5" : "";
+                              const titulo = x.suplemento ? `Fuera de dieta: ${x.detalleSuplemento ?? ""}` : x.consumoLibre ? "Consumo libre: una vez al día" : undefined;
+                              if (x.registrado) {
+                                const r = x.registrado;
+                                return (
+                                  <div key={x.racion_id} className={`text-xs font-semibold text-ranch-marron ${marca}`} title={[titulo, r.motivo].filter(Boolean).join(" · ") || undefined}>
+                                    {r.realTexto}
+                                    <span className={`ml-1 rounded-full px-1.5 py-0.5 text-[9px] ${r.estado === "realizada" ? "bg-ranch-verde/15 text-ranch-verde" : r.estado === "parcial" ? "bg-amber-100 text-amber-700" : "bg-red-100 text-red-700"}`}>
+                                      {r.automatico ? "auto" : r.estado}
+                                    </span>
+                                  </div>
+                                );
+                              }
+                              const v = valores[k(x.racion_id)] ?? "";
+                              const distinto = v.trim() !== x.sugerido;
+                              return (
+                                <div key={x.racion_id} className={marca} title={titulo}>
+                                  {x.suplemento && <span className="block text-[9px] font-bold uppercase text-amber-700">+ extra</span>}
+                                  <input
+                                    className={`w-16 rounded-md border px-1.5 py-1.5 text-right text-base sm:text-sm ${distinto ? "border-amber-400 bg-amber-50" : "border-ranch-marron/30"}`}
+                                    inputMode="decimal"
+                                    aria-label={`${d.destino} ${x.alimento}`}
+                                    value={v}
+                                    onChange={(e) => cambiarValor(x.racion_id, d.key, e.target.value)}
+                                  />
+                                  {x.faltaEnBodega && <span className="block text-[9px] font-semibold text-red-600">no alcanza</span>}
+                                </div>
+                              );
+                            })}
+                          </td>
+                        );
+                      })}
                     </tr>
                   );
-                }
-                return (
-                  <tr key={x.racion_id} className={`border-t border-ranch-marron/10 ${f?.marcada ? "bg-ranch-crema/40" : ""}`}>
-                    <td className="px-3 py-2 text-center">
-                      <input type="checkbox" aria-label={`Confirmar ${x.destino} ${x.alimento}`} checked={f?.marcada ?? false} onChange={(e) => cambiar(x.racion_id, { marcada: e.target.checked })} />
-                    </td>
-                    <td className="px-3 py-2 font-semibold text-ranch-marron">
-                      {x.destino}
-                      {x.consumoLibre && <span className="block text-[11px] font-normal text-ranch-marron/45">consumo libre · una vez al día</span>}
-                    </td>
-                    <td className="px-3 py-2 text-ranch-marron/70">
-                      {x.alimento}
-                      {x.bodegaTexto !== null && (
-                        <span className={`block text-[11px] ${x.faltaEnBodega ? "font-semibold text-red-600" : "text-ranch-marron/45"}`}>
-                          bodega: {x.bodegaTexto}{x.faltaEnBodega ? " · no alcanza" : ""}
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-3 py-2 text-right text-ranch-marron/70">{x.teoricoTexto}</td>
-                    <td className="px-3 py-2">
-                      <div className="flex items-center gap-1">
-                        <input
-                          className={`${input} w-24 text-right ${distinto ? "border-amber-400 bg-amber-50" : ""}`}
-                          inputMode="decimal"
-                          value={f?.cantidad ?? ""}
-                          // Cambiar el número ya es confirmar la fila.
-                          onChange={(e) => cambiar(x.racion_id, { cantidad: e.target.value, marcada: true })}
-                        />
-                        <span className="text-xs text-ranch-marron/60">{x.unidad === "paca" ? "pacas" : x.unidad}</span>
-                      </div>
-                    </td>
-                    <td className="px-3 py-2">
-                      <input className={`${input} w-40`} placeholder={distinto ? "¿Por qué cambió?" : "Opcional"} value={f?.nota ?? ""} onChange={(e) => cambiar(x.racion_id, { nota: e.target.value })} />
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+                })}
+                {visibles.length === 0 && (
+                  <tr><td className="px-3 py-4 text-sm text-ranch-marron/50" colSpan={cuadro.columnas.length + 1}>Ninguna fila coincide con el filtro.</td></tr>
+                )}
+              </tbody>
+              <tfoot>
+                <tr className="bg-ranch-crema">
+                  <td className="sticky bottom-0 left-0 z-20 border-r border-t border-ranch-marron/10 bg-ranch-crema px-2 py-2 text-xs font-bold uppercase text-ranch-marron/70">Se va a dar</td>
+                  {cuadro.columnas.map((c) => {
+                    const t = totalMarcado(c.alimento_id);
+                    return (
+                      <td key={c.alimento_id} className="sticky bottom-0 z-10 border-t border-ranch-marron/10 bg-ranch-crema px-1.5 py-2 text-center text-xs font-semibold text-ranch-marron">
+                        {t > 0 ? `${numero(t)} ${nombreUnidad(c.unidad, t)}` : "—"}
+                      </td>
+                    );
+                  })}
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </>
       )}
 
-      {turno && pendientes.length === 0 && (
+      {errorLocal && <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{errorLocal}</p>}
+
+      {turno && todasConPendiente.length === 0 && (
         <p className="mt-3 text-sm font-semibold text-ranch-verde">Este turno ya quedó registrado completo.</p>
       )}
-      {turno && pendientes.length > 0 && (
+      {turno && todasConPendiente.length > 0 && (
         <div className="mt-3 flex flex-wrap items-center gap-3">
-          <button className={boton} disabled={busy || marcadas.length === 0} onClick={guardar}>
-            Guardar {marcadas.length} de {pendientes.length}
+          <button className={boton} disabled={busy || marcadasLista.length === 0} onClick={guardar}>
+            Guardar {marcadasLista.length} de {todasConPendiente.length} filas
           </button>
-          <button className={botonSec} onClick={() => marcarTodas(true)}>Marcar todo</button>
+          {entregas > 0 && <span className="text-xs text-ranch-marron/60">{entregas} entrega(s)</span>}
           <span className="text-xs text-ranch-marron/50">Si no se dio nada, escriba 0. Lo guardado descuenta de bodega.</span>
         </div>
       )}

@@ -13,7 +13,8 @@ import { costoCOP, formatearBase } from "./unidades";
 import { cantidadPorEntrega } from "./racion";
 import { registrarEntregaConKardex } from "./alimentacion";
 import { franjasDeCategoria, esConsumoLibre, cantidadPorFranja, type Franja } from "./auto-alimentacion";
-import { inicioDelDiaOperativo, finDelDiaOperativo } from "@/lib/tiempo";
+import { inicioDelDiaOperativo, finDelDiaOperativo, fechaBogota } from "@/lib/tiempo";
+import { filtroVigencia } from "./vigencia";
 
 const USUARIO_AUTOMATICO = "sistema-alimentacion-automatica";
 
@@ -30,7 +31,7 @@ async function cabezasDeCategoria(categoriaId: string): Promise<number> {
 
 export async function ejecutarAlimentacionAutomatica(franja: Franja, ahora: Date = new Date()): Promise<ResultadoFranja> {
   const raciones = await prisma.racion.findMany({
-    where: { activo: true },
+    where: filtroVigencia(fechaBogota(ahora)),
     include: {
       alimento: true,
       categoria: true,

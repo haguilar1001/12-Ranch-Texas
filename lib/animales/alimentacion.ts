@@ -5,7 +5,7 @@
 
 import type { Tx } from "@/lib/db";
 import { calcularExistencia } from "./existencia";
-import type { EstadoAlimentacion } from "@prisma/client";
+import type { EstadoAlimentacion, MotivoExtra } from "@prisma/client";
 
 /** Recalcula la existencia del alimento desde su kardex (nunca se escribe a mano). */
 export async function recalcularExistencia(tx: Tx, alimentoId: string, usuarioId: string): Promise<number> {
@@ -33,6 +33,9 @@ export interface DatosEntregaAlimento {
   usuario_id: string;
   automatico?: boolean;
   franja?: string | null;
+  /** Entrega fuera de la dieta: por qué y quién la ordenó. */
+  motivo_extra?: MotivoExtra | null;
+  ordenado_por?: string | null;
   observaciones?: string | null;
   creado_por: string;
   motivoMovimiento: string;
@@ -44,7 +47,11 @@ export interface DatosEntregaAlimento {
  * Crea el registro de la bitácora y, si hubo entrega, su salida en el kardex del
  * alimento (con el recálculo de existencia). Una sola transacción, un solo lugar.
  */
-export async function registrarEntregaConKardex(tx: Tx, e: DatosEntregaAlimento): Promise<{ registroId: string; saldo: number }> {
+export async function registrarEntregaConKardex(
+  tx: Tx,
+  e: DatosEntregaAlimento,
+  opciones: { recalcular?: boolean } = {},
+): Promise<{ registroId: string; saldo: number }> {
   const reg = await tx.registroAlimentacion.create({
     data: {
       ...(e.fecha ? { fecha: e.fecha } : {}),
@@ -62,6 +69,8 @@ export async function registrarEntregaConKardex(tx: Tx, e: DatosEntregaAlimento)
       usuario_id: e.usuario_id,
       automatico: e.automatico ?? false,
       franja: e.franja ?? null,
+      motivo_extra: e.motivo_extra ?? null,
+      ordenado_por: e.ordenado_por ?? null,
       observaciones: e.observaciones ?? null,
       creado_por: e.creado_por,
     },
@@ -82,6 +91,8 @@ export async function registrarEntregaConKardex(tx: Tx, e: DatosEntregaAlimento)
     });
   }
 
-  const saldo = await recalcularExistencia(tx, e.alimento_id, e.creado_por);
+  // En un lote (la planilla) se pasa `recalcular: false` y se llama `recalcularExistencia` una
+  // sola vez por alimento al final; entonces `saldo` no vale (0).
+  const saldo = opciones.recalcular === false ? 0 : await recalcularExistencia(tx, e.alimento_id, e.creado_por);
   return { registroId: reg.id, saldo };
 }

@@ -181,6 +181,7 @@ function definicionMenu(): SeccionDef[] {
             ["📒", "Kardex de alimentos", "/admin/granja/kardex-alimentos", "Existencia inicial, entradas, salidas y final del mes", consultaOGranja],
             ["🛒", "Compras", "/admin/animales?tab=compras", "Compras de alimento", granja],
             ["🥕", "Dieta", "/admin/animales?tab=dieta", "Raciones por grupo", granja],
+            ["📊", "Cuadro de dietas", "/admin/granja/dietas", "Dieta de cada animal en un cuadro: editar en lote con fecha de vigencia", consultaOGranja],
             ["📖", "Bitácora", "/admin/animales?tab=bitacora", "Registro de alimentación", granja],
           ],
         },

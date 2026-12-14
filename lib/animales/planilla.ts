@@ -10,6 +10,7 @@
 
 import { cantidadPorEntrega, type FrecuenciaRacion, type ModoRacion } from "./racion";
 import { normalizarUnidad, type AlimentoUnidad } from "./unidades";
+import { parseNumero } from "./dietas";
 import { franjasDeCategoria, esConsumoLibre, cantidadPorFranja, type Franja } from "./auto-alimentacion";
 
 export const ETIQUETA_FRANJA: Record<Franja, string> = {
@@ -72,10 +73,46 @@ export function textoPlanilla(base: number, alimento: AlimentoUnidad): string {
   return `${n.toLocaleString("es-CO", { maximumFractionDigits: 2 })} ${plural}`;
 }
 
-/** Estado del registro según lo real frente a lo teórico. */
-export function estadoEntrega(real: number, teorico: number): "realizada" | "parcial" | "omitida" {
+/**
+ * Estado del registro según lo real frente a lo teórico. `margen` (unidad base) es la
+ * precisión de la planilla: lo que falta por puro redondeo no vuelve "parcial" una entrega.
+ */
+export function estadoEntrega(real: number, teorico: number, margen = 0): "realizada" | "parcial" | "omitida" {
   if (real <= 0) return "omitida";
-  return real < teorico ? "parcial" : "realizada";
+  return real < teorico - margen ? "parcial" : "realizada";
+}
+
+/** Precisión de la planilla en unidad base: se escribe con 2 decimales, o sea ±0,005 de su unidad. */
+export function margenPlanilla(alimento: AlimentoUnidad): number {
+  return Math.floor(unidadPlanilla(alimento).base * 0.005);
+}
+
+/**
+ * Lo REAL de una celda a unidad base. Si lo escrito es lo mismo que se sugirió, se guarda el
+ * teórico EXACTO (la planilla muestra 2 decimales y 0,33 paca no es 1/3 de paca).
+ */
+export function resolverReal(texto: string, teorico: number, alimento: AlimentoUnidad): { real: number; estado: "realizada" | "parcial" | "omitida" } | null {
+  const escrito = parseNumero(texto);
+  if (escrito === null || escrito < 0) return null;
+  const sugerido = parseNumero(aValorPlanilla(teorico, alimento));
+  const real = sugerido !== null && escrito === sugerido ? teorico : Math.round(escrito * unidadPlanilla(alimento).base);
+  return { real, estado: estadoDeEntrega(real, teorico, alimento) };
+}
+
+/** Estado de una entrega ya resuelta, con el margen de precisión de la planilla. */
+export function estadoDeEntrega(real: number, teorico: number, alimento: AlimentoUnidad) {
+  return estadoEntrega(real, teorico, margenPlanilla(alimento));
+}
+
+/**
+ * Con qué se cruza lo ya registrado en un turno: destino + alimento + turno + tipo. NO por
+ * ración: si la dieta cambia "desde hoy" después de guardar el turno, la ración nueva
+ * (otro id) sigue saliendo como ya registrada y no se descuenta doble.
+ */
+export function claveRegistro(x: {
+  animal_id: string | null; categoria_animal_id: string | null; alimento_id: string; franja: string; suplemento: boolean;
+}): string {
+  return [x.animal_id ?? `cat:${x.categoria_animal_id}`, x.alimento_id, x.franja, x.suplemento ? "suplemento" : "dieta"].join("|");
 }
 
 /** Instante del registro: hoy = ahora; un día pasado = la hora del turno ese día. */

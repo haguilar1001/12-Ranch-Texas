@@ -4,6 +4,8 @@
 
 import { prisma } from "@/lib/db";
 import { consumoBaseDiario, costoMensual } from "@/lib/animales/racion";
+import { filtroVigencia } from "@/lib/animales/vigencia";
+import { fechaBogota } from "@/lib/tiempo";
 import { baseporUnidadCompra, costoCOP } from "@/lib/animales/unidades";
 import { resumirPorTipo, ETIQUETA_ANIMAL, ETIQUETA_EQUIPO, type TipoMovAnimal, type TipoMovEquipo } from "@/lib/inventario/kardex";
 
@@ -11,7 +13,7 @@ export interface Novedad { tipo: string; movimientos: number; cantidad: number; 
 
 async function racionesConCalculo() {
   const [raciones, grupos] = await Promise.all([
-    prisma.racion.findMany({ where: { activo: true }, include: { alimento: true, animal: true, categoria: true } }),
+    prisma.racion.findMany({ where: filtroVigencia(fechaBogota()), include: { alimento: true, animal: true, categoria: true } }),
     prisma.animal.findMany({ where: { activo: true }, select: { categoria_id: true, cantidad: true } }),
   ]);
   const porCat = new Map<string, number>();

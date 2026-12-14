@@ -4,7 +4,9 @@ import { obtenerSesion, tieneRol, puedeOperarGranja } from "@/lib/auth/sesion";
 import { formatearBase, costoCOP, type AlimentoUnidad } from "@/lib/animales/unidades";
 import { consumoBaseDiario, costoDiario, costoMensual, describirRacion, sugerenciaDeEntrega } from "@/lib/animales/racion";
 import { diasDeAutonomia } from "@/lib/animales/existencia";
-import { inicioDelDiaOperativo, formatearFechaHoraCortaBogota, fechaBogota } from "@/lib/tiempo";
+import { inicioDelDiaOperativo, formatearFechaHoraCortaBogota, fechaBogota, fechaAMD } from "@/lib/tiempo";
+import { racionVigenteEn, diaComoFecha } from "@/lib/animales/vigencia";
+import { etiquetaMotivoExtra } from "@/lib/animales/fuera-dieta";
 import { resumirPorTipo, ETIQUETA_ANIMAL, type TipoMovAnimal } from "@/lib/inventario/kardex";
 import AnimalesClient from "./AnimalesClient";
 
@@ -35,6 +37,8 @@ export default async function AnimalesPage({ searchParams }: { searchParams: Pro
     prisma.recinto.findMany({ orderBy: [{ activo: "desc" }, { nombre: "asc" }] }),
     prisma.alimento.findMany({ orderBy: [{ activo: "desc" }, { nombre: "asc" }] }),
     prisma.racion.findMany({
+      // Las dietas cerradas por vigencia (las que reemplazó el cuadro de dietas) ya son historia.
+      where: { OR: [{ vigente_hasta: null }, { vigente_hasta: { gte: diaComoFecha(fechaBogota()) } }] },
       include: {
         alimento: true,
         animal: { select: { id: true, nombre: true, cantidad: true, categoria_id: true } },
@@ -88,12 +92,15 @@ export default async function AnimalesPage({ searchParams }: { searchParams: Pro
 
   // ---- Raciones con su cálculo (aquí vive la regla individual vs. grupal).
   const consumoDiarioPorAlimento = new Map<string, number>();
+  const hoyDia = fechaBogota();
   const raciones = racionesRaw.map((r) => {
+    // "Activa" = activa Y dentro de su vigencia hoy (una dieta programada para mañana aún no rige).
+    const vigente = racionVigenteEn(r, hoyDia);
     const cabezas = r.animal ? r.animal.cantidad : cabezasPorCategoria.get(r.categoria_animal_id ?? "") ?? 0;
     const calc = { cantidad: r.cantidad, unidad: r.unidad, modo: r.modo, frecuencia: r.frecuencia };
     const al = unidadDe(r.alimento);
     const diario = consumoBaseDiario(calc, cabezas, al);
-    if (r.activo && diario) {
+    if (vigente && diario) {
       consumoDiarioPorAlimento.set(r.alimento_id, (consumoDiarioPorAlimento.get(r.alimento_id) ?? 0) + diario);
     }
     return {
@@ -109,7 +116,11 @@ export default async function AnimalesPage({ searchParams }: { searchParams: Pro
       frecuencia: r.frecuencia,
       horario: r.horario,
       observaciones: r.observaciones,
-      activo: r.activo,
+      activo: vigente,
+      tipo: r.tipo,
+      vigencia: r.tipo === "suplemento"
+        ? [etiquetaMotivoExtra(r.motivo_extra), r.ordenado_por ? `ordenó ${r.ordenado_por}` : null, r.vigente_hasta ? `hasta ${fechaAMD(r.vigente_hasta)}` : null].filter(Boolean).join(" · ")
+        : null,
       cabezas,
       resumen: describirRacion(calc),
       diarioTexto: diario === null ? null : formatearBase(diario, al),
@@ -199,7 +210,9 @@ export default async function AnimalesPage({ searchParams }: { searchParams: Pro
       costo: b.costo,
       estado: b.estado,
       motivo: b.motivo,
-      observaciones: b.observaciones,
+      observaciones: b.motivo_extra
+        ? [`Fuera de dieta: ${etiquetaMotivoExtra(b.motivo_extra)}`, b.ordenado_por ? `ordenó ${b.ordenado_por}` : null, b.observaciones].filter(Boolean).join(" · ")
+        : b.observaciones,
       anulado: b.anulado,
       motivo_anulacion: b.motivo_anulacion,
       automatico: b.automatico,
@@ -247,7 +260,7 @@ export default async function AnimalesPage({ searchParams }: { searchParams: Pro
   const resumenMes = resumirPorTipo(novedadesMesRaw).map((r) => ({ ...r, etiqueta: ETIQUETA_ANIMAL[r.tipo as TipoMovAnimal] ?? r.tipo }));
 
   const registrosHoy = bitacoraRaw.filter((b) => b.fecha >= desdeHoy && !b.anulado);
-  const racionesDiariasActivas = racionesRaw.filter((r) => r.activo && r.frecuencia === "diaria").length;
+  const racionesDiariasActivas = racionesRaw.filter((r) => racionVigenteEn(r, hoyDia) && r.frecuencia === "diaria").length;
 
   const kpis = {
     cabezas: animalesRaw.reduce((t, a) => t + a.cantidad, 0),

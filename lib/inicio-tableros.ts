@@ -5,6 +5,7 @@ import { ventasOtrasDelParque } from "./reportes/ventas-otras";
 import { inicioDelDiaOperativo, fechaBogota } from "./tiempo";
 import { alertasEquipos } from "./equipos/mantenimiento";
 import { consumoBaseDiario } from "./animales/racion";
+import { filtroVigencia } from "./animales/vigencia";
 import { formatearBase } from "./animales/unidades";
 import { estadoStock } from "./granja/insumos";
 import { egresosEntre } from "./egresos/egresos";
@@ -108,7 +109,7 @@ export async function tableroGranja() {
   const [animales, alimentos, raciones, productos, produccionMes, insumos, tratamientos, fumigaciones] = await Promise.all([
     prisma.animal.findMany({ where: { activo: true }, select: { estado: true, cantidad: true, categoria_id: true } }),
     prisma.alimento.findMany({ where: { activo: true } }),
-    prisma.racion.findMany({ where: { activo: true }, include: { animal: { select: { cantidad: true } } } }),
+    prisma.racion.findMany({ where: filtroVigencia(hoy), include: { animal: { select: { cantidad: true } } } }),
     prisma.productoGranja.findMany({ where: { activo: true }, select: { id: true, nombre: true, unidad: true, existencia: true } }),
     prisma.movimientoProducto.groupBy({ by: ["producto_id", "tipo"], where: { anulado: false, fecha: { gte: mesUTC } }, _sum: { cantidad: true, valor: true } }),
     prisma.insumoGranja.findMany({ where: { activo: true }, select: { nombre: true, existencia: true, stock_minimo: true, unidad: true } }),

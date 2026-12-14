@@ -1387,6 +1387,22 @@ enum ModoRacion {
   grupal // cantidad TOTAL para todo el lote/recinto, sin importar cuántas cabezas
 }
 
+// Una ración es la DIETA de siempre o un SUPLEMENTO temporal fuera de la dieta
+// (enfermedad, desnutrición...), con fecha de fin: deja de aparecer solo.
+enum TipoRacion {
+  dieta
+  suplemento
+}
+
+// Por qué se da alimento fuera de la dieta.
+enum MotivoExtra {
+  enfermedad
+  desnutricion
+  recuperacion
+  tratamiento
+  otro
+}
+
 // Período al que corresponde `Racion.cantidad`.
 enum FrecuenciaRacion {
   diaria
@@ -1592,6 +1608,13 @@ model Racion {
   horario             String? // "6:00 a.m.", "mañana y tarde"...
   observaciones       String?
   activo              Boolean          @default(true)
+  tipo                TipoRacion       @default(dieta)
+  // Vigencia por día operativo Bogotá (se guarda 00:00 -05:00). null = sin límite. Aplica en F si
+  // activo && (desde null o <= F) && (hasta null o >= F). Cambiar una dieta = cerrar la vieja y crear otra.
+  vigente_desde       DateTime?
+  vigente_hasta       DateTime?
+  motivo_extra        MotivoExtra? // solo suplementos
+  ordenado_por        String? // quién lo ordenó (p. ej. la veterinaria); solo suplementos
 
   categoria      CategoriaAnimal?       @relation(fields: [categoria_animal_id], references: [id])
   animal         Animal?                @relation(fields: [animal_id], references: [id])
@@ -1627,6 +1650,8 @@ model RegistroAlimentacion {
   automatico          Boolean            @default(false) // creado solo por el reparto automático de horarios
   franja              String? // "07:00" | "12:00" | "16:00": solo si automatico=true
   observaciones       String?
+  motivo_extra        MotivoExtra? // entrega fuera de la dieta: por qué
+  ordenado_por        String? // entrega fuera de la dieta: quién la ordenó
   anulado             Boolean            @default(false)
   motivo_anulacion    String?
 

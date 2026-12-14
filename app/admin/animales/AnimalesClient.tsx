@@ -8,7 +8,7 @@ import {
   crearAnimal, editarAnimal, trasladarAnimal, cambiarEstadoAnimal,
   crearAlimento, editarAlimento, cambiarEstadoAlimento, registrarMovimientoAlimento,
   crearRacion, editarRacion, cambiarEstadoRacion,
-  registrarAlimentacion, anularAlimentacion,
+  anularAlimentacion,
   registrarCompraAlimento, anularCompraAlimento,
   registrarNovedadAnimal, anularNovedadAnimal, agregarFotosNovedad,
 } from "./actions";
@@ -56,6 +56,7 @@ export interface RacionVista {
   id: string; destino: string; esGrupo: boolean; destino_id: string; alimento_id: string; alimento: string;
   cantidad: number; unidad: string; modo: string; frecuencia: string; horario: string | null;
   observaciones: string | null; activo: boolean; cabezas: number; resumen: string;
+  tipo: string; vigencia: string | null;
   diarioTexto: string | null; sugerido: { cantidad: string; unidad: string } | null;
   costoDiario: number | null; costoMensual: number | null;
 }
@@ -1430,7 +1431,10 @@ function Dieta({
     <>
       <div className="mb-3 flex items-center justify-between">
         <h2 className="font-bold text-ranch-marron">Dieta ({raciones.filter((r) => r.activo).length} raciones activas)</h2>
-        {esSupervisor && <button onClick={() => setAbierto(!abierto)} className={botonSec}>{abierto ? "Cerrar" : "+ Nueva ración"}</button>}
+        <div className="flex gap-2">
+          <a href="/admin/granja/dietas" className={botonSec}>Cuadro de dietas</a>
+          {esSupervisor && <button onClick={() => setAbierto(!abierto)} className={botonSec}>{abierto ? "Cerrar" : "+ Nueva ración"}</button>}
+        </div>
       </div>
 
       {abierto && esSupervisor && (
@@ -1502,7 +1506,11 @@ function Dieta({
                     {r.destino}
                     <span className="block text-xs font-normal text-ranch-marron/50">{r.esGrupo ? "grupo" : "categoría"} · {r.cabezas} cabezas</span>
                   </td>
-                  <td className="px-3 py-2 text-ranch-marron/70">{r.alimento}</td>
+                  <td className="px-3 py-2 text-ranch-marron/70">
+                    {r.alimento}
+                    {r.tipo === "suplemento" && <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800" title={r.vigencia ?? ""}>+ extra</span>}
+                    {r.tipo === "suplemento" && r.vigencia && <span className="block text-[11px] text-ranch-marron/45">{r.vigencia}</span>}
+                  </td>
                   <td className="px-3 py-2 text-ranch-marron/70">
                     {editando && edicion ? (
                       <span className="flex gap-1">
@@ -1572,33 +1580,15 @@ function Dieta({
 // ------------------------------------------------------------------ BITÁCORA
 
 function Bitacora({
-  busy, correr, esAdmin, hoy, bitacora, raciones, animales, alimentos, empleados, kpis,
+  busy, correr, esAdmin, esSupervisor, hoy, bitacora, animales, alimentos, empleados, kpis,
 }: Comun & {
   hoy: string;
   bitacora: BitacoraVista[]; raciones: RacionVista[]; animales: AnimalVista[];
   alimentos: AlimentoVista[]; empleados: { id: string; nombre: string }[];
   kpis: { entregasHoy: number; costoHoy: number; racionesDiariasActivas: number };
 }) {
-  const activas = useMemo(() => raciones.filter((r) => r.activo), [raciones]);
-  const [form, setForm] = useState({ racion_id: "", animal_id: "", alimento_id: "", cantidad: "", unidad: "kg", estado: "realizada", motivo: "", empleado_id: "", observaciones: "" });
   const [anulando, setAnulando] = useState<{ id: string; motivo: string } | null>(null);
-  const [extra, setExtra] = useState(false);
   const [version, setVersion] = useState(0);
-
-  const racionSel = activas.find((r) => r.id === form.racion_id) ?? null;
-
-  function elegirRacion(id: string) {
-    const r = activas.find((x) => x.id === id);
-    // Se propone lo que toca HOY (la ración mensual ya viene prorrateada al día).
-    setForm({
-      ...form,
-      racion_id: id,
-      animal_id: "",
-      alimento_id: "",
-      unidad: r?.sugerido?.unidad ?? "kg",
-      cantidad: r?.sugerido?.cantidad ?? "",
-    });
-  }
 
   return (
     <>
@@ -1608,78 +1598,7 @@ function Bitacora({
         <Kpi label="Costo de hoy" valor={formatearCOP(kpis.costoHoy)} />
       </div>
 
-      <PlanillaAlimentacion hoy={hoy} busy={busy} correr={correr} empleados={empleados} version={version} />
-
-      <div className="mb-4">
-        <button className={botonSec} onClick={() => setExtra(!extra)}>{extra ? "Cerrar entrega extraordinaria" : "+ Entrega extraordinaria (fuera de la dieta)"}</button>
-      </div>
-
-      {extra && <section className={`mb-4 ${card} p-4`}>
-        <h2 className="mb-3 font-bold text-ranch-marron">Entrega extraordinaria</h2>
-        <div className="grid gap-3 sm:grid-cols-3">
-          <select className={`${input} sm:col-span-2`} value={form.racion_id} onChange={(e) => elegirRacion(e.target.value)}>
-            <option value="">Entrega extraordinaria (sin ración)</option>
-            {activas.map((r) => (
-              <option key={r.id} value={r.id}>{r.destino} · {r.alimento} · {r.resumen}</option>
-            ))}
-          </select>
-          <select className={input} value={form.empleado_id} onChange={(e) => setForm({ ...form, empleado_id: e.target.value })}>
-            <option value="">¿Quién alimentó? (opcional)</option>
-            {empleados.map((e2) => <option key={e2.id} value={e2.id}>{e2.nombre}</option>)}
-          </select>
-
-          {!racionSel && (
-            <>
-              <select className={input} value={form.animal_id} onChange={(e) => setForm({ ...form, animal_id: e.target.value })}>
-                <option value="">Grupo…</option>
-                {animales.map((a) => <option key={a.id} value={a.id}>{a.nombre} ({a.cantidad})</option>)}
-              </select>
-              <select className={input} value={form.alimento_id} onChange={(e) => setForm({ ...form, alimento_id: e.target.value })}>
-                <option value="">Alimento…</option>
-                {alimentos.filter((a) => a.activo).map((a) => <option key={a.id} value={a.id}>{a.nombre}</option>)}
-              </select>
-            </>
-          )}
-
-          <select className={input} value={form.estado} onChange={(e) => setForm({ ...form, estado: e.target.value })}>
-            <option value="realizada">Realizada</option>
-            <option value="parcial">Parcial</option>
-            <option value="omitida">No se alimentó</option>
-          </select>
-
-          {form.estado !== "omitida" && (
-            <>
-              <input className={input} placeholder="Cantidad entregada" inputMode="decimal" value={form.cantidad} onChange={(e) => setForm({ ...form, cantidad: e.target.value })} />
-              <select className={input} value={form.unidad} onChange={(e) => setForm({ ...form, unidad: e.target.value })}>
-                {UNIDADES.map((u) => <option key={u} value={u}>{u}</option>)}
-              </select>
-            </>
-          )}
-
-          <input
-            className={`${input} sm:col-span-2`}
-            placeholder={form.estado === "realizada" ? "Motivo (opcional)" : "Motivo (obligatorio)"}
-            value={form.motivo}
-            onChange={(e) => setForm({ ...form, motivo: e.target.value })}
-          />
-          <input className={input} placeholder="Observaciones" value={form.observaciones} onChange={(e) => setForm({ ...form, observaciones: e.target.value })} />
-        </div>
-
-        {racionSel && (
-          <p className="mt-2 text-xs text-ranch-marron/55">
-            Según la dieta le tocan <strong>{racionSel.diarioTexto ?? "—"}</strong> al día
-            {racionSel.modo === "individual" ? ` (${racionSel.cantidad} ${racionSel.unidad} × ${racionSel.cabezas} cabezas)` : " para todo el lote"}.
-          </p>
-        )}
-
-        <button
-          className={`${boton} mt-3`} disabled={busy}
-          onClick={async () => {
-            const ok = await correr(() => registrarAlimentacion(form), "Alimentación registrada.");
-            if (ok) setForm({ ...form, cantidad: "", motivo: "", observaciones: "" });
-          }}
-        >Registrar</button>
-      </section>}
+      <PlanillaAlimentacion hoy={hoy} busy={busy} correr={correr} empleados={empleados} version={version} animales={animales} alimentos={alimentos} esSupervisor={esSupervisor} />
 
       <div className={`overflow-x-auto ${card}`}>
         <table className="w-full text-left text-sm">
