@@ -70,11 +70,31 @@ export default function KardexVista({
         details[data-kardex]:not([open]) { display: none }
         body[data-kardex-solo] .kardex-resumen { display: none }
         body[data-kardex-solo] details[data-kardex]:not([data-pdf-sel]) { display: none }
+        /* Cada artículo en su hoja cuando se exporta todo. */
+        body:not([data-kardex-solo]) details[data-kardex] { break-before: page }
+        * { -webkit-print-color-adjust: exact; print-color-adjust: exact }
+        table.kardex-tabla { border-collapse: collapse; width: 100% }
+        table.kardex-tabla th, table.kardex-tabla td { border: 1px solid #c9b8a3 !important; padding: 3px 6px !important }
+        table.kardex-tabla thead th { background: #efe6d6 !important; color: #4a2c17 !important }
+        table.kardex-tabla tr.kardex-total td { background: #f6f0e6 !important }
+        details[data-kardex] > summary { background: #4a2c17 !important; color: #fff !important; border-radius: 4px; padding: 6px 10px !important; margin-bottom: 4px }
+        details[data-kardex] > summary * { color: #fff !important }
+        details[data-kardex] > div { padding: 0 !important }
       }`}</style>
-      <div className="mb-3 hidden text-xs text-ranch-marron/70 print:block">
-        <b>Parque Ranch Texas</b> · {titulo} · <span className="capitalize">{periodo.etiqueta}</span> · generado {fechaAMD(hoy)} {horaBogota()}
+      {/* Encabezado del PDF (solo en papel). */}
+      <div className="mb-3 hidden items-center gap-4 border-b-2 border-ranch-marron pb-2 print:flex">
+        <img src="/logo.png" alt="Ranch Texas" className="h-14 w-auto" />
+        <div className="flex-1">
+          <p className="text-xl font-black leading-tight text-ranch-marron">{titulo}</p>
+          <p className="text-sm capitalize text-ranch-marron/80">{periodo.etiqueta}</p>
+        </div>
+        <div className="text-right text-xs leading-snug text-ranch-marron/80">
+          <p className="font-bold text-ranch-marron">Parque Ranch Texas</p>
+          <p>Baranoa, Atlántico</p>
+          <p>Generado {fechaAMD(hoy)} {horaBogota()}</p>
+        </div>
       </div>
-      <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+      <div className="mb-1 flex flex-wrap items-center justify-between gap-2 print:hidden">
         <h1 className="text-3xl font-black text-ranch-marron">{titulo}</h1>
         <div className="print:hidden"><BotonPdf nombreArchivo={`${titulo} ${periodoArchivo}`} etiqueta="📄 Exportar todo a PDF" /></div>
       </div>
@@ -87,7 +107,7 @@ export default function KardexVista({
       <p className="mb-3 text-xs text-ranch-marron/50 print:hidden">Para el PDF, en la ventana de impresión elige <b>Guardar como PDF</b> como destino. Sale en hoja horizontal.</p>
 
       <div className={`${card} kardex-resumen mb-5 overflow-x-auto print:rounded-none print:border-0`}>
-        <table className="w-full text-xs uppercase leading-tight">
+        <table className="kardex-tabla w-full text-xs uppercase leading-tight">
           <thead>
             <tr className="border-b border-ranch-marron/15 text-left text-[11px] text-ranch-marron/50">
               <th className="px-2 py-2 capitalize">{singular}</th><th className="px-2 py-2">Unidad</th>
@@ -137,7 +157,7 @@ export default function KardexVista({
               </span>
             </summary>
             <div className="overflow-x-auto px-2 pb-3">
-              <table className="w-full text-xs uppercase leading-tight">
+              <table className="kardex-tabla w-full text-xs uppercase leading-tight">
                 <thead>
                   <tr className="border-b border-ranch-marron/15 text-left text-[11px] text-ranch-marron/50">
                     <th className="px-2 py-2">Fecha</th><th className="px-2 py-2">{soloDia ? "Registrado" : "Hora"}</th><th className="px-2 py-2">Movimiento</th><th className="px-2 py-2">Detalle</th>
@@ -162,7 +182,7 @@ export default function KardexVista({
                       <td className="whitespace-nowrap px-2 py-1.5 text-ranch-marron/60">{l.quien ?? "—"}</td>
                     </tr>
                   ))}
-                  <tr className="border-t-2 border-ranch-marron/20 font-bold text-ranch-marron">
+                  <tr className="kardex-total border-t-2 border-ranch-marron/20 font-bold text-ranch-marron">
                     <td className="px-2 py-1.5" colSpan={4}>Existencia final</td>
                     <td className={td}>{it.k.entradas ? `+${cant(it.k.entradas, it, decDetalle)}` : ""}</td>
                     <td className={td}>{it.k.salidas ? `−${cant(it.k.salidas, it, decDetalle)}` : ""}</td>
