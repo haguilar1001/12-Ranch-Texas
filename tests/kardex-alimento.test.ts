@@ -26,8 +26,16 @@ describe("kardex de alimentos", () => {
     expect(k.final).toBe(calcularExistencia(MOVS.filter((x) => x.fecha < new Date("2027-01-01T00:00:00-05:00"))));
   });
 
-  it("agrupa el consumo de los animales por día y deja el resto línea por línea", () => {
+  it("una línea por movimiento, con su hora, y el saldo después de cada una", () => {
     const k = kardexAlimento(MOVS, new Date("2026-12-01T00:00:00-05:00"), new Date("2027-01-01T00:00:00-05:00"));
+    expect(k.lineas).toHaveLength(6);
+    expect(k.lineas.slice(0, 2).map((l) => [l.fecha.toISOString(), l.salida, l.saldo])).toEqual([
+      ["2026-12-01T12:00:00.000Z", 5, 65], ["2026-12-01T17:00:00.000Z", 5, 60],
+    ]);
+  });
+
+  it("si se pide, agrupa el consumo de los animales por día", () => {
+    const k = kardexAlimento(MOVS, new Date("2026-12-01T00:00:00-05:00"), new Date("2027-01-01T00:00:00-05:00"), { agruparConsumo: true });
     expect(k.lineas.map((l) => [l.dia, l.concepto, l.entrada, l.salida, l.ajuste, l.saldo])).toEqual([
       ["2026-12-01", "Consumo de los animales", 0, 10, 0, 60],
       ["2026-12-03", "COMPRA FE 815", 40, 0, 0, 100],

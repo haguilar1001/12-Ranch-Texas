@@ -16,10 +16,19 @@ export interface MovKardex {
   consumo?: boolean;
   /** Día en Bogotá (YYYY-MM-DD) de la fecha: lo calcula quien llama. */
   dia: string;
+  /** Texto libre para la línea: a qué animal/grupo, recinto, franja, factura… */
+  detalle?: string | null;
+  /** Quién lo registró (o "Automático"). */
+  quien?: string | null;
 }
 
 export interface LineaKardex {
   dia: string;
+  /** Fecha y hora del movimiento (la primera del día si se agrupó el consumo). */
+  fecha: Date;
+  tipo: TipoMovimientoAlimento;
+  detalle: string | null;
+  quien: string | null;
   concepto: string;
   entrada: number;
   salida: number;
@@ -40,8 +49,11 @@ export interface ResumenKardex {
 const orden = (a: MovKardex, b: MovKardex) =>
   a.fecha.getTime() - b.fecha.getTime() || (a.creado_en?.getTime() ?? 0) - (b.creado_en?.getTime() ?? 0);
 
-/** Kardex de [inicio, fin). Las entregas a los animales de un mismo día salen en una sola línea. */
-export function kardexAlimento(movs: MovKardex[], inicio: Date, fin: Date): ResumenKardex {
+/**
+ * Kardex de [inicio, fin), una línea por movimiento con su fecha y hora. Con `agruparConsumo`,
+ * las entregas a los animales de un mismo día salen en una sola línea.
+ */
+export function kardexAlimento(movs: MovKardex[], inicio: Date, fin: Date, opciones: { agruparConsumo?: boolean } = {}): ResumenKardex {
   const todos = [...movs].sort(orden);
   let saldo = 0;
   const aplicar = (m: MovKardex) => {
@@ -62,13 +74,17 @@ export function kardexAlimento(movs: MovKardex[], inicio: Date, fin: Date): Resu
     else r.ajuste += delta;
 
     const ultima = r.lineas.at(-1);
-    if (m.tipo === "salida" && m.consumo && ultima && ultima.dia === m.dia && ultima.concepto === "Consumo de los animales") {
+    if (opciones.agruparConsumo && m.tipo === "salida" && m.consumo && ultima && ultima.dia === m.dia && ultima.concepto === "Consumo de los animales") {
       ultima.salida += m.cantidad_base;
       ultima.saldo = saldo;
       continue;
     }
     r.lineas.push({
       dia: m.dia,
+      fecha: m.fecha,
+      tipo: m.tipo,
+      detalle: m.detalle ?? null,
+      quien: m.quien ?? null,
       concepto: m.tipo === "salida" && m.consumo ? "Consumo de los animales"
         : m.motivo?.trim() || (m.tipo === "entrada" ? "Entrada" : m.tipo === "salida" ? "Salida" : "Conteo físico"),
       entrada: m.tipo === "entrada" ? m.cantidad_base : 0,
