@@ -26,6 +26,8 @@ export interface LineaKardex {
   dia: string;
   /** Fecha y hora del movimiento (la primera del día si se agrupó el consumo). */
   fecha: Date;
+  /** Cuándo se registró en el sistema. */
+  creado_en: Date | null;
   tipo: TipoMovimientoAlimento;
   detalle: string | null;
   quien: string | null;
@@ -82,6 +84,7 @@ export function kardexAlimento(movs: MovKardex[], inicio: Date, fin: Date, opcio
     r.lineas.push({
       dia: m.dia,
       fecha: m.fecha,
+      creado_en: m.creado_en ?? null,
       tipo: m.tipo,
       detalle: m.detalle ?? null,
       quien: m.quien ?? null,

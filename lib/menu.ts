@@ -196,6 +196,7 @@ function definicionMenu(): SeccionDef[] {
           filas: [
             ["🩺", "Tratamientos", "/admin/granja/tratamientos", "Reporte médico: diagnóstico, medicamentos, fotos y seguimiento", granja],
             ["🧴", "Insumos y medicamentos", "/admin/granja/insumos", "Aseo, desinfección, venenos y medicamentos: existencias y kardex", granja],
+            ["📒", "Kardex de insumos", "/admin/granja/kardex-insumos", "Existencia inicial, entradas, salidas y final del mes, con cada movimiento", consultaOGranja],
             ["🪰", "Fumigación", "/admin/granja/fumigacion", "Dónde, con qué producto, cuánto, quién y fotos", granja],
           ],
         },
