@@ -178,6 +178,7 @@ function definicionMenu(): SeccionDef[] {
             ["📝", "Novedades", "/admin/animales?tab=novedades", "Nacimientos, compras, muertes, ventas y ajustes", granja],
             ["📍", "Ubicación", "/admin/animales?tab=ubicacion", "Recintos y traslados", granja],
             ["🌾", "Alimentos", "/admin/animales?tab=alimentos", "Existencias y kardex", granja],
+            ["📒", "Kardex de alimentos", "/admin/granja/kardex-alimentos", "Existencia inicial, entradas, salidas y final del mes", consultaOGranja],
             ["🛒", "Compras", "/admin/animales?tab=compras", "Compras de alimento", granja],
             ["🥕", "Dieta", "/admin/animales?tab=dieta", "Raciones por grupo", granja],
             ["📖", "Bitácora", "/admin/animales?tab=bitacora", "Registro de alimentación", granja],
