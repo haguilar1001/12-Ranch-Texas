@@ -7,6 +7,7 @@ import { rangoDe } from "@/app/admin/reportes/periodo";
 import FiltroPeriodo from "@/app/admin/reportes/FiltroPeriodo";
 import FormularioFiltros from "@/app/admin/reportes/FormularioFiltros";
 import { kardexAlimento, type LineaKardex } from "@/lib/animales/kardex";
+import BotonPdf from "./BotonPdf";
 
 export const dynamic = "force-dynamic";
 
@@ -85,20 +86,40 @@ export default async function KardexAlimentosPage({ searchParams }: { searchPara
   const td = "whitespace-nowrap px-2 py-1.5 text-right tabular-nums";
 
   return (
-    <main className="mx-auto max-w-7xl p-4 sm:p-6">
-      <h1 className="mb-1 text-3xl font-black text-ranch-marron">Kardex de alimentos</h1>
-      <p className="mb-3 text-sm text-ranch-marron/60">
+    <main className="mx-auto max-w-7xl p-4 sm:p-6 print:max-w-none print:p-0">
+      {/* PDF: hoja carta horizontal; con un solo alimento (body[data-kardex-solo]) se oculta lo demás. */}
+      <style>{`@media print {
+        @page { size: letter landscape; margin: 10mm }
+        body { background: white !important }
+        tr, td, th { break-inside: avoid }
+        thead { display: table-header-group }
+        details[data-kardex] { break-inside: auto; border: 0 !important; margin-top: 6mm }
+        details[data-kardex] > summary { list-style: none }
+        details[data-kardex] > summary::-webkit-details-marker { display: none }
+        details[data-kardex]:not([open]) { display: none }
+        body[data-kardex-solo] .kardex-resumen { display: none }
+        body[data-kardex-solo] details[data-kardex]:not([data-pdf-sel]) { display: none }
+      }`}</style>
+      <div className="mb-3 hidden text-xs text-ranch-marron/70 print:block">
+        <b>Parque Ranch Texas</b> · Kardex de alimentos · <span className="capitalize">{periodo.etiqueta}</span> · generado {fechaAMD(hoy)} {horaBogota()}
+      </div>
+      <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-3xl font-black text-ranch-marron">Kardex de alimentos</h1>
+        <div className="print:hidden"><BotonPdf etiqueta="📄 Exportar todo a PDF" /></div>
+      </div>
+      <p className="mb-3 text-sm text-ranch-marron/60 print:hidden">
         Existencia inicial + entradas − salidas ± ajuste por conteo = existencia final. Las <b>entradas</b> son las compras recibidas;
         las <b>salidas</b>, lo que comieron los animales (bitácora) y las mermas; el <b>ajuste</b> es la diferencia entre el conteo físico y lo que decía el sistema.
         Debajo, el detalle de cada alimento con cada movimiento.
       </p>
-      <FormularioFiltros className="mb-4 flex flex-wrap gap-2 text-sm">
+      <FormularioFiltros className="mb-4 flex flex-wrap gap-2 text-sm print:hidden">
         <FiltroPeriodo anio={periodo.anio} mes={periodo.mes} fecha={periodo.fecha} hoy={hoy} />
         {todos && <input type="hidden" name="todos" value="1" />}
       </FormularioFiltros>
-      <p className="mb-2 text-sm capitalize text-ranch-marron/60">{periodo.etiqueta}</p>
+      <p className="mb-2 text-sm capitalize text-ranch-marron/60 print:hidden">{periodo.etiqueta}</p>
+      <p className="mb-3 text-xs text-ranch-marron/50 print:hidden">Para el PDF, en la ventana de impresión elige <b>Guardar como PDF</b> como destino. Sale en hoja horizontal.</p>
 
-      <div className={`${card} mb-5 overflow-x-auto`}>
+      <div className={`${card} kardex-resumen mb-5 overflow-x-auto print:rounded-none print:border-0`}>
         <table className="w-full text-xs uppercase leading-tight">
           <thead>
             <tr className="border-b border-ranch-marron/15 text-left text-[11px] text-ranch-marron/50">
@@ -129,18 +150,19 @@ export default async function KardexAlimentosPage({ searchParams }: { searchPara
       </div>
 
       {filas.length > 0 && (
-        <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+        <div className="kardex-resumen mb-2 flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="text-lg font-bold text-ranch-marron">Detalle por alimento</h2>
-          <Link href={qs(todos ? {} : { todos: "1" })} className="text-xs text-ranch-marron/70 underline">{todos ? "Cerrar todos" : "Abrir todos"}</Link>
+          <Link href={qs(todos ? {} : { todos: "1" })} className="text-xs text-ranch-marron/70 underline print:hidden">{todos ? "Cerrar todos" : "Abrir todos"}</Link>
         </div>
       )}
       <div className="space-y-3">
         {filas.map(({ a, k }) => (
-          <details key={a.id} id={`al-${a.id}`} open={todos || sel === a.id} className={`${card} scroll-mt-20`}>
+          <details key={a.id} id={`al-${a.id}`} data-kardex={a.id} open={todos || sel === a.id} className={`${card} scroll-mt-20`}>
             <summary className="flex cursor-pointer flex-wrap items-baseline justify-between gap-2 px-4 py-3">
               <span className="font-bold text-ranch-marron">{a.nombre} <span className="text-xs font-normal text-ranch-marron/50">· en {a.unidad_medida}s · {k.lineas.length} movimientos</span></span>
-              <span className="text-xs tabular-nums text-ranch-marron/70">
-                Inicial {cant(k.inicial, a.equivalencia_g)} → final <b className={k.final < 0 ? "text-red-700" : "text-ranch-marron"}>{cant(k.final, a.equivalencia_g)}</b>
+              <span className="flex items-center gap-3 text-xs tabular-nums text-ranch-marron/70">
+                <span>Inicial {cant(k.inicial, a.equivalencia_g)} → final <b className={k.final < 0 ? "text-red-700" : "text-ranch-marron"}>{cant(k.final, a.equivalencia_g)}</b></span>
+                <span className="print:hidden"><BotonPdf alimentoId={a.id} etiqueta="📄 PDF" className="rounded border border-ranch-marron/30 px-2 py-0.5 font-semibold text-ranch-marron hover:bg-ranch-crema" /></span>
               </span>
             </summary>
             <div className="overflow-x-auto px-2 pb-3">
@@ -183,7 +205,7 @@ export default async function KardexAlimentosPage({ searchParams }: { searchPara
         ))}
       </div>
       {filas.length > 0 && (
-        <p className="mt-3 text-xs text-ranch-marron/50">
+        <p className="mt-3 text-xs text-ranch-marron/50 print:hidden">
           Una compra cuenta desde la fecha con que se registra. Si el alimento llega antes que la factura, regístrala con la fecha en que llegó;
           si no, los días entre la llegada y la factura el sistema muestra menos de lo que hay.
         </p>
