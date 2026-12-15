@@ -76,7 +76,8 @@ export default function PlanillaAlimentacion({
       let total = 0;
       let usada = false;
       for (const d of visibles) for (const x of d.celdas[c.alimento_id] ?? []) { usada = true; total += parseNumero(x.sugerido) ?? 0; }
-      return usada ? { ...c, totalTeorico: redondear2(total) } : null;
+      const sinInventario = visibles.some((d) => (d.celdas[c.alimento_id] ?? []).some((x) => x.sinInventario && !x.registrado));
+      return usada ? { ...c, totalTeorico: redondear2(total), sinInventario } : null;
     })
     .filter((c): c is NonNullable<typeof c> => c !== null), [cuadro, visibles]);
 
@@ -184,6 +185,12 @@ export default function PlanillaAlimentacion({
             <span className="text-xs text-ranch-marron/50">{visibles.length} de {cuadro.destinos.length} filas</span>
           </div>
 
+          {columnas.some((c) => c.sinInventario) && (
+            <p className="mb-2 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">
+              <strong>No hay inventario de {columnas.filter((c) => c.sinInventario).map((c) => c.alimento).join(", ")}</strong>: no se le puede dar, por eso sale en 0.
+              Cuando se registre la entrada (compra) vuelve a salir lo de la dieta.
+            </p>
+          )}
           <div className="max-h-[70vh] overflow-auto rounded-xl border border-ranch-marron/10">
             <table className="min-w-max border-separate border-spacing-0 text-left text-sm">
               <thead>
@@ -203,7 +210,7 @@ export default function PlanillaAlimentacion({
                     <th key={c.alimento_id} className={`${th} sticky top-0 z-20 min-w-[4.5rem] bg-ranch-crema text-center`}>
                       <span className="block leading-tight">{c.alimento}</span>
                       <span className="block text-[10px] font-normal normal-case text-ranch-marron/55">
-                        {numero(c.totalTeorico)} {nombreUnidad(c.unidad, c.totalTeorico)}
+                        {c.sinInventario ? <span className="font-semibold text-red-600">sin inventario</span> : <>{numero(c.totalTeorico)} {nombreUnidad(c.unidad, c.totalTeorico)}</>}
                       </span>
                     </th>
                   ))}
@@ -257,8 +264,8 @@ export default function PlanillaAlimentacion({
                                 <div key={x.racion_id} className={marca} title={titulo}>
                                   {x.suplemento && <span className="block text-[8px] font-bold uppercase leading-none text-amber-700">+ extra</span>}
                                   <input
-                                    className={`w-14 rounded border px-1 py-0.5 text-right text-sm ${x.faltaEnBodega ? "border-red-400 text-red-700" : distinto ? "border-amber-400 bg-amber-50" : "border-ranch-marron/30"}`}
-                                    title={x.faltaEnBodega ? "No alcanza en bodega" : undefined}
+                                    className={`w-14 rounded border px-1 py-0.5 text-right text-sm ${x.sinInventario ? "border-red-300 bg-red-50 text-red-700" : x.faltaEnBodega ? "border-red-400 text-red-700" : distinto ? "border-amber-400 bg-amber-50" : "border-ranch-marron/30"}`}
+                                    title={x.sinInventario ? `Sin inventario de ${x.alimento}: no se le puede dar` : x.faltaEnBodega ? "No alcanza en bodega" : undefined}
                                     inputMode="decimal"
                                     aria-label={`${d.destino} ${x.alimento}`}
                                     value={v}

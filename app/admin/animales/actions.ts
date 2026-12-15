@@ -1217,6 +1217,8 @@ export interface FilaPlanilla {
   detalleSuplemento: string | null;
   bodegaTexto: string | null;
   faltaEnBodega: boolean;
+  /** La bodega está en 0 o negativa: se sugiere 0 hasta que se registre la entrada. */
+  sinInventario: boolean;
   registrado: { id: string; realTexto: string; estado: string; automatico: boolean; motivo: string | null } | null;
 }
 
@@ -1309,7 +1311,7 @@ export async function cargarPlanilla(fecha: string): Promise<Planilla> {
         alimento_id: r.alimento.id,
         consumoLibre: esConsumoLibre(r.horario),
         teoricoTexto: textoPlanilla(teorico, r.alimento),
-        sugerido: aValorPlanilla(teorico, r.alimento),
+        sugerido: r.existencia !== null && r.existencia <= 0 ? "0" : aValorPlanilla(teorico, r.alimento),
         teoricoValor: Math.round((teorico / unidadPlanilla(r.alimento).base) * 100) / 100,
         suplemento: r.suplemento,
         detalleSuplemento: r.suplemento
@@ -1317,7 +1319,8 @@ export async function cargarPlanilla(fecha: string): Promise<Planilla> {
           : null,
         unidad: unidadPlanilla(r.alimento).unidad,
         bodegaTexto: r.existencia === null ? null : textoPlanilla(Math.max(0, r.existencia), r.alimento),
-        faltaEnBodega: r.existencia !== null && r.existencia < teorico,
+        faltaEnBodega: r.existencia !== null && r.existencia > 0 && r.existencia < teorico,
+        sinInventario: r.existencia !== null && r.existencia <= 0,
         registrado: reg
           ? { id: reg.id, realTexto: textoPlanilla(reg.cantidad_entregada, reg.alimento), estado: reg.estado, automatico: reg.automatico, motivo: reg.motivo }
           : null,
@@ -1395,7 +1398,8 @@ export async function guardarPlanilla(e: {
         cantidad_entregada: real,
         costo: real > 0 ? costoCOP(real, r.alimento) : 0,
         estado,
-        motivo: nota ?? (estado === "omitida" ? "No se entregó (planilla)" : estado === "parcial" ? "Menos de lo teórico (planilla)" : null),
+        motivo: nota ?? (estado === "omitida"
+          ? (r.existencia !== null && r.existencia <= 0 ? "Sin inventario en bodega (planilla)" : "No se entregó (planilla)") : estado === "parcial" ? "Menos de lo teórico (planilla)" : null),
         empleado_id: texto(e.empleado_id),
         usuario_id: s.id,
         franja,
