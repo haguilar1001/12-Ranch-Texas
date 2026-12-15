@@ -352,7 +352,14 @@ function Inventario({ busy, correr, animales, categorias, recintos, irANovedad, 
         <h2 className="font-bold text-ranch-marron">
           Inventario ({filtrando ? `${visibles.length} de ${animales.length}` : visibles.length} grupos · {formatearMiles(cabezasVisibles)} cabezas)
         </h2>
-        <button onClick={() => setAbierto(!abierto)} className={botonSec}>{abierto ? "Cerrar" : "+ Nuevo grupo"}</button>
+        <div className="flex flex-wrap gap-2">
+          <a
+            className={botonSec} title="Descarga en Excel lo que se ve con el filtro actual"
+            href={`/admin/animales/xlsx?${new URLSearchParams({ buscar, categoria, recinto, ...(verCero ? { verCero: "1" } : {}) }).toString()}`}
+          >⬇ Excel</a>
+          <a className={botonSec} href="/admin/reportes/inventarios?r=animales" target="_blank" rel="noreferrer" title="Abre el inventario de animales listo para Guardar como PDF">🖨 PDF</a>
+          <button onClick={() => setAbierto(!abierto)} className={botonSec}>{abierto ? "Cerrar" : "+ Nuevo grupo"}</button>
+        </div>
       </div>
 
       <div className="mb-3 flex flex-wrap items-center gap-2">

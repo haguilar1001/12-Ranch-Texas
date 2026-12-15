@@ -11,7 +11,7 @@ import { resumirPorTipo, ETIQUETA_ANIMAL, ETIQUETA_EQUIPO, type TipoMovAnimal, t
 
 export interface Novedad { tipo: string; movimientos: number; cantidad: number; valor: number }
 
-async function racionesConCalculo() {
+export async function racionesConCalculo() {
   const [raciones, grupos] = await Promise.all([
     prisma.racion.findMany({ where: filtroVigencia(fechaBogota()), include: { alimento: true, animal: true, categoria: true } }),
     prisma.animal.findMany({ where: { activo: true }, select: { categoria_id: true, cantidad: true } }),
