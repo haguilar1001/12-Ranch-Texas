@@ -1603,7 +1603,7 @@ function Dieta({
                 <tr key={r.id} className={`border-t border-ranch-marron/10 ${r.activo ? "" : "opacity-50"}`}>
                   <td className="px-3 py-0.5 font-semibold text-ranch-marron">
                     {r.destino}
-                    <span className="ml-2 text-xs font-normal text-ranch-marron/50">{r.esGrupo ? "grupo" : "categoría"} · {r.cabezas} cabezas</span>
+                    <span className="ml-2 text-xs font-normal text-ranch-marron/50">{r.esGrupo ? "grupo" : "categoría"} · {formatearNumero(r.cabezas)} {r.cabezas === 1 ? "cabeza" : "cabezas"}</span>
                   </td>
                   <td className="px-3 py-0.5 text-ranch-marron/70">
                     {r.alimento}
@@ -1655,8 +1655,8 @@ function Dieta({
                       ) : (
                         esSupervisor && (
                         <>
-                          <button className={botonSec} onClick={() => setEdicion({ id: r.id, cantidad: r.cantidadConsumo, unidad: r.unidadConsumo, modo: r.modo, frecuencia: r.frecuencia, horario: r.horario ?? "", franjas: r.franjas })}>Editar</button>
-                          <button className={botonSec} disabled={busy} onClick={() => correr(() => cambiarEstadoRacion(r.id, !r.activo), r.activo ? "Ración desactivada." : "Ración activada.")}>{r.activo ? "Desactivar" : "Activar"}</button>
+                          <button className={botonIcono} title="Editar ración" aria-label="Editar" onClick={() => setEdicion({ id: r.id, cantidad: r.cantidadConsumo, unidad: r.unidadConsumo, modo: r.modo, frecuencia: r.frecuencia, horario: r.horario ?? "", franjas: r.franjas })}>✏️</button>
+                          <button className={`${botonIcono} ${r.activo ? "border-red-300 hover:bg-red-50" : ""}`} disabled={busy} title={r.activo ? "Desactivar ración" : "Activar ración"} aria-label={r.activo ? "Desactivar" : "Activar"} onClick={() => correr(() => cambiarEstadoRacion(r.id, !r.activo), r.activo ? "Ración desactivada." : "Ración activada.")}>{r.activo ? "⛔" : "✅"}</button>
                         </>
                         )
                       )}
