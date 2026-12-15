@@ -55,10 +55,14 @@ export default async function ReportesInventarioPage({
 
   let cuerpo: ReactNode;
   let horizontal = false;
-  if (actual.clave === "animales") cuerpo = <Animales datos={await reporteAnimales(desde, hasta)} nombreMes={nombreMes} />;
+  if (actual.clave === "animales") {
+    horizontal = true;
+    const [datos, consumo] = await Promise.all([reporteAnimales(desde, hasta), reporteConsumo("grupo")]);
+    cuerpo = <Animales datos={datos} nombreMes={nombreMes} consumo={consumo} />;
+  }
   else if (actual.clave === "alimentos") cuerpo = <Alimentos datos={await reporteAlimentos(dias)} dias={dias} />;
   else if (actual.clave === "dietas") cuerpo = <Dietas datos={await reporteDietas()} />;
-  else if (actual.clave === "consumo") cuerpo = <Consumo datos={await reporteConsumo(agrupar)} agrupar={agrupar} />;
+  else if (actual.clave === "consumo") { horizontal = true; cuerpo = <Consumo datos={await reporteConsumo(agrupar)} agrupar={agrupar} />; }
   else { horizontal = true; cuerpo = <Equipos datos={await reporteEquipos(desde, hasta)} nombreMes={nombreMes} />; }
 
   return (
@@ -106,8 +110,11 @@ export default async function ReportesInventarioPage({
             <button className="rounded border border-ranch-marron/30 px-3 py-1 font-semibold text-ranch-marron">Ver</button>
           )}
           <span className="ml-auto" />
-          {actual.clave === "consumo" && (
-            <a href={`/admin/reportes/inventarios/consumo-xlsx?ag=${agrupar}`} className="rounded-lg border border-ranch-marron/30 px-4 py-1.5 text-sm font-semibold text-ranch-marron hover:bg-white">⬇ Excel</a>
+          {actual.clave === "animales" && (
+            <a href="/admin/animales/xlsx" className="rounded-lg border border-ranch-marron/30 px-4 py-1.5 text-sm font-semibold text-ranch-marron hover:bg-white">⬇ Excel inventario</a>
+          )}
+          {(actual.clave === "consumo" || actual.clave === "animales") && (
+            <a href={`/admin/reportes/inventarios/consumo-xlsx?ag=${actual.clave === "animales" ? "grupo" : agrupar}`} className="rounded-lg border border-ranch-marron/30 px-4 py-1.5 text-sm font-semibold text-ranch-marron hover:bg-white">{actual.clave === "animales" ? "⬇ Excel consumo" : "⬇ Excel"}</a>
           )}
           <BotonImprimir />
         </form>
@@ -183,7 +190,7 @@ function Novedades({ titulo, novedades, unidad }: { titulo: string; novedades: N
 
 // ------------------------------------------------------------------ reportes
 
-function Animales({ datos, nombreMes }: { datos: Awaited<ReturnType<typeof reporteAnimales>>; nombreMes: string }) {
+function Animales({ datos, nombreMes, consumo }: { datos: Awaited<ReturnType<typeof reporteAnimales>>; nombreMes: string; consumo: Awaited<ReturnType<typeof reporteConsumo>> }) {
   return (
     <>
       <Resumen items={[
@@ -215,6 +222,7 @@ function Animales({ datos, nombreMes }: { datos: Awaited<ReturnType<typeof repor
         se suman en el subtotal de la categoría.{datos.enCero > 0 ? ` No se listan ${datos.enCero} grupo(s) en 0 cabezas.` : ""}
       </p>
       <Novedades titulo={`Novedades de ${nombreMes}`} novedades={datos.novedades} unidad="Cabezas" />
+      <MatrizConsumo datos={consumo} titulo="Animal o grupo" />
     </>
   );
 }
@@ -229,10 +237,10 @@ function CategoriaFilas({ c }: { c: Awaited<ReturnType<typeof reporteAnimales>>[
       </tr>
       {c.grupos.map((g, i) => (
         <tr key={`${g.nombre}-${i}`}>
-          <td className={`${td} pl-5`}>{g.nombre}{g.observaciones && <span className="block text-[10px] text-ranch-marron/55">{g.observaciones}</span>}</td>
-          <td className={td}>{g.especie ?? "—"}</td>
-          <td className={td}>{g.recinto ?? "Sin ubicar"}</td>
-          <td className={td}>{g.estado}</td>
+          <td className={`${td} whitespace-nowrap pl-5`}>{g.nombre}</td>
+          <td className={`${td} whitespace-nowrap`}>{g.especie ?? "—"}</td>
+          <td className={`${td} whitespace-nowrap`}>{g.recinto ?? "SIN UBICAR"}</td>
+          <td className={`${td} whitespace-nowrap`}>{g.estado.toUpperCase()}</td>
           <td className={`${td} ${der}`}>{formatearMiles(g.cabezas)}</td>
           <td className={`${td} ${der}`}>{g.costoMes > 0 ? formatearCOP(g.costoMes) : "—"}</td>
         </tr>
@@ -476,6 +484,7 @@ function Consumo({ datos, agrupar }: { datos: Awaited<ReturnType<typeof reporteC
       <p className="mt-2 text-[10px] text-ranch-marron/60">
         Según las dietas vigentes hoy y las cabezas actuales, mes de 30 días. No incluye la alimentación por fuera de la dieta.
       </p>
+      <MatrizConsumo datos={datos} titulo={agrupar === "categoria" ? "Categoría" : "Animal o grupo"} />
     </>
   );
 }
@@ -502,6 +511,65 @@ function GrupoConsumoFilas({ g, mostrarCategoria }: { g: Awaited<ReturnType<type
         <td className={`${td} ${der}`}>{formatearCOP(g.costoMes)}</td>
         <td className={td}></td>
       </tr>
+    </>
+  );
+}
+
+/** Cuadro grupos × alimentos: cantidad al mes en unidad de compra y el mismo cuadro valorizado. */
+function MatrizConsumo({ datos, titulo }: { datos: Awaited<ReturnType<typeof reporteConsumo>>; titulo: string }) {
+  const cols = datos.porAlimento;
+  const celda = (g: (typeof datos.grupos)[number], id: string) => g.lineas.find((l) => l.alimentoId === id);
+  const cab = "border border-ranch-marron/30 bg-ranch-crema px-1 py-1 text-right text-[9px] font-bold uppercase leading-tight text-ranch-marron";
+  const c = "border border-ranch-marron/20 px-1 py-0.5 text-right tabular-nums whitespace-nowrap";
+  const nombre = "border border-ranch-marron/20 px-1 py-0.5 whitespace-nowrap font-semibold";
+  const cuadro = (valorizado: boolean) => (
+    <table className="w-full border-collapse text-[10px]" style={{ breakInside: "auto" }}>
+      <thead>
+        <tr>
+          <th className={`${cab} text-left`}>{titulo}</th>
+          {cols.map((l) => (
+            <th key={l.alimentoId} className={cab}>
+              {l.alimento.nombre}
+              {!valorizado && <span className="block font-normal normal-case">{l.alimento.unidad_medida}</span>}
+            </th>
+          ))}
+          {valorizado && <th className={cab}>Total</th>}
+        </tr>
+      </thead>
+      <tbody>
+        {datos.grupos.map((g) => (
+          <tr key={`${g.categoria}|${g.nombre}`}>
+            <td className={nombre}>{g.nombre}</td>
+            {cols.map((l) => {
+              const x = celda(g, l.alimentoId);
+              return (
+                <td key={l.alimentoId} className={c}>
+                  {!x ? "" : valorizado ? formatearCOP(x.costoMes) : x.mesCompra === null ? `${formatearNumero(x.mesPeso, { max: 2 })} ${x.unidadPeso}` : formatearNumero(x.mesCompra, { max: 2 })}
+                </td>
+              );
+            })}
+            {valorizado && <td className={`${c} font-bold`}>{formatearCOP(g.costoMes)}</td>}
+          </tr>
+        ))}
+        <tr className="bg-ranch-crema font-black">
+          <td className={nombre}>TOTAL</td>
+          {cols.map((l) => (
+            <td key={l.alimentoId} className={c}>
+              {valorizado ? formatearCOP(l.costoMes) : l.mesCompra === null ? `${formatearNumero(l.mesPeso, { max: 2 })} ${l.unidadPeso}` : formatearNumero(l.mesCompra, { max: 2 })}
+            </td>
+          ))}
+          {valorizado && <td className={c}>{formatearCOP(datos.costoMes)}</td>}
+        </tr>
+      </tbody>
+    </table>
+  );
+  return (
+    <>
+      <h2 className="mb-1 mt-6 text-xs font-black uppercase" style={{ breakBefore: "page" }}>Consumo mensual por alimento — cantidad en unidad de compra</h2>
+      <div className="overflow-x-auto">{cuadro(false)}</div>
+      <h2 className="mb-1 mt-6 text-xs font-black uppercase" style={{ breakBefore: "page" }}>Consumo mensual por alimento — valorizado (COP)</h2>
+      <div className="overflow-x-auto">{cuadro(true)}</div>
+      <p className="mt-2 text-[10px] text-ranch-marron/60">Según las dietas vigentes y las cabezas actuales, mes de 30 días.</p>
     </>
   );
 }

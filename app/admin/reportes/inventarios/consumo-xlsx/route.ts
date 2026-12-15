@@ -26,8 +26,26 @@ export async function GET(req: Request) {
   porAlimento.push([]);
   porAlimento.push(["TOTAL", null, null, null, null, d.costoMes]);
 
+  // Cuadros grupos × alimentos: cantidad en unidad de compra y valorizado.
+  const cols = d.porAlimento;
+  const titulo = agrupar === "categoria" ? "Categoría" : "Animal / grupo";
+  const cantidad: CeldaExcel[][] = [[titulo, ...cols.map((l) => `${l.alimento.nombre} (${l.mesCompra === null ? l.unidadPeso : l.alimento.unidad_medida})`)]];
+  const valor: CeldaExcel[][] = [[titulo, ...cols.map((l) => l.alimento.nombre), "TOTAL"]];
+  for (const g of d.grupos) {
+    const de = (id: string) => g.lineas.find((l) => l.alimentoId === id);
+    cantidad.push([g.nombre, ...cols.map((l) => { const x = de(l.alimentoId); return x ? (l.mesCompra === null ? x.mesPeso : x.mesCompra) : null; })]);
+    valor.push([g.nombre, ...cols.map((l) => de(l.alimentoId)?.costoMes ?? null), g.costoMes]);
+  }
+  cantidad.push(["TOTAL", ...cols.map((l) => (l.mesCompra === null ? l.mesPeso : l.mesCompra))]);
+  valor.push(["TOTAL", ...cols.map((l) => l.costoMes), d.costoMes]);
+
   return respuestaXlsx(
-    [{ nombre: agrupar === "categoria" ? "Por categoría" : "Por animal o grupo", filas: porGrupo }, { nombre: "Por alimento", filas: porAlimento }],
+    [
+      { nombre: "Cuadro cantidad", filas: cantidad },
+      { nombre: "Cuadro valorizado", filas: valor },
+      { nombre: agrupar === "categoria" ? "Por categoría" : "Por animal o grupo", filas: porGrupo },
+      { nombre: "Por alimento", filas: porAlimento },
+    ],
     `Consumo mensual de alimento ${fechaBogota()}`,
   );
 }
