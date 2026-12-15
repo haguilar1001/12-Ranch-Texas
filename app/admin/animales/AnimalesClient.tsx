@@ -448,7 +448,7 @@ function Inventario({ busy, correr, animales, categorias, recintos, irANovedad, 
   );
 }
 
-const botonMini = "whitespace-nowrap rounded-md border border-ranch-marron/25 px-2 py-0.5 text-xs font-semibold text-ranch-marron hover:bg-ranch-crema/60 disabled:opacity-50";
+const botonIcono = "flex h-7 w-7 items-center justify-center rounded-md border border-ranch-marron/25 text-sm leading-none hover:bg-ranch-crema/60 disabled:opacity-50";
 
 function FilaAnimal({
   a, busy, correr, recintos, traslado, setTraslado, edicion, setEdicion, historial, setHistorial, irANovedad,
@@ -518,18 +518,18 @@ function FilaAnimal({
               </>
             ) : (
               <div className="flex flex-nowrap gap-1">
-                <button className={botonMini} title="Parto, muerte, venta…" onClick={() => irANovedad(a.id)}>Novedad</button>
-                <button className={botonMini} onClick={() => setTraslado(trasladando ? null : { id: a.id, recinto_id: "", motivo: "", cantidad: String(a.cantidad) })}>Trasladar</button>
-                <button className={botonMini} onClick={() => setEdicion({ id: a.id, nombre: a.nombre, estado: a.estado })}>Editar</button>
-                <button className={botonMini} onClick={() => setHistorial(historial === a.id ? null : a.id)}>{historial === a.id ? "Ocultar" : "Historial"}</button>
+                <button className={botonIcono} title="Novedad (parto, muerte, venta…)" aria-label="Novedad" onClick={() => irANovedad(a.id)}>📝</button>
+                <button className={botonIcono} title="Trasladar a otro recinto" aria-label="Trasladar" onClick={() => setTraslado(trasladando ? null : { id: a.id, recinto_id: "", motivo: "", cantidad: String(a.cantidad) })}>🚚</button>
+                <button className={botonIcono} title="Editar nombre y estado" aria-label="Editar" onClick={() => setEdicion({ id: a.id, nombre: a.nombre, estado: a.estado })}>✏️</button>
+                <button className={`${botonIcono} ${historial === a.id ? "bg-ranch-crema" : ""}`} title={historial === a.id ? "Ocultar historial" : "Ver historial de ubicación"} aria-label="Historial" onClick={() => setHistorial(historial === a.id ? null : a.id)}>🕘</button>
                 <button
-                  className={`${botonMini} border-red-300 text-red-700 hover:bg-red-50`} disabled={busy} title="Quitar de la lista"
+                  className={`${botonIcono} border-red-300 hover:bg-red-50`} disabled={busy} title="Quitar de la lista" aria-label="Quitar de la lista"
                   onClick={() => {
                     if (confirm(`¿Quitar "${a.nombre}" de la lista? No cambia el censo: para muertes, ventas o entregas usa una Novedad.`)) {
                       correr(() => cambiarEstadoAnimal(a.id, false), "Grupo quitado de la lista.");
                     }
                   }}
-                >Quitar</button>
+                >🗑️</button>
               </div>
             )}
           </div>
