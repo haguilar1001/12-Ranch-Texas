@@ -9,6 +9,7 @@ import { textoTurnos } from "@/lib/animales/auto-alimentacion";
 import { racionVigenteEn, diaComoFecha } from "@/lib/animales/vigencia";
 import { etiquetaMotivoExtra } from "@/lib/animales/fuera-dieta";
 import { resumirPorTipo, ETIQUETA_ANIMAL, type TipoMovAnimal } from "@/lib/inventario/kardex";
+import { formatearNumero } from "@/lib/dinero/numero";
 import AnimalesClient from "./AnimalesClient";
 
 export const dynamic = "force-dynamic";
@@ -129,7 +130,7 @@ export default async function AnimalesPage({ searchParams }: { searchParams: Pro
       turnosTexto: textoTurnos(r.franjas),
       diarioTexto: diario === null ? null : textoConsumo(diario, al),
       // Para editar: la cantidad en la unidad de consumo (g, o paca para el heno).
-      cantidadConsumo: ((aBase(r.cantidad, r.unidad, al) ?? r.cantidad) / unidadConsumo(al).base).toLocaleString("es-CO", { maximumFractionDigits: unidadConsumo(al).decimales, useGrouping: false }),
+      cantidadConsumo: formatearNumero((aBase(r.cantidad, r.unidad, al) ?? r.cantidad) / unidadConsumo(al).base, { max: unidadConsumo(al).decimales }),
       unidadConsumo: unidadConsumo(al).unidad,
       sugerido: sugerenciaDeEntrega(calc, cabezas, al),
       costoDiario: costoDiario(calc, cabezas, al),

@@ -9,6 +9,7 @@ import { cargarSuplementos, registrarFueraDeDieta, terminarSuplemento, type Supl
 import { MOTIVOS_EXTRA } from "@/lib/animales/fuera-dieta";
 import { unidadInicialColumna } from "@/lib/animales/dietas";
 import { sumarDias } from "@/lib/animales/vigencia";
+import InputNumero from "@/components/InputNumero";
 
 const input = "rounded-lg border border-ranch-marron/30 px-3 py-2 text-sm";
 const boton = "rounded-lg bg-ranch-marron px-4 py-2 text-sm font-semibold text-ranch-crema disabled:opacity-50";
@@ -97,10 +98,10 @@ export default function FueraDeDieta({
               {activos.map((a) => <option key={a.id} value={a.id}>{a.nombre}</option>)}
             </select>
             <div className="flex gap-1">
-              <input
-                className={`${input} w-full`} inputMode="decimal"
+              <InputNumero
+                className={`${input} w-full`} decimales={2}
                 placeholder={f.duracion === "una_vez" ? "Cantidad entregada" : "Cantidad por día"}
-                value={f.cantidad} onChange={(e) => setF({ ...f, cantidad: e.target.value })}
+                value={f.cantidad} onChange={(t) => setF({ ...f, cantidad: t })}
               />
               <span className="flex items-center rounded-lg border border-ranch-marron/20 bg-white px-3 text-sm text-ranch-marron/70">{unidadFija}</span>
             </div>

@@ -2,7 +2,9 @@
 
 import { useMemo, useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { formatearCOP, formatearMiles } from "@/lib/dinero/cop";
+import { formatearCOP, formatearMiles, parseCOP } from "@/lib/dinero/cop";
+import { formatearNumero, parseNumero } from "@/lib/dinero/numero";
+import InputNumero from "@/components/InputNumero";
 import {
   crearRecinto, editarRecinto, cambiarEstadoRecinto,
   crearAnimal, editarAnimal, trasladarAnimal, cambiarEstadoAnimal,
@@ -270,7 +272,7 @@ export default function AnimalesClient(p: Props) {
         </p>
       )}
       <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
-        <Kpi label="Cabezas" valor={tarjetas.cabezas.toLocaleString("es-CO")} />
+        <Kpi label="Cabezas" valor={formatearNumero(tarjetas.cabezas)} />
         <Kpi label="Grupos" valor={formatearMiles(tarjetas.grupos)} />
         <Kpi label="Recintos" valor={formatearMiles(tarjetas.recintos)} />
         <Kpi label="Sin ubicar" valor={formatearMiles(tarjetas.sinUbicacion)} alerta={tarjetas.sinUbicacion > 0} />
@@ -358,7 +360,7 @@ function Inventario({ busy, correr, animales, categorias, recintos, irANovedad, 
             href={`/admin/animales/xlsx?${new URLSearchParams({ buscar, categoria, recinto, ...(verCero ? { verCero: "1" } : {}) }).toString()}`}
           >⬇ Excel</a>
           <a className={botonSec} href="/admin/reportes/inventarios?r=animales" target="_blank" rel="noreferrer" title="Abre el inventario de animales listo para Guardar como PDF">🖨 PDF</a>
-          <button onClick={() => setAbierto(!abierto)} className={botonSec}>{abierto ? "Cerrar" : "+ Nuevo grupo"}</button>
+          <button onClick={() => setAbierto(!abierto)} className={botonSec}>{abierto ? "Cerrar" : "+ Nuevo animal o grupo"}</button>
         </div>
       </div>
 
@@ -396,7 +398,7 @@ function Inventario({ busy, correr, animales, categorias, recintos, irANovedad, 
               <option value="">Categoría…</option>
               {categorias.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
             </select>
-            <input className={input} placeholder="Cabezas" inputMode="numeric" value={nuevo.cantidad} onChange={(e) => setNuevo({ ...nuevo, cantidad: e.target.value })} />
+            <InputNumero decimales={0} className={input} placeholder="Cabezas" value={nuevo.cantidad} onChange={(t) => setNuevo({ ...nuevo, cantidad: t })} />
             <select className={input} value={nuevo.origen} onChange={(e) => setNuevo({ ...nuevo, origen: e.target.value })} title="De dónde salen esas cabezas">
               <option value="saldo_inicial">Ya estaban en el parque (censo)</option>
               <option value="compra">Compra</option>
@@ -487,7 +489,7 @@ function FilaAnimal({
           )}
         </td>
         <td className="px-3 py-1.5 text-right font-bold text-ranch-marron">
-          {a.cantidad.toLocaleString("es-CO")}
+          {formatearNumero(a.cantidad)}
         </td>
         <td className="whitespace-nowrap px-3 py-1.5 text-ranch-marron/70">{a.categoria}</td>
         <td className="whitespace-nowrap px-3 py-1.5 text-ranch-marron/70">
@@ -526,7 +528,7 @@ function FilaAnimal({
             ) : (
               <div className="flex flex-nowrap gap-1">
                 <button className={botonIcono} title="Novedad (parto, muerte, venta…)" aria-label="Novedad" onClick={() => irANovedad(a.id)}>📝</button>
-                <button className={botonIcono} title="Trasladar a otro recinto" aria-label="Trasladar" onClick={() => setTraslado(trasladando ? null : { id: a.id, recinto_id: "", motivo: "", cantidad: String(a.cantidad) })}>🚚</button>
+                <button className={botonIcono} title="Trasladar a otro recinto" aria-label="Trasladar" onClick={() => setTraslado(trasladando ? null : { id: a.id, recinto_id: "", motivo: "", cantidad: formatearNumero(a.cantidad) })}>🚚</button>
                 <button className={botonIcono} title="Editar nombre y estado" aria-label="Editar" onClick={() => setEdicion({ id: a.id, nombre: a.nombre, estado: a.estado })}>✏️</button>
                 <button className={`${botonIcono} ${historial === a.id ? "bg-ranch-crema" : ""}`} title={historial === a.id ? "Ocultar historial" : "Ver historial de ubicación"} aria-label="Historial" onClick={() => setHistorial(historial === a.id ? null : a.id)}>🕘</button>
                 <button
@@ -548,7 +550,7 @@ function FilaAnimal({
           <td colSpan={7} className="px-3 py-3">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-sm font-semibold text-ranch-marron">Trasladar</span>
-              <input className={`${input} w-20 text-right`} inputMode="numeric" value={traslado.cantidad} onChange={(e) => setTraslado({ ...traslado, cantidad: e.target.value })} title="Cabezas que se mueven" />
+              <InputNumero decimales={0} className={`${input} w-20 text-right`} value={traslado.cantidad} onChange={(t) => setTraslado({ ...traslado, cantidad: t })} title="Cabezas que se mueven" />
               <span className="text-sm font-semibold text-ranch-marron">de {a.cantidad} de {a.nombre} a:</span>
               <select className={input} value={traslado.recinto_id} onChange={(e) => setTraslado({ ...traslado, recinto_id: e.target.value })}>
                 <option value="">Recinto destino…</option>
@@ -563,7 +565,7 @@ function FilaAnimal({
                 }}
               >Trasladar</button>
             </div>
-            {Number(traslado.cantidad) > 0 && Number(traslado.cantidad) < a.cantidad && (
+            {(parseNumero(traslado.cantidad) ?? 0) > 0 && (parseNumero(traslado.cantidad) ?? 0) < a.cantidad && (
               <p className="mt-2 text-xs text-ranch-marron/60">Traslado parcial: esas cabezas pasan a un grupo &quot;{a.nombre}&quot; en el recinto destino (si no existe, se crea). El censo total no cambia.</p>
             )}
             {recintos.length === 0 && <p className="mt-2 text-xs text-amber-700">No hay recintos creados. Créalos en la pestaña Ubicación.</p>}
@@ -620,7 +622,7 @@ function Novedades({
   const tipo = f.tipo as TipoMovAnimal;
   const grupo = animales.find((a) => a.id === f.animal_id);
   const efecto = f.tipo ? EFECTO_ANIMAL[tipo] : null;
-  const n = parseInt(f.cantidad.replace(/[^\d]/g, ""), 10);
+  const n = f.cantidad.trim() ? parseCOP(f.cantidad) : NaN;
   const quedan = grupo && Number.isInteger(n)
     ? efecto === "ajuste" ? n : efecto === "entrada" ? grupo.cantidad + n : efecto === "salida" ? grupo.cantidad - n : null
     : null;
@@ -638,7 +640,7 @@ function Novedades({
         <div className="grid gap-3 sm:grid-cols-3">
           <select className={input} value={f.animal_id} onChange={(e) => setF({ ...f, animal_id: e.target.value })}>
             <option value="">Grupo…</option>
-            {animales.map((a) => <option key={a.id} value={a.id}>{a.nombre} · {a.cantidad.toLocaleString("es-CO")}{a.recinto ? ` · ${a.recinto}` : ""}</option>)}
+            {animales.map((a) => <option key={a.id} value={a.id}>{a.nombre} · {formatearNumero(a.cantidad)}{a.recinto ? ` · ${a.recinto}` : ""}</option>)}
           </select>
           <select className={input} value={f.tipo} onChange={(e) => setF({ ...f, tipo: e.target.value })}>
             <option value="">Tipo de novedad…</option>
@@ -655,10 +657,10 @@ function Novedades({
           <input className={input} type="date" max={hoy} value={f.fecha} onChange={(e) => setF({ ...f, fecha: e.target.value })} title="Fecha en que ocurrió" />
           <label className="flex items-center gap-2 text-sm text-ranch-marron/70">
             {tipo === "ajuste" ? "Cabezas contadas" : "Cabezas"}
-            <input className={`${input} w-24 text-right`} inputMode="numeric" value={f.cantidad} onChange={(e) => setF({ ...f, cantidad: e.target.value })} />
+            <InputNumero decimales={0} className={`${input} w-24 text-right`} value={f.cantidad} onChange={(t) => setF({ ...f, cantidad: t })} />
           </label>
           {PIDE_VALOR.includes(tipo) && (
-            <input className={input} inputMode="numeric" placeholder={tipo === "compra" ? "Valor total de la compra ($)" : "Valor total de la venta ($)"} value={f.valor} onChange={(e) => setF({ ...f, valor: e.target.value })} />
+            <InputNumero decimales={0} className={input} placeholder={tipo === "compra" ? "Valor total de la compra ($)" : "Valor total de la venta ($)"} value={f.valor} onChange={(t) => setF({ ...f, valor: t })} />
           )}
           {PIDE_TERCERO.includes(tipo) && (
             <input className={input} placeholder={tipo === "venta" || tipo === "entrega" ? "Quién lo recibe" : "Quién lo vende o entrega"} value={f.tercero} onChange={(e) => setF({ ...f, tercero: e.target.value })} />
@@ -691,7 +693,7 @@ function Novedades({
           >Registrar</button>
           {grupo && quedan !== null && (
             <span className={`text-sm ${quedan < 0 ? "font-semibold text-red-600" : "text-ranch-marron/70"}`}>
-              {grupo.nombre}: {grupo.cantidad.toLocaleString("es-CO")} → <strong>{quedan.toLocaleString("es-CO")}</strong> cabezas
+              {grupo.nombre}: {formatearNumero(grupo.cantidad)} → <strong>{formatearNumero(quedan)}</strong> cabezas
             </span>
           )}
           {MOTIVO_OBLIGATORIO_ANIMAL.includes(tipo) && !f.motivo.trim() && (
@@ -821,7 +823,7 @@ function Ubicacion({ busy, correr, esSupervisor, recintos, animales }: Comun & {
           <input className={input} placeholder="Nombre (p. ej. Corral de las cabras)" value={nuevo.nombre} onChange={(e) => setNuevo({ ...nuevo, nombre: e.target.value })} />
           <input className={input} placeholder="Tipo (corral, establo, aviario, estanque…)" value={nuevo.tipo} onChange={(e) => setNuevo({ ...nuevo, tipo: e.target.value })} />
           <input className={input} placeholder="Zona del parque (granja, lago…)" value={nuevo.ubicacion} onChange={(e) => setNuevo({ ...nuevo, ubicacion: e.target.value })} />
-          <input className={input} placeholder="Capacidad en cabezas (opcional)" inputMode="numeric" value={nuevo.capacidad} onChange={(e) => setNuevo({ ...nuevo, capacidad: e.target.value })} />
+          <InputNumero decimales={0} className={input} placeholder="Capacidad en cabezas (opcional)" value={nuevo.capacidad} onChange={(t) => setNuevo({ ...nuevo, capacidad: t })} />
           <input className={`${input} sm:col-span-2`} placeholder="Descripción (opcional)" value={nuevo.descripcion} onChange={(e) => setNuevo({ ...nuevo, descripcion: e.target.value })} />
         </div>
         <button
@@ -870,9 +872,9 @@ function Ubicacion({ busy, correr, esSupervisor, recintos, animales }: Comun & {
                   </td>
                   <td className={`px-3 py-2 text-right font-semibold ${lleno ? "text-red-600" : "text-ranch-marron"}`}>
                     {editando ? (
-                      <input className={`${input} w-24 text-right`} inputMode="numeric" value={edicion.capacidad} onChange={(e) => setEdicion({ ...edicion, capacidad: e.target.value })} />
+                      <InputNumero decimales={0} className={`${input} w-24 text-right`} value={edicion.capacidad} onChange={(t) => setEdicion({ ...edicion, capacidad: t })} />
                     ) : (
-                      <>{r.ocupacion.toLocaleString("es-CO")}{r.capacidad !== null && <span className="font-normal text-ranch-marron/50"> / {r.capacidad.toLocaleString("es-CO")}</span>}</>
+                      <>{formatearNumero(r.ocupacion)}{r.capacidad !== null && <span className="font-normal text-ranch-marron/50"> / {formatearNumero(r.capacidad)}</span>}</>
                     )}
                   </td>
                   <td className="px-3 py-2 text-center text-ranch-marron/70">{r.grupos || "—"}</td>
@@ -892,7 +894,7 @@ function Ubicacion({ busy, correr, esSupervisor, recintos, animales }: Comun & {
                       ) : (
                         esSupervisor && (
                         <>
-                          <button className={botonSec} onClick={() => setEdicion({ id: r.id, nombre: r.nombre, tipo: r.tipo ?? "", ubicacion: r.ubicacion ?? "", capacidad: r.capacidad === null ? "" : String(r.capacidad), descripcion: r.descripcion ?? "" })}>Editar</button>
+                          <button className={botonSec} onClick={() => setEdicion({ id: r.id, nombre: r.nombre, tipo: r.tipo ?? "", ubicacion: r.ubicacion ?? "", capacidad: r.capacidad === null ? "" : formatearNumero(r.capacidad), descripcion: r.descripcion ?? "" })}>Editar</button>
                           <button className={botonSec} disabled={busy} onClick={() => correr(() => cambiarEstadoRecinto(r.id, !r.activo), r.activo ? "Recinto desactivado." : "Recinto activado.")}>
                             {r.activo ? "Desactivar" : "Activar"}
                           </button>
@@ -939,8 +941,8 @@ function Alimentos({ busy, correr, esSupervisor, alimentos }: Comun & { alimento
           <input className={input} placeholder="Nombre (p. ej. Prepico Dorado)" value={nuevo.nombre} onChange={(e) => setNuevo({ ...nuevo, nombre: e.target.value })} />
           <input className={input} placeholder="Tipo (concentrado, forraje…)" value={nuevo.tipo} onChange={(e) => setNuevo({ ...nuevo, tipo: e.target.value })} />
           <input className={input} placeholder="Unidad de compra (bulto, kg…)" value={nuevo.unidad_medida} onChange={(e) => setNuevo({ ...nuevo, unidad_medida: e.target.value })} />
-          <input className={input} placeholder="Costo por unidad (COP)" inputMode="numeric" value={nuevo.costo_unitario} onChange={(e) => setNuevo({ ...nuevo, costo_unitario: e.target.value })} />
-          <input className={input} placeholder="Equivalencia en gramos (40000)" inputMode="numeric" value={nuevo.equivalencia_g} onChange={(e) => setNuevo({ ...nuevo, equivalencia_g: e.target.value })} />
+          <InputNumero decimales={0} className={input} placeholder="Costo por unidad (COP)" value={nuevo.costo_unitario} onChange={(t) => setNuevo({ ...nuevo, costo_unitario: t })} />
+          <InputNumero decimales={0} className={input} placeholder="Equivalencia en gramos (40000)" value={nuevo.equivalencia_g} onChange={(t) => setNuevo({ ...nuevo, equivalencia_g: t })} />
           <label className="flex items-center gap-2 text-sm text-ranch-marron sm:col-span-3">
             <input type="checkbox" checked={nuevo.consumo_en_unidad_compra} onChange={(e) => setNuevo({ ...nuevo, consumo_en_unidad_compra: e.target.checked })} />
             Se consume en la unidad de compra (p. ej. heno por paca){nuevo.consumo_en_unidad_compra && !nuevo.equivalencia_g.trim() ? " — falta la equivalencia" : ""}
@@ -974,10 +976,13 @@ function Alimentos({ busy, correr, esSupervisor, alimentos }: Comun & { alimento
             <tr>
               <th className={th}>Alimento</th>
               <th className={th}>Unidad</th>
+              <th className={th}>Se consume en</th>
               <th className={`${th} text-right`}>Costo</th>
               <th className={`${th} text-right`}>Existencia</th>
+              <th className={`${th} text-right`}>Valor</th>
               <th className={`${th} text-right`}>Consumo/día</th>
-              <th className={`${th} text-right`}>Autonomía</th>
+              <th className={`${th} text-right`}>$/día</th>
+              <th className={`${th} text-right`}>Autonomía (días)</th>
               <th className={th}></th>
             </tr>
           </thead>
@@ -994,7 +999,7 @@ function Alimentos({ busy, correr, esSupervisor, alimentos }: Comun & { alimento
               );
             })}
             {alimentos.length === 0 && (
-              <tr><td colSpan={7} className="px-3 py-6 text-center text-ranch-marron/50">No hay alimentos cargados.</td></tr>
+              <tr><td colSpan={10} className="px-3 py-6 text-center text-ranch-marron/50">No hay alimentos cargados.</td></tr>
             )}
           </tbody>
         </table>
@@ -1016,48 +1021,45 @@ function FilaAlimento({
 }) {
   return (
     <>
-      <tr className={`border-t border-ranch-marron/10 ${a.activo ? "" : "opacity-50"}`}>
-        <td className="px-3 py-2 font-semibold text-ranch-marron">
+      <tr className={`border-t border-ranch-marron/10 align-middle uppercase ${a.activo ? "" : "opacity-50"}`}>
+        <td className="whitespace-nowrap px-3 py-1.5 font-semibold text-ranch-marron">
           {editando && edicion ? <input className={`${input} w-40`} value={edicion.nombre} onChange={(e) => setEdicion({ ...edicion, nombre: e.target.value })} /> : (
-            <>{a.nombre}{a.tipo && <span className="block text-xs font-normal text-ranch-marron/50">{a.tipo}</span>}</>
+            <>{a.nombre}{a.tipo && <span className="ml-2 text-xs font-normal text-ranch-marron/50">{a.tipo}</span>}</>
           )}
         </td>
-        <td className="px-3 py-2 text-ranch-marron/70">
+        <td className="whitespace-nowrap px-3 py-1.5 text-ranch-marron/70">
           {editando && edicion ? <input className={`${input} w-24`} value={edicion.unidad_medida} onChange={(e) => setEdicion({ ...edicion, unidad_medida: e.target.value })} /> : (
-            <>{a.unidad_medida}{a.equivalencia_g && <span className="block text-xs text-ranch-marron/45">{(a.equivalencia_g / 1000).toLocaleString("es-CO")} kg</span>}
-              <span className="block text-[11px] text-ranch-marron/45">se consume en {a.consumo_en_unidad_compra ? a.unidad_medida : "gramos"}</span></>
-          )}
-          {editando && edicion && (
-            <label className="mt-1 flex items-center gap-1 text-[11px]">
-              <input type="checkbox" checked={edicion.consumo_en_unidad_compra} onChange={(e) => setEdicion({ ...edicion, consumo_en_unidad_compra: e.target.checked })} />
-              se consume en la unidad de compra
-            </label>
+            <>{a.unidad_medida}{a.equivalencia_g && <span className="ml-1 text-xs text-ranch-marron/45">{formatearNumero(a.equivalencia_g / 1000, { max: 3 })} kg</span>}</>
           )}
         </td>
-        <td className="px-3 py-2 text-right text-ranch-marron/70">
-          {editando && edicion ? <input className={`${input} w-28 text-right`} inputMode="numeric" value={edicion.costo_unitario} onChange={(e) => setEdicion({ ...edicion, costo_unitario: e.target.value })} /> : (a.costo_unitario !== null ? formatearCOP(a.costo_unitario) : "—")}
-        </td>
-        <td className="px-3 py-2 text-right text-ranch-marron/70">
+        <td className="whitespace-nowrap px-3 py-1.5 text-xs text-ranch-marron/60">
           {editando && edicion ? (
-            <input className={`${input} w-28 text-right`} inputMode="numeric" placeholder="equiv. g" value={edicion.equivalencia_g} onChange={(e) => setEdicion({ ...edicion, equivalencia_g: e.target.value })} />
+            <label className="flex items-center gap-1 normal-case">
+              <input type="checkbox" checked={edicion.consumo_en_unidad_compra} onChange={(e) => setEdicion({ ...edicion, consumo_en_unidad_compra: e.target.checked })} />
+              unidad de compra
+            </label>
+          ) : (a.consumo_en_unidad_compra ? a.unidad_medida : "gramos")}
+        </td>
+        <td className="whitespace-nowrap px-3 py-1.5 text-right text-ranch-marron/70">
+          {editando && edicion ? <InputNumero decimales={0} className={`${input} w-28 text-right`} value={edicion.costo_unitario} onChange={(t) => setEdicion({ ...edicion, costo_unitario: t })} /> : (a.costo_unitario !== null ? formatearCOP(a.costo_unitario) : "—")}
+        </td>
+        <td className="whitespace-nowrap px-3 py-1.5 text-right text-ranch-marron">
+          {editando && edicion ? (
+            <InputNumero decimales={0} className={`${input} w-28 text-right`} placeholder="equiv. g" value={edicion.equivalencia_g} onChange={(t) => setEdicion({ ...edicion, equivalencia_g: t })} />
           ) : (
-            <>
-              {a.existenciaTexto ?? "—"}
-              {a.existenciaPeso && <span className="block text-[11px] text-ranch-marron/45">{a.existenciaPeso}</span>}
-              {a.valorExistencia !== null && <span className="block text-xs text-ranch-marron/45">{formatearCOP(a.valorExistencia)}</span>}
-            </>
+            <span title={a.existenciaPeso ?? undefined}>{a.existenciaTexto ?? "—"}</span>
           )}
         </td>
-        <td className="px-3 py-2 text-right text-ranch-marron/70">
-          {a.consumoDiarioTexto ?? "—"}
-          {a.consumoDiarioPeso && <span className="block text-[11px] text-ranch-marron/45">{a.consumoDiarioPeso}</span>}
-          {a.costoDiario !== null && <span className="block text-xs text-ranch-marron/45">{formatearCOP(a.costoDiario)}/día</span>}
+        <td className="whitespace-nowrap px-3 py-1.5 text-right text-ranch-marron/60">{a.valorExistencia !== null ? formatearCOP(a.valorExistencia) : "—"}</td>
+        <td className="whitespace-nowrap px-3 py-1.5 text-right text-ranch-marron/70">
+          <span title={a.consumoDiarioPeso ?? undefined}>{a.consumoDiarioTexto ?? "—"}</span>
         </td>
-        <td className={`px-3 py-2 text-right font-semibold ${a.autonomiaDias !== null && a.autonomiaDias < 7 ? "text-red-600" : "text-ranch-marron/70"}`}>
-          {a.autonomiaDias !== null ? `${a.autonomiaDias} días` : "—"}
+        <td className="whitespace-nowrap px-3 py-1.5 text-right text-ranch-marron/60">{a.costoDiario !== null ? formatearCOP(a.costoDiario) : "—"}</td>
+        <td className={`px-3 py-1.5 text-right font-semibold ${a.autonomiaDias !== null && a.autonomiaDias < 7 ? "text-red-600" : "text-ranch-marron/70"}`}>
+          {a.autonomiaDias !== null ? formatearNumero(a.autonomiaDias) : "—"}
         </td>
-        <td className="px-3 py-2">
-          <div className="flex flex-wrap justify-end gap-1">
+        <td className="px-3 py-1.5">
+          <div className="flex flex-nowrap justify-end gap-1">
             {editando && edicion ? (
               <>
                 <button className={botonSec} disabled={busy} onClick={async () => { if (await correr(() => editarAlimento(a.id, edicion), "Alimento actualizado.")) setEdicion(null); }}>Guardar</button>
@@ -1065,9 +1067,9 @@ function FilaAlimento({
               </>
             ) : (
               <>
-                {esSupervisor && <button className={botonSec} onClick={() => setEdicion({ id: a.id, nombre: a.nombre, tipo: a.tipo ?? "", unidad_medida: a.unidad_medida, costo_unitario: a.costo_unitario === null ? "" : String(a.costo_unitario), equivalencia_g: a.equivalencia_g === null ? "" : String(a.equivalencia_g), consumo_en_unidad_compra: a.consumo_en_unidad_compra })}>Editar</button>}
-                <button className={botonSec} onClick={() => setMov(moviendo ? null : { id: a.id, tipo: "entrada", cantidad: "", unidad: a.unidad_medida, motivo: "", costo: "" })}>Movimiento</button>
-                {esSupervisor && <button className={botonSec} disabled={busy} onClick={() => correr(() => cambiarEstadoAlimento(a.id, !a.activo), a.activo ? "Alimento desactivado." : "Alimento activado.")}>{a.activo ? "Desactivar" : "Activar"}</button>}
+                {esSupervisor && <button className={botonIcono} title="Editar alimento" aria-label="Editar" onClick={() => setEdicion({ id: a.id, nombre: a.nombre, tipo: a.tipo ?? "", unidad_medida: a.unidad_medida, costo_unitario: a.costo_unitario === null ? "" : formatearMiles(a.costo_unitario), equivalencia_g: a.equivalencia_g === null ? "" : formatearNumero(a.equivalencia_g), consumo_en_unidad_compra: a.consumo_en_unidad_compra })}>✏️</button>}
+                <button className={`${botonIcono} ${moviendo ? "bg-ranch-crema" : ""}`} title="Movimiento: entrada, salida o conteo físico" aria-label="Movimiento" onClick={() => setMov(moviendo ? null : { id: a.id, tipo: "entrada", cantidad: "", unidad: a.unidad_medida, motivo: "", costo: "" })}>📦</button>
+                {esSupervisor && <button className={`${botonIcono} ${a.activo ? "border-red-300 hover:bg-red-50" : ""}`} disabled={busy} title={a.activo ? "Desactivar alimento" : "Activar alimento"} aria-label={a.activo ? "Desactivar" : "Activar"} onClick={() => correr(() => cambiarEstadoAlimento(a.id, !a.activo), a.activo ? "Alimento desactivado." : "Alimento activado.")}>{a.activo ? "⛔" : "✅"}</button>}
               </>
             )}
           </div>
@@ -1076,18 +1078,18 @@ function FilaAlimento({
 
       {moviendo && mov && (
         <tr className="border-t border-ranch-marron/5 bg-ranch-crema/30">
-          <td colSpan={7} className="px-3 py-3">
+          <td colSpan={10} className="px-3 py-3">
             <div className="flex flex-wrap items-center gap-2">
               <select className={input} value={mov.tipo} onChange={(e) => setMov({ ...mov, tipo: e.target.value })}>
                 <option value="entrada">Entrada (compra)</option>
                 <option value="salida">Salida (merma)</option>
                 <option value="ajuste">Ajuste por conteo físico</option>
               </select>
-              <input className={`${input} w-28`} placeholder="Cantidad" inputMode="decimal" value={mov.cantidad} onChange={(e) => setMov({ ...mov, cantidad: e.target.value })} />
+              <InputNumero decimales={3} className={`${input} w-28`} placeholder="Cantidad" value={mov.cantidad} onChange={(t) => setMov({ ...mov, cantidad: t })} />
               <select className={input} value={mov.unidad} onChange={(e) => setMov({ ...mov, unidad: e.target.value })}>
                 {Array.from(new Set([a.unidad_medida, ...UNIDADES])).map((u) => <option key={u} value={u}>{u}</option>)}
               </select>
-              <input className={`${input} w-32`} placeholder="Costo COP" inputMode="numeric" value={mov.costo} onChange={(e) => setMov({ ...mov, costo: e.target.value })} />
+              <InputNumero decimales={0} className={`${input} w-32`} placeholder="Costo COP" value={mov.costo} onChange={(t) => setMov({ ...mov, costo: t })} />
               <input className={`${input} flex-1`} placeholder="Motivo" value={mov.motivo} onChange={(e) => setMov({ ...mov, motivo: e.target.value })} />
               <button
                 className={boton} disabled={busy}
@@ -1109,14 +1111,12 @@ function FilaAlimento({
 
 // ------------------------------------------------------------------ COMPRAS
 
-/** "2,5" → 2.5 ; "1.500" → 1500 (igual que el servidor). NaN si no es número. */
+/** "2,5" → 2.5 ; "1.500" → 1500 (igual que el servidor, `parseNumero`). NaN si no es número. */
 function numeroEscrito(texto: string): number {
-  const limpio = texto.trim().replace(/\s/g, "");
-  if (!limpio) return NaN;
-  return Number(limpio.includes(",") ? limpio.replace(/\./g, "").replace(",", ".") : limpio);
+  return parseNumero(texto) ?? NaN;
 }
 
-const pesos = (texto: string): number => parseInt(texto.replace(/[^\d]/g, ""), 10);
+const pesos = (texto: string): number => (texto.trim() ? parseCOP(texto) : NaN);
 
 /** Línea de la compra. `fact`: viene de una factura cargada (su descripción, cantidad y valor exacto con IVA). */
 type TipoLinea = "alimento" | "insumo" | "otro";
@@ -1127,7 +1127,7 @@ interface LineaForm {
 }
 const lineaVacia = (): LineaForm => ({ tipo: "alimento", alimento_id: "", insumo_id: "", cantidad: "", precio: "" });
 /** 12.5 → "12,5" (como lo escribe la persona). */
-const cantidadTexto = (n: number) => String(Math.round(n * 1000) / 1000).replace(".", ",");
+const cantidadTexto = (n: number) => formatearNumero(n, { max: 3 });
 const ETIQUETA_TIPO: Record<TipoLinea, string> = { alimento: "Alimento", insumo: "Medicamento o insumo", otro: "Otro gasto" };
 
 /** Ficha corta para crear, desde la línea de la factura, el alimento o el insumo que no existe. */
@@ -1177,7 +1177,7 @@ function Compras({
   function cambiarCantidad(i: number, texto: string) {
     const l = lineas[i];
     const c = numeroEscrito(texto);
-    cambiarLinea(i, l.fact && Number.isFinite(c) && c > 0 ? { cantidad: texto, precio: String(precioConIva(l.fact.total, c)) } : { cantidad: texto });
+    cambiarLinea(i, l.fact && Number.isFinite(c) && c > 0 ? { cantidad: texto, precio: formatearMiles(precioConIva(l.fact.total, c)) } : { cantidad: texto });
   }
 
   function aplicarFactura(r: ResultadoLectura) {
@@ -1196,7 +1196,7 @@ function Compras({
         alimento_id: sug?.alimentoId ?? "",
         insumo_id: sug?.insumoId ?? "",
         cantidad: cantidadTexto(cant),
-        precio: String(precioConIva(l.total, cant)),
+        precio: formatearMiles(precioConIva(l.total, cant)),
         fact: { descripcion: l.descripcion, cantidad: l.cantidad, unidad: l.unidad, total: l.total, por: sug?.por ?? null },
       };
     }));
@@ -1244,7 +1244,7 @@ function Compras({
           <>
             <input className={input} list="unidades-alimento" value={creando.unidad} onChange={(e) => setCreando({ ...creando, unidad: e.target.value })} placeholder="Unidad de compra" />
             <datalist id="unidades-alimento">{["bulto", "kg", "paca", "litro", "unidad"].map((u) => <option key={u} value={u} />)}</datalist>
-            <input className={input} inputMode="decimal" value={creando.kg} onChange={(e) => setCreando({ ...creando, kg: e.target.value })} placeholder="Kg que trae (40)" />
+            <InputNumero decimales={3} className={input} value={creando.kg} onChange={(t) => setCreando({ ...creando, kg: t })} placeholder="Kg que trae (40)" />
           </>
         ) : (
           <>
@@ -1326,7 +1326,7 @@ function Compras({
                             if (e.target.value === "__nuevo") { abrirCrear(i, "alimento"); return; }
                             const nuevo = alimentoDe(e.target.value);
                             // De una factura, el precio es el de la factura; a mano, se propone el último costo.
-                            cambiarLinea(i, l.fact ? { alimento_id: e.target.value } : { alimento_id: e.target.value, precio: nuevo?.costo_unitario != null ? String(nuevo.costo_unitario) : "" });
+                            cambiarLinea(i, l.fact ? { alimento_id: e.target.value } : { alimento_id: e.target.value, precio: nuevo?.costo_unitario != null ? formatearMiles(nuevo.costo_unitario) : "" });
                           }}
                         >
                           <option value="">Selecciona…</option>
@@ -1349,7 +1349,7 @@ function Compras({
                     <td className="py-2 pr-2 text-right">
                       {l.tipo !== "otro" && (
                         <div className="flex items-center justify-end gap-1">
-                          <input className={`${input} w-20 text-right`} inputMode="decimal" placeholder="0" value={l.cantidad} onChange={(e) => cambiarCantidad(i, e.target.value)} />
+                          <InputNumero decimales={3} className={`${input} w-20 text-right`} placeholder="0" value={l.cantidad} onChange={(t) => cambiarCantidad(i, t)} />
                           <span className="w-12 text-left text-xs text-ranch-marron/60">{l.tipo === "alimento" ? a?.unidad_medida ?? "" : ins?.unidad ?? ""}</span>
                         </div>
                       )}
@@ -1357,7 +1357,7 @@ function Compras({
                     <td className="py-2 pr-2 text-right">
                       {l.tipo === "alimento" && (
                         <>
-                          <input className={`${input} w-28 text-right`} inputMode="numeric" placeholder="$" value={l.precio} onChange={(e) => cambiarLinea(i, { precio: e.target.value })} />
+                          <InputNumero decimales={0} className={`${input} w-28 text-right`} placeholder="$" value={l.precio} onChange={(t) => cambiarLinea(i, { precio: t })} />
                           {cambio && <span className="block text-[11px] text-amber-700">antes {formatearCOP(a.costo_unitario!)}</span>}
                         </>
                       )}
@@ -1555,7 +1555,7 @@ function Dieta({
               {activos.map((a) => <option key={a.id} value={a.id}>{a.nombre}</option>)}
             </select>
 
-            <input className={input} placeholder="Cantidad en g (heno: pacas)" inputMode="decimal" value={nueva.cantidad} onChange={(e) => setNueva({ ...nueva, cantidad: e.target.value })} />
+            <InputNumero decimales={3} className={input} placeholder="Cantidad en g (heno: pacas)" value={nueva.cantidad} onChange={(t) => setNueva({ ...nueva, cantidad: t })} />
             <span className="flex items-center rounded-lg border border-ranch-marron/20 bg-white px-3 text-sm text-ranch-marron/70">{unidadDeAlimento(activos.find((a) => a.id === nueva.alimento_id))}</span>
             <select className={input} value={nueva.modo} onChange={(e) => setNueva({ ...nueva, modo: e.target.value })}>
               <option value="grupal">Grupal — total para el lote</option>
@@ -1613,7 +1613,7 @@ function Dieta({
                   <td className="px-3 py-2 text-ranch-marron/70">
                     {editando && edicion ? (
                       <span className="flex gap-1">
-                        <input className={`${input} w-20`} inputMode="decimal" value={edicion.cantidad} onChange={(e) => setEdicion({ ...edicion, cantidad: e.target.value })} />
+                        <InputNumero decimales={3} className={`${input} w-20`} value={edicion.cantidad} onChange={(t) => setEdicion({ ...edicion, cantidad: t })} />
                         <span className="self-center text-xs text-ranch-marron/60">{r.unidadConsumo}</span>
                         <SelectorTurnos valor={edicion.franjas} onChange={(f) => setEdicion({ ...edicion, franjas: f })} />
                         <select className={input} value={edicion.frecuencia} onChange={(e) => setEdicion({ ...edicion, frecuencia: e.target.value })}>

@@ -4,6 +4,7 @@ import { obtenerSesion, tieneRol } from "@/lib/auth/sesion";
 import { cierreDelDia } from "@/lib/reportes/cierre";
 import { fechaBogota, fechaSemanaAMD } from "@/lib/tiempo";
 import { formatearCOP } from "@/lib/dinero/cop";
+import { formatearNumero } from "@/lib/dinero/numero";
 
 export const dynamic = "force-dynamic";
 
@@ -21,7 +22,7 @@ function Fila({
   return (
     <tr className={fuerte ? "bg-ranch-crema/70" : ""}>
       <td className={`${celda} uppercase`}>{concepto}</td>
-      <td className={`${celda} text-right tabular-nums`}>{cantidad === null ? "" : cantidad.toLocaleString("es-CO")}</td>
+      <td className={`${celda} text-right tabular-nums`}>{cantidad === null ? "" : formatearNumero(cantidad, { max: 3 })}</td>
       <td className={`${celda} text-right tabular-nums`}>{unitario === null ? "" : unitario > 0 ? formatearCOP(unitario) : "—"}</td>
       <td className={`${celda} text-right tabular-nums`}>{total === null ? "" : formatearCOP(total)}</td>
     </tr>
@@ -121,20 +122,20 @@ export default async function CierreDiaPage({
             {r.porManilla.map((g) => (
               <tr key={g.tipo}>
                 <td className="border border-ranch-marron/25 px-3 py-1.5 uppercase text-ranch-marron/85">{g.tipo}</td>
-                <td className="border border-ranch-marron/25 px-3 py-1.5 text-right tabular-nums">{g.manillas.toLocaleString("es-CO")}</td>
-                <td className="border border-ranch-marron/25 px-3 py-1.5 text-right tabular-nums text-ranch-marron/60">{g.asistentes.toLocaleString("es-CO")}</td>
+                <td className="border border-ranch-marron/25 px-3 py-1.5 text-right tabular-nums">{formatearNumero(g.manillas, { max: 3 })}</td>
+                <td className="border border-ranch-marron/25 px-3 py-1.5 text-right tabular-nums text-ranch-marron/60">{formatearNumero(g.asistentes, { max: 3 })}</td>
               </tr>
             ))}
             <tr className="bg-ranch-crema/70 font-bold text-ranch-marron">
               <td className="border border-ranch-marron/25 px-3 py-1.5 uppercase">Total</td>
-              <td className="border border-ranch-marron/25 px-3 py-1.5 text-right tabular-nums">{r.totalManillas.toLocaleString("es-CO")}</td>
-              <td className="border border-ranch-marron/25 px-3 py-1.5 text-right tabular-nums">{r.totalCantidad.toLocaleString("es-CO")}</td>
+              <td className="border border-ranch-marron/25 px-3 py-1.5 text-right tabular-nums">{formatearNumero(r.totalManillas, { max: 3 })}</td>
+              <td className="border border-ranch-marron/25 px-3 py-1.5 text-right tabular-nums">{formatearNumero(r.totalCantidad, { max: 3 })}</td>
             </tr>
           </tbody>
         </table>
         {r.totalCantidad !== r.totalManillas && (
           <p className="mt-1 text-xs text-ranch-marron/55">
-            Las personas superan las manillas en {(r.totalCantidad - r.totalManillas).toLocaleString("es-CO")}: los bebés
+            Las personas superan las manillas en {formatearNumero((r.totalCantidad - r.totalManillas), { max: 3 })}: los bebés
             entran en brazos y no llevan manilla.
           </p>
         )}
@@ -244,7 +245,7 @@ export default async function CierreDiaPage({
                       <span className="block text-xs uppercase text-ranch-marron/50">{t.cajero}</span>
                     </td>
                     <td className="border border-ranch-marron/25 px-3 py-1.5 text-right tabular-nums text-ranch-marron/70">
-                      {t.ventas.toLocaleString("es-CO")}
+                      {formatearNumero(t.ventas, { max: 3 })}
                     </td>
                     <td className="whitespace-nowrap border border-ranch-marron/25 px-3 py-1.5 text-right font-semibold tabular-nums text-ranch-marron">
                       {formatearCOP(t.recaudado)}
@@ -255,7 +256,7 @@ export default async function CierreDiaPage({
                   <tr className="bg-ranch-crema/70 font-bold text-ranch-marron">
                     <td className="border border-ranch-marron/25 px-3 py-1.5 uppercase">Total</td>
                     <td className="border border-ranch-marron/25 px-3 py-1.5 text-right tabular-nums">
-                      {r.turnos.reduce((a, t) => a + t.ventas, 0).toLocaleString("es-CO")}
+                      {formatearNumero(r.turnos.reduce((a, t) => a + t.ventas, 0))}
                     </td>
                     <td className="whitespace-nowrap border border-ranch-marron/25 px-3 py-1.5 text-right tabular-nums">
                       {formatearCOP(r.turnos.reduce((a, t) => a + t.recaudado, 0))}

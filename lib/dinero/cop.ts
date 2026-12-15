@@ -36,11 +36,12 @@ export function formatearMiles(valor: number): string {
 
 /**
  * Convierte un texto ingresado por el usuario (con puntos de miles o $) a entero COP.
- * Ignora separadores de miles; descarta decimales (no aplican en COP de operación).
+ * Ignora separadores de miles; descarta decimales (no aplican en COP de operación): lo que
+ * viene después de una coma es el decimal ("1.234,56" = 1234), nunca parte de los pesos.
  */
 export function parseCOP(texto: string): number {
   if (typeof texto === "number") return Math.round(texto);
-  const limpio = texto.replace(/[^\d-]/g, "");
+  const limpio = texto.split(",")[0].replace(/[^\d-]/g, "");
   if (limpio === "" || limpio === "-") return 0;
   return parseInt(limpio, 10);
 }

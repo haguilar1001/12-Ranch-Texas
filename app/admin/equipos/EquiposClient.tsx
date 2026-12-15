@@ -2,7 +2,8 @@
 
 import { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
-import { formatearCOP, formatearMiles } from "@/lib/dinero/cop";
+import { formatearCOP, formatearMiles, parseCOP } from "@/lib/dinero/cop";
+import { formatearNumero } from "@/lib/dinero/numero";
 import { NOVEDADES_EQUIPO, ETIQUETA_EQUIPO, EFECTO_EQUIPO, MOTIVO_OBLIGATORIO_EQUIPO, type TipoMovEquipo } from "@/lib/inventario/kardex";
 import {
   crearGrupoEquipo, editarGrupoEquipo, cambiarEstadoGrupoEquipo,
@@ -13,6 +14,7 @@ import {
 } from "./actions";
 import MenuAcciones from "@/components/MenuAcciones";
 import { fechaAMD } from "@/lib/tiempo";
+import InputNumero from "@/components/InputNumero";
 
 /** Minúsculas y sin tildes, para que "platica" encuentre "PLÁSTICA". */
 const sinTildes = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
@@ -188,7 +190,7 @@ function fichaDe(e: EquipoVista): Ficha {
     nombre: e.nombre, categoria_id: e.categoria_id, codigo: e.codigo ?? "", marca: e.marca ?? "", modelo: e.modelo ?? "",
     referencia: e.referencia ?? "", serie: e.serie ?? "", area_id: e.area_id ?? "", ubicacion: e.ubicacion ?? "",
     responsable_id: e.responsable_id ?? "", proveedor_id: e.proveedor_id ?? "",
-    valor_compra: e.valor_compra === null ? "" : String(e.valor_compra),
+    valor_compra: e.valor_compra === null ? "" : formatearMiles(e.valor_compra),
     fecha_compra: e.fecha_compra ?? "", fecha_instalacion: e.fecha_instalacion ?? "", garantia_hasta: e.garantia_hasta ?? "",
     vida_util_meses: e.vida_util_meses === null ? "" : String(e.vida_util_meses), observaciones: e.observaciones ?? "",
   };
@@ -434,7 +436,7 @@ function FormFicha({
             {campo("ubicacion", "Ubicación exacta (p. ej. Tarima central)")}
             <label className="flex items-center gap-2 text-sm text-ranch-marron/70">
               Unidades
-              <input className={`${input} w-20 text-right`} inputMode="numeric" value={f.cantidad} onChange={(e) => set("cantidad", e.target.value)} />
+              <InputNumero decimales={0} className={`${input} w-20 text-right`} value={f.cantidad} onChange={(t) => set("cantidad", t)} />
             </label>
             <select className={input} value={f.origen} onChange={(e) => set("origen", e.target.value)}>
               <option value="saldo_inicial">Ya estaba en el parque</option>
@@ -452,7 +454,7 @@ function FormFicha({
           {proveedores.map((x) => <option key={x.id} value={x.id}>{x.nombre}</option>)}
         </select>
         {!f.proveedor_id && campo("proveedor_nombre", "…o escribe un proveedor nuevo")}
-        <input className={input} inputMode="numeric" placeholder="Valor unitario de compra ($)" value={f.valor_compra} onChange={(e) => set("valor_compra", e.target.value)} />
+        <InputNumero decimales={0} className={input} placeholder="Valor unitario de compra ($)" value={f.valor_compra} onChange={(t) => set("valor_compra", t)} />
         <input className={input} inputMode="numeric" placeholder="Vida útil (meses)" value={f.vida_util_meses} onChange={(e) => set("vida_util_meses", e.target.value)} />
         {fecha("fecha_compra", "Fecha de compra")}
         {fecha("fecha_instalacion", "Fecha de instalación")}
@@ -528,7 +530,7 @@ function FilaEquipo({
               opciones={[
                 { label: "Novedad (compra, baja, robo…)", onClick: () => irANovedad(e.id) },
                 ...(e.cantidad > 0
-                  ? [{ label: "Trasladar", onClick: () => setTraslado(trasladando ? null : { id: e.id, area_id: e.area_id ?? "", ubicacion: "", cantidad: String(e.cantidad), motivo: "" }) }]
+                  ? [{ label: "Trasladar", onClick: () => setTraslado(trasladando ? null : { id: e.id, area_id: e.area_id ?? "", ubicacion: "", cantidad: formatearNumero(e.cantidad), motivo: "" }) }]
                   : []),
                 { label: "Editar", onClick: editar },
                 { label: historial === e.id ? "Ocultar historial" : "Historial", onClick: () => setHistorial(historial === e.id ? null : e.id) },
@@ -543,7 +545,7 @@ function FilaEquipo({
           <td colSpan={8} className="px-3 py-3">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-sm font-semibold text-ranch-marron">Trasladar</span>
-              <input className={`${input} w-20 text-right`} inputMode="numeric" value={traslado.cantidad} onChange={(ev) => setTraslado({ ...traslado, cantidad: ev.target.value })} />
+              <InputNumero decimales={0} className={`${input} w-20 text-right`} value={traslado.cantidad} onChange={(t) => setTraslado({ ...traslado, cantidad: t })} />
               <span className="text-sm font-semibold text-ranch-marron">de {e.cantidad} a:</span>
               <select className={input} value={traslado.area_id} onChange={(ev) => setTraslado({ ...traslado, area_id: ev.target.value })}>
                 <option value="">Área…</option>
@@ -556,7 +558,7 @@ function FilaEquipo({
                 onClick={async () => { if (await correr(() => trasladarEquipo(e.id, traslado), "Traslado registrado.")) setTraslado(null); }}
               >Trasladar</button>
             </div>
-            {Number(traslado.cantidad) > 0 && Number(traslado.cantidad) < e.cantidad && (
+            {(parseCOP(traslado.cantidad) || 0) > 0 && parseCOP(traslado.cantidad) < e.cantidad && (
               <p className="mt-2 text-xs text-ranch-marron/60">Traslado parcial: esas unidades pasan a un registro igual en el destino (si no existe, se crea). El total no cambia.</p>
             )}
           </td>
@@ -614,7 +616,7 @@ function Novedades({
   const tipo = f.tipo as TipoMovEquipo;
   const eq = equipos.find((e) => e.id === f.equipo_id);
   const efecto = f.tipo ? EFECTO_EQUIPO[tipo] : null;
-  const n = parseInt(f.cantidad.replace(/[^\d]/g, ""), 10);
+  const n = f.cantidad.trim() ? parseCOP(f.cantidad) : NaN;
   const quedan = eq && Number.isInteger(n)
     ? efecto === "ajuste" ? n : efecto === "entrada" ? eq.cantidad + n : efecto === "salida" ? eq.cantidad - n : null
     : null;
@@ -653,10 +655,10 @@ function Novedades({
           <input className={input} type="date" max={hoy} value={f.fecha} onChange={(e) => setF({ ...f, fecha: e.target.value })} />
           <label className="flex items-center gap-2 text-sm text-ranch-marron/70">
             {tipo === "ajuste" ? "Unidades contadas" : "Unidades"}
-            <input className={`${input} w-24 text-right`} inputMode="numeric" value={f.cantidad} onChange={(e) => setF({ ...f, cantidad: e.target.value })} />
+            <InputNumero decimales={0} className={`${input} w-24 text-right`} value={f.cantidad} onChange={(t) => setF({ ...f, cantidad: t })} />
           </label>
           {PIDE_VALOR.includes(tipo) && (
-            <input className={input} inputMode="numeric" placeholder={tipo === "compra" ? "Valor total de la compra ($)" : "Valor total de la venta ($)"} value={f.valor} onChange={(e) => setF({ ...f, valor: e.target.value })} />
+            <InputNumero decimales={0} className={input} placeholder={tipo === "compra" ? "Valor total de la compra ($)" : "Valor total de la venta ($)"} value={f.valor} onChange={(t) => setF({ ...f, valor: t })} />
           )}
           {PIDE_TERCERO.includes(tipo) && (
             <input className={input} placeholder={tipo === "venta" || tipo === "entrega" ? "Quién lo recibe" : "Quién lo vende o entrega"} value={f.tercero} onChange={(e) => setF({ ...f, tercero: e.target.value })} />

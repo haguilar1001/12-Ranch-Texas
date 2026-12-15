@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { cargarArchivo, anularArchivoAccion } from "./actions";
 import { formatearCOP } from "@/lib/dinero/cop";
 import { fechaHoraAMD, fechaAMD } from "@/lib/tiempo";
+import { formatearNumero } from "@/lib/dinero/numero";
 
 interface Tipo { id: string; nombre: string; extensiones: string[]; ayuda: string }
 interface Archivo {
@@ -23,7 +24,7 @@ function describir(tipo: string, r: Record<string, unknown>): string {
     return `${n(r.cuentas)} cuentas · ingresos ${formatearCOP(n(t.ingresos))} · utilidad operacional ${formatearCOP(n(t.utilidad_operacional))}`;
   }
   if (tipo === "cuadro_mes_producto") return `${n(r.meses)} meses · venta ${formatearCOP(n(r.total))} · ${n(r.ajustes)} ajustes al histórico`;
-  if (tipo === "venta_historica") return `${n(r.filas).toLocaleString("es-CO")} filas del ${fechaAMD(String(r.desde))} al ${fechaAMD(String(r.hasta))} · ${formatearCOP(n(r.total))}`;
+  if (tipo === "venta_historica") return `${formatearNumero(n(r.filas), { max: 3 })} filas del ${fechaAMD(String(r.desde))} al ${fechaAMD(String(r.hasta))} · ${formatearCOP(n(r.total))}`;
   if (tipo === "presupuesto") return `${n(r.cuentas)} cuentas · gastos/mes ${formatearCOP(n(r.gastosMes))}` + (r.empleados ? ` · nómina de ${n(r.empleados)} empleados (${formatearCOP(n(r.nominaMes))}/mes)` : "");
   return "";
 }

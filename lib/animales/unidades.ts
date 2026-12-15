@@ -2,6 +2,8 @@
 // (gramos para sólidos, mililitros para líquidos, unidades para lo indivisible)
 // para no usar decimales: "800 g por perro" y "15 bultos al mes" conviven sin floats.
 
+import { formatearNumero } from "@/lib/dinero/numero";
+
 export interface AlimentoUnidad {
   /** Unidad de COMPRA del alimento: bulto, kg, litro, unidad... */
   unidad_medida: string;
@@ -95,21 +97,21 @@ export function formatearBase(cantidadBase: number, alimento: AlimentoUnidad): s
   const esLiquido = ["l", "lt", "litro", "litros", "ml"].includes(compra);
   const esUnidad = ["unidad", "unidades", "und", "u"].includes(compra);
 
-  if (esUnidad) return `${cantidadBase.toLocaleString("es-CO")} und`;
+  if (esUnidad) return `${formatearNumero(cantidadBase, { max: 3 })} und`;
 
   const grande = esLiquido ? "L" : "kg";
   const chico = esLiquido ? "ml" : "g";
   const legible =
     cantidadBase >= 1000
-      ? `${(cantidadBase / 1000).toLocaleString("es-CO", { maximumFractionDigits: 2 })} ${grande}`
-      : `${cantidadBase.toLocaleString("es-CO")} ${chico}`;
+      ? `${formatearNumero(cantidadBase / 1000, { max: 2 })} ${grande}`
+      : `${formatearNumero(cantidadBase, { max: 3 })} ${chico}`;
 
   // Si se compra por presentación (bulto, saco...), mostrar también cuántas caben.
   const porUnidad = baseporUnidadCompra(alimento);
   const generica = FACTORES[compra] !== undefined;
   if (!generica && porUnidad) {
     const unidades = cantidadBase / porUnidad;
-    return `${legible} (${unidades.toLocaleString("es-CO", { maximumFractionDigits: 2 })} ${alimento.unidad_medida}${unidades === 1 ? "" : "s"})`;
+    return `${legible} (${formatearNumero(unidades, { max: 2 })} ${alimento.unidad_medida}${unidades === 1 ? "" : "s"})`;
   }
   return legible;
 }
@@ -159,7 +161,7 @@ export function pluralizarUnidad(unidad: string, n: number): string {
 
 const num = (n: number, decimales: number) =>
   // `|| 0` evita "-0" cuando algo redondea a cero.
-  ((Math.round(n * 10 ** decimales) / 10 ** decimales) || 0).toLocaleString("es-CO", { minimumFractionDigits: 0, maximumFractionDigits: decimales });
+  formatearNumero((Math.round(n * 10 ** decimales) / 10 ** decimales) || 0, { max: decimales });
 
 /** Cantidad en unidad base → su texto en unidad de CONSUMO: "3.000 g", "0,33 paca", "1 paca". */
 export function textoConsumo(base: number, alimento: AlimentoUnidad): string {

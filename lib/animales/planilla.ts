@@ -11,6 +11,7 @@
 import { cantidadPorEntrega, type FrecuenciaRacion, type ModoRacion } from "./racion";
 import { textoConsumo, unidadConsumo, type AlimentoUnidad } from "./unidades";
 import { parseNumero } from "./dietas";
+import { formatearNumero } from "@/lib/dinero/numero";
 import { franjasEfectivas, esConsumoLibre, cantidadPorFranja, type Franja } from "./auto-alimentacion";
 
 export const ETIQUETA_FRANJA: Record<Franja, string> = {
@@ -57,10 +58,10 @@ export function unidadPlanilla(alimento: AlimentoUnidad): { unidad: string; base
   return unidadConsumo(alimento);
 }
 
-/** Unidad base → número para el campo de la planilla ("3000", "0,33"). */
+/** Unidad base → número para el campo de la planilla ("3.000", "0,33"). */
 export function aValorPlanilla(base: number, alimento: AlimentoUnidad): string {
   const { base: factor, decimales } = unidadConsumo(alimento);
-  return (base / factor).toLocaleString("es-CO", { maximumFractionDigits: decimales, useGrouping: false });
+  return formatearNumero(base / factor, { max: decimales });
 }
 
 /** Texto legible en unidad de consumo: "3.000 g", "1 paca", "0,33 paca". */

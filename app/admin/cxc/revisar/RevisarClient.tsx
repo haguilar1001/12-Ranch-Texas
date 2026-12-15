@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { pasarACredito } from "../actions";
 import { formatearCOP } from "@/lib/dinero/cop";
 import { fechaAMD } from "@/lib/tiempo";
+import { formatearNumero } from "@/lib/dinero/numero";
 
 interface Venta { pagoId: string; ventaId: string; numero: number; fecha: string; monto: number; cliente: string | null; nit: string | null; asistentes: number; yaEnCartera: boolean }
 
@@ -50,7 +51,7 @@ export default function RevisarClient({ medio, ventas }: { medio: string; ventas
                   <td className="py-1.5">{fechaAMD(v.fecha)}</td>
                   <td>N.° {v.numero}</td>
                   <td>{v.cliente ?? <span className="text-ranch-marron/40">sin nombre</span>}{v.nit && <span className="block text-xs text-ranch-marron/50">NIT {v.nit}</span>}</td>
-                  <td className="text-right">{v.asistentes.toLocaleString("es-CO")}</td>
+                  <td className="text-right">{formatearNumero(v.asistentes, { max: 3 })}</td>
                   <td className="text-right font-bold">{formatearCOP(v.monto)}</td>
                   <td className="text-right">
                     {v.yaEnCartera ? <span className="text-xs text-ranch-verde">En cartera</span> : (

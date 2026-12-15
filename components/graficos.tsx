@@ -3,6 +3,7 @@
 // impresas; el detalle completo de cada barra queda en su <title> al pasar el mouse.
 
 import { fechaAMD } from "@/lib/tiempo";
+import { formatearNumero } from "@/lib/dinero/numero";
 
 const MESES = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
 
@@ -11,10 +12,10 @@ export function millones(v: number): string {
   const a = Math.abs(v), s = v < 0 ? "-" : "";
   if (a >= 1e9) return `${s}$${(a / 1e9).toLocaleString("es-CO", { maximumFractionDigits: 2 })} MM`;
   if (a >= 1e6) return `${s}$${(a / 1e6).toLocaleString("es-CO", { maximumFractionDigits: a < 1e7 ? 1 : 0 })} M`;
-  if (a >= 1e3) return `${s}$${Math.round(a / 1e3).toLocaleString("es-CO")} K`;
-  return `${s}$${Math.round(a).toLocaleString("es-CO")}`;
+  if (a >= 1e3) return `${s}$${formatearNumero(Math.round(a / 1e3), { max: 3 })} K`;
+  return `${s}$${formatearNumero(Math.round(a), { max: 3 })}`;
 }
-const completo = (v: number) => `$ ${Math.round(v).toLocaleString("es-CO")}`;
+const completo = (v: number) => `$ ${formatearNumero(Math.round(v), { max: 3 })}`;
 const pct = (v: number, d = 1) => `${(v * 100).toLocaleString("es-CO", { minimumFractionDigits: d, maximumFractionDigits: d })}%`;
 
 function escalaY(max: number, alto: number, arriba: number) {
@@ -74,7 +75,7 @@ export function BarrasDiarias({ dias }: { dias: { fecha: string; ingreso: number
         const hoy = i === dias.length - 1;
         return (
           <g key={d.fecha}>
-            <title>{`${dia(d.fecha)}: ${completo(d.ingreso)} · ${d.entradas.toLocaleString("es-CO")} entradas`}</title>
+            <title>{`${dia(d.fecha)}: ${completo(d.ingreso)} · ${formatearNumero(d.entradas, { max: 3 })} entradas`}</title>
             <rect x={x} y={y(d.ingreso)} width={bw} height={Math.max(d.ingreso ? 1 : 0, y(0) - y(d.ingreso))} rx="1.5" className={hoy ? "fill-ranch-verde" : "fill-ranch-dorado"} />
             {(i % 5 === 0 || hoy) && <text x={x + bw / 2} y={H - 6} textAnchor="middle" fontSize="10" className="fill-ranch-marron/50">{hoy ? "hoy" : dia(d.fecha)}</text>}
           </g>
@@ -161,11 +162,11 @@ export function BarraEstados({ partes }: { partes: { nombre: string; valor: numb
   return (
     <div>
       <div className="flex h-4 overflow-hidden rounded-full">
-        {partes.filter((p) => p.valor > 0).map((p) => <div key={p.nombre} className={p.color} style={{ width: `${(p.valor / total) * 100}%` }} title={`${p.nombre}: ${p.valor.toLocaleString("es-CO")}`} />)}
+        {partes.filter((p) => p.valor > 0).map((p) => <div key={p.nombre} className={p.color} style={{ width: `${(p.valor / total) * 100}%` }} title={`${p.nombre}: ${formatearNumero(p.valor, { max: 3 })}`} />)}
       </div>
       <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-ranch-marron/70">
         {partes.filter((p) => p.valor > 0).map((p) => (
-          <span key={p.nombre} className="inline-flex items-center gap-1"><i className={`inline-block h-2.5 w-2.5 rounded-sm ${p.color}`} />{p.nombre} <b className="tabular-nums text-ranch-marron">{p.valor.toLocaleString("es-CO")}</b></span>
+          <span key={p.nombre} className="inline-flex items-center gap-1"><i className={`inline-block h-2.5 w-2.5 rounded-sm ${p.color}`} />{p.nombre} <b className="tabular-nums text-ranch-marron">{formatearNumero(p.valor, { max: 3 })}</b></span>
         ))}
       </div>
     </div>

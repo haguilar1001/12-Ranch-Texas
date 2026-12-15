@@ -1,3 +1,4 @@
+import { formatearNumero } from "@/lib/dinero/numero";
 // Factura leída de un archivo (factura electrónica o foto). PURO para poder probarlo.
 //
 // Todos los valores en pesos enteros (COP). En cada línea:
@@ -78,7 +79,7 @@ export function revisarSumas(f: Pick<FacturaLeida, "lineas" | "subtotal" | "iva"
   const avisos: string[] = [];
   const suma = f.lineas.reduce((t, l) => t + l.total, 0);
   const tol = Math.max(2, f.lineas.length);
-  if (f.total && Math.abs(suma - f.total) > tol) avisos.push(`Las líneas suman ${suma.toLocaleString("es-CO")} pero el total de la factura es ${f.total.toLocaleString("es-CO")}.`);
+  if (f.total && Math.abs(suma - f.total) > tol) avisos.push(`Las líneas suman ${formatearNumero(suma, { max: 3 })} pero el total de la factura es ${formatearNumero(f.total, { max: 3 })}.`);
   if (f.total && f.subtotal && Math.abs(f.subtotal + f.iva - f.total) > tol) avisos.push("Subtotal + IVA no da el total: revisa si hay descuentos u otros cargos.");
   return avisos;
 }

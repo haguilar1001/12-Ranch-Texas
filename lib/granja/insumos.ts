@@ -6,6 +6,8 @@
 //   ajuste  → FIJA el saldo (conteo físico)
 // Los anulados no cuentan.
 
+import { formatearNumero, parseNumero } from "@/lib/dinero/numero";
+
 export const CATEGORIAS_INSUMO = ["aseo", "desinfeccion", "fumigacion", "medicamento", "insumo_medico", "otro"] as const;
 export type CategoriaInsumo = (typeof CATEGORIAS_INSUMO)[number];
 export const ETIQUETA_CATEGORIA: Record<CategoriaInsumo, string> = {
@@ -40,16 +42,21 @@ export const UNIDADES_INSUMO = ["litro", "cc", "galón", "kg", "g", "unidad", "f
 export const r3 = (n: number) => Math.round(n * 1000) / 1000;
 
 /**
- * Cantidad escrita por una persona: "1", "0,5", "1.5", "2,25". No admite separador de miles
- * (en cantidades de bodega casi nunca hace falta y confunde con el decimal).
+ * Cantidad escrita por una persona: "1", "0,5", "1.5", "2,25", "1.200" (miles), "1.200,5".
+ * Se lee con `parseNumero`: con coma, los puntos son miles; sin coma, un punto seguido de
+ * exactamente 3 dígitos es de miles ("1.500" = 1500) y cualquier otro es decimal ("1.5").
  */
 export function cantidad(v: unknown): number | null | "error" {
   if (v === null || v === undefined || v === "") return null;
   if (typeof v === "number") return Number.isFinite(v) && v >= 0 ? r3(v) : "error";
-  const t = String(v).trim().replace(",", ".");
+  const t = String(v).trim();
   if (!t) return null;
-  if (!/^\d+(\.\d{1,3})?$/.test(t)) return "error";
-  return r3(parseFloat(t));
+  // Solo dígitos, puntos y una coma: nada de signos ni letras.
+  if (!/^\d[\d.]*(,\d{1,3})?$/.test(t)) return "error";
+  const n = parseNumero(t);
+  if (n === null || n < 0) return "error";
+  if (r3(n) !== n) return "error"; // más de 3 decimales
+  return n;
 }
 
 export interface MovCalculo { tipo: TipoMovInsumo; cantidad: number; fecha: Date | string; creado_en?: Date | string; anulado?: boolean }
@@ -77,7 +84,7 @@ export const ETIQUETA_STOCK: Record<EstadoStock, string> = { agotado: "Agotado",
 
 /** Cantidad legible: "1,5 litro", "100 cc". */
 export function formatearCantidad(n: number, unidad?: string): string {
-  const t = r3(n).toLocaleString("es-CO", { maximumFractionDigits: 3 });
+  const t = formatearNumero(r3(n), { max: 3 });
   return unidad ? `${t} ${unidad}` : t;
 }
 

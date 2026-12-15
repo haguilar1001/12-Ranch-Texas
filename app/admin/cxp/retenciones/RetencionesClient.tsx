@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { guardarConcepto, guardarUvt } from "../actions";
 import { tarifaTexto } from "@/lib/cxp/cxp";
 import { formatearCOP, formatearMiles, parseCOP } from "@/lib/dinero/cop";
+import { formatearNumero } from "@/lib/dinero/numero";
 
 interface Concepto { id: string; tipo: "retefuente" | "reteica"; nombre: string; tarifaPbs: number; baseMinimaUvt: number; orden: number; activo: boolean }
 
@@ -64,7 +65,7 @@ export default function RetencionesClient({ admin, anio, uvt, uvtReferencia, con
             <tr key={c.id} className={`border-t border-ranch-marron/10 ${c.activo ? "" : "text-ranch-marron/40"}`}>
               <td className="py-1">{c.tipo === "retefuente" ? "Retefuente" : "ReteICA"}</td>
               <td>{c.nombre}{c.tipo === "reteica" && c.tarifaPbs === 0 && <span className="ml-1 text-xs text-red-700">⚠ sin tarifa</span>}</td>
-              <td className="text-right">{c.tipo === "reteica" ? `${(c.tarifaPbs / 10).toLocaleString("es-CO")} x mil` : tarifaTexto(c.tarifaPbs)}</td>
+              <td className="text-right">{c.tipo === "reteica" ? `${formatearNumero((c.tarifaPbs / 10), { max: 3 })} x mil` : tarifaTexto(c.tarifaPbs)}</td>
               <td className="text-right">{c.baseMinimaUvt ? `${c.baseMinimaUvt} UVT · ${formatearCOP(c.baseMinimaUvt * uvtVal)}` : "Sin base"}</td>
               <td className="text-right">{admin && <button onClick={() => abrir(c)} className="rounded border px-2 py-0.5 text-xs">Editar</button>}</td>
             </tr>

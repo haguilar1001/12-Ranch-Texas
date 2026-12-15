@@ -10,6 +10,7 @@ import { formatearCOP, formatearMiles, parseCOP } from "@/lib/dinero/cop";
 import CargarFactura from "@/components/CargarFactura";
 import type { ResultadoLectura } from "@/lib/facturas/leer-bd";
 import { fechaAMD } from "@/lib/tiempo";
+import { formatearNumero } from "@/lib/dinero/numero";
 
 interface GastoFila {
   id: string; fecha: string; rubro: string; proveedor: string; descripcion: string; total: number; estado: string;
@@ -181,7 +182,7 @@ export default function GastosClient({
           <label className="text-sm"><span className="block text-ranch-marron/70">ReteICA</span>
             <select value={f.concepto_ica} onChange={(e) => { set("concepto_ica", e.target.value); setManual((m) => ({ ...m, ica: false })); }} className={campo}>
               <option value="">Sin reteICA</option>
-              {icaConceptos.map((c) => <option key={c.id} value={c.id}>{c.nombre} · {(c.tarifaPbs / 10).toLocaleString("es-CO")} x mil</option>)}
+              {icaConceptos.map((c) => <option key={c.id} value={c.id}>{c.nombre} · {formatearNumero((c.tarifaPbs / 10), { max: 3 })} x mil</option>)}
             </select></label>
           {money({ k: "Valor reteICA", campo: "reteica", valor: ica, onChange: (v) => { set("reteica", v); setManual((m) => ({ ...m, ica: true })); }, nota: manual.ica ? "Escrita a mano" : undefined })}
         </div>

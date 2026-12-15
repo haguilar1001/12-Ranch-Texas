@@ -8,6 +8,7 @@ import { formatearCOP } from "@/lib/dinero/cop";
 import Barras from "@/components/Barras";
 import { rankingConsumo, type FilaConsumo } from "@/lib/gastos/consumo";
 import { presupuestoPorCuenta } from "@/lib/presupuesto/cuentas-app";
+import { formatearNumero } from "@/lib/dinero/numero";
 
 export const dynamic = "force-dynamic";
 
@@ -168,7 +169,7 @@ function Ranking({ titulo, columna, filas }: { titulo: string; columna: string; 
               <td className="py-1">{f.nombre}</td>
               <td className="text-right">{f.gastos}</td>
               <td className="text-right">{formatearCOP(f.total)}</td>
-              <td className="text-right">{f.participacion.toLocaleString("es-CO")} %</td>
+              <td className="text-right">{formatearNumero(f.participacion, { max: 3 })} %</td>
             </tr>
           ))}
         </tbody>

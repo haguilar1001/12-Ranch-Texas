@@ -7,6 +7,7 @@ import { iniciarOrden, cerrarOrden, cancelarOrden, reprogramarOrden, type Repues
 import FotosEvidencia from "@/components/FotosEvidencia";
 import { formatearCOP, formatearMiles, parseCOP } from "@/lib/dinero/cop";
 import { fechaAMD } from "@/lib/tiempo";
+import { formatearNumero } from "@/lib/dinero/numero";
 
 interface Orden {
   id: string; tipo: string; descripcion: string; estado: string; fechaProgramada: string | null; fechaInicio: string | null; fechaRealizada: string | null;
@@ -215,7 +216,7 @@ export default function OrdenClient({ hoy, orden: o, equipo: e, plan, falla, emp
           {o.repuestos.length > 0 && (
             <table className="mt-3 w-full text-sm">
               <thead><tr className="text-left text-xs text-ranch-marron/60"><th className="py-1">Repuesto</th><th className="text-right">Cantidad</th><th className="text-right">Precio</th><th className="text-right">Subtotal</th></tr></thead>
-              <tbody>{o.repuestos.map((r, i) => <tr key={i} className="border-t border-ranch-marron/10"><td className="py-1">{r.descripcion}</td><td className="text-right">{r.cantidad.toLocaleString("es-CO")} {r.unidad ?? ""}</td><td className="text-right tabular-nums">{formatearCOP(r.precio)}</td><td className="text-right tabular-nums">{formatearCOP(r.subtotal)}</td></tr>)}</tbody>
+              <tbody>{o.repuestos.map((r, i) => <tr key={i} className="border-t border-ranch-marron/10"><td className="py-1">{r.descripcion}</td><td className="text-right">{formatearNumero(r.cantidad, { max: 3 })} {r.unidad ?? ""}</td><td className="text-right tabular-nums">{formatearCOP(r.precio)}</td><td className="text-right tabular-nums">{formatearCOP(r.subtotal)}</td></tr>)}</tbody>
             </table>
           )}
           <div className="mt-3 flex flex-wrap gap-4 text-sm">

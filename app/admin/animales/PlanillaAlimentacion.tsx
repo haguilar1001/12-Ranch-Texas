@@ -11,6 +11,8 @@ import { agruparPlanilla, categoriasDelCuadro, filtrarDestinos, redondear2 } fro
 import { parseNumero } from "@/lib/animales/dietas";
 import { pluralizarUnidad } from "@/lib/animales/unidades";
 import FueraDeDieta from "./FueraDeDieta";
+import InputNumero from "@/components/InputNumero";
+import { formatearNumero } from "@/lib/dinero/numero";
 
 const input = "rounded-lg border border-ranch-marron/30 px-3 py-2 text-sm";
 const boton = "rounded-lg bg-ranch-marron px-4 py-2 text-sm font-semibold text-ranch-crema disabled:opacity-50";
@@ -19,7 +21,7 @@ const card = "rounded-2xl border-2 border-ranch-marron/15 bg-white";
 const th = "px-1.5 py-1 text-[11px] uppercase text-ranch-marron/60 align-bottom";
 
 const nombreUnidad = pluralizarUnidad;
-const numero = (n: number) => n.toLocaleString("es-CO", { maximumFractionDigits: 2 });
+const numero = (n: number) => formatearNumero(n, { max: 2 });
 
 export default function PlanillaAlimentacion({
   hoy, busy, correr, empleados, version, animales, alimentos, esSupervisor,
@@ -242,12 +244,13 @@ export default function PlanillaAlimentacion({
                           {b.pendientes < b.animales && ` (${b.pendientes} pendientes)`}
                         </span>
                         <span className="flex items-center gap-1">
-                          <input
-                            className={`w-20 rounded border px-1.5 py-1 text-right text-sm ${b.sinInventario ? "border-red-300 bg-red-50 text-red-700" : b.faltaEnBodega ? "border-red-400 text-red-700" : distinto ? "border-amber-400 bg-amber-50" : "border-ranch-marron/30"}`}
-                            inputMode="decimal" aria-label={`Real total de ${b.alimento} ${b.categoria}`}
+                          <InputNumero
+                            decimales={2}
+                            className={`w-24 rounded border px-1.5 py-1 text-right text-sm ${b.sinInventario ? "border-red-300 bg-red-50 text-red-700" : b.faltaEnBodega ? "border-red-400 text-red-700" : distinto ? "border-amber-400 bg-amber-50" : "border-ranch-marron/30"}`}
+                            aria-label={`Real total de ${b.alimento} ${b.categoria}`}
                             title={b.sinInventario ? `Sin inventario de ${b.alimento}` : b.faltaEnBodega ? "No alcanza en bodega" : undefined}
                             value={v}
-                            onChange={(e) => { setValoresB((p) => ({ ...p, [kb(b)]: e.target.value })); setMarcadasB((p) => ({ ...p, [kb(b)]: true })); }}
+                            onChange={(t) => { setValoresB((p) => ({ ...p, [kb(b)]: t })); setMarcadasB((p) => ({ ...p, [kb(b)]: true })); }}
                           />
                           <span className="text-xs text-ranch-marron/60">{nombreUnidad(b.unidad, parseNumero(v) ?? 0)}</span>
                         </span>
@@ -343,13 +346,13 @@ export default function PlanillaAlimentacion({
                               return (
                                 <div key={x.racion_id} className={marca} title={titulo}>
                                   {x.suplemento && <span className="block text-[8px] font-bold uppercase leading-none text-amber-700">+ extra</span>}
-                                  <input
-                                    className={`w-14 rounded border px-1 py-0.5 text-right text-sm ${x.sinInventario ? "border-red-300 bg-red-50 text-red-700" : x.faltaEnBodega ? "border-red-400 text-red-700" : distinto ? "border-amber-400 bg-amber-50" : "border-ranch-marron/30"}`}
+                                  <InputNumero
+                                    decimales={2}
+                                    className={`w-16 rounded border px-1 py-0.5 text-right text-sm ${x.sinInventario ? "border-red-300 bg-red-50 text-red-700" : x.faltaEnBodega ? "border-red-400 text-red-700" : distinto ? "border-amber-400 bg-amber-50" : "border-ranch-marron/30"}`}
                                     title={x.sinInventario ? `Sin inventario de ${x.alimento}: no se le puede dar` : x.faltaEnBodega ? "No alcanza en bodega" : undefined}
-                                    inputMode="decimal"
                                     aria-label={`${d.destino} ${x.alimento}`}
                                     value={v}
-                                    onChange={(e) => cambiarValor(x.racion_id, d.key, e.target.value)}
+                                    onChange={(t) => cambiarValor(x.racion_id, d.key, t)}
                                   />
                                 </div>
                               );

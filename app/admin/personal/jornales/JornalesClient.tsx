@@ -10,10 +10,11 @@ import type { JornalVista, Jornalero } from "@/lib/jornales/jornales-bd";
 import FichaJornalero from "./FichaJornalero";
 import { formatearCOP, formatearMiles, parseCOP } from "@/lib/dinero/cop";
 import { fechaAMD } from "@/lib/tiempo";
+import { formatearNumero } from "@/lib/dinero/numero";
 
 const DIAS = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
 const corta = (f: string) => fechaAMD(f);
-const miles = (v: number) => (v ? (v / 1000).toLocaleString("es-CO") : "");
+const miles = (v: number) => (v ? formatearNumero((v / 1000), { max: 3 }) : "");
 
 interface Liq { id: string; estado: string; total: number; personas: number; jornales: number; pagadaEn: string | null; cuentaPago: string | null }
 const etiqueta = (j: { nombre: string; documento: string | null }) => `${j.nombre}${j.documento ? ` · CC ${j.documento}` : ""}`;

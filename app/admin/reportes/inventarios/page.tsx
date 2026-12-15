@@ -5,6 +5,7 @@ import { fechaBogota, formatearFechaHoraBogota } from "@/lib/tiempo";
 import { formatearCOP, formatearMiles } from "@/lib/dinero/cop";
 import { reporteAlimentos, reporteAnimales, reporteDietas, reporteEquipos, type Novedad } from "@/lib/reportes/inventario";
 import BotonImprimir from "./BotonImprimir";
+import { formatearNumero } from "@/lib/dinero/numero";
 
 export const dynamic = "force-dynamic";
 
@@ -16,7 +17,7 @@ const REPORTES: Array<{ clave: Clave; titulo: string; granja: boolean }> = [
   { clave: "equipos", titulo: "Inventario de equipos", granja: false },
 ];
 
-const num = (n: number, dec = 2) => n.toLocaleString("es-CO", { maximumFractionDigits: dec });
+const num = (n: number, dec = 2) => formatearNumero(n, { max: dec });
 const kg = (g: number) => (g >= 1000 || g === 0 ? `${num(g / 1000)} kg` : `${num(g, 0)} g`);
 const ESTADO_EQUIPO: Record<string, string> = { operativo: "Operativo", en_mantenimiento: "En mantenimiento", fuera_servicio: "Fuera de servicio", dado_de_baja: "Dado de baja" };
 const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];

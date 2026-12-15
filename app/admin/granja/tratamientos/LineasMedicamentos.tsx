@@ -1,6 +1,7 @@
 "use client";
 
 import { ETIQUETA_CATEGORIA, formatearCantidad } from "@/lib/granja/insumos";
+import InputNumero from "@/components/InputNumero";
 
 export interface InsumoMed { id: string; nombre: string; unidad: string; categoria: string; existencia: number }
 export interface LineaMed { insumo_id: string; cantidad: string; dosis: string }
@@ -34,7 +35,7 @@ export default function LineasMedicamentos({ insumos, lineas, onCambio }: { insu
                   ) : null;
                 })}
               </select>
-              <input className={`${input} w-24`} inputMode="decimal" placeholder="Cantidad" value={l.cantidad} onChange={(e) => set(i, "cantidad", e.target.value)} aria-label={`Cantidad del medicamento ${i + 1}`} />
+              <InputNumero decimales={3} className={`${input} w-24`} placeholder="Cantidad" value={l.cantidad} onChange={(t) => set(i, "cantidad", t)} aria-label={`Cantidad del medicamento ${i + 1}`} />
               <span className="w-12 text-sm text-ranch-marron/60">{ins?.unidad ?? ""}</span>
               <input className={`${input} w-40`} placeholder="Dosis / vía (10 ml IM)" value={l.dosis} onChange={(e) => set(i, "dosis", e.target.value)} aria-label={`Dosis del medicamento ${i + 1}`} />
               {lineas.length > 1 && <button type="button" aria-label="Quitar medicamento" className="text-red-700" onClick={() => onCambio(lineas.filter((_, j) => j !== i))}>✕</button>}

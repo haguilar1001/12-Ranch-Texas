@@ -6,6 +6,7 @@ import FotosEvidencia from "@/components/FotosEvidencia";
 import { ETIQUETA_CATEGORIA, formatearCantidad } from "@/lib/granja/insumos";
 import { registrarFumigacion, anularFumigacion } from "../actions";
 import { fechaSemanaAMD } from "@/lib/tiempo";
+import InputNumero from "@/components/InputNumero";
 
 interface Insumo { id: string; nombre: string; unidad: string; categoria: string; existencia: number }
 interface Fum {
@@ -98,8 +99,8 @@ export default function FumigacionClient(p: Props) {
                       ) : null;
                     })}
                   </select>
-                  <input className={`${input.replace("w-full ", "")} w-28`} inputMode="decimal" placeholder="Cantidad" aria-label={`Cantidad del producto ${i + 1}`} value={pr.cantidad}
-                    onChange={(e) => setProductos(productos.map((x, j) => (j === i ? { ...x, cantidad: e.target.value } : x)))} />
+                  <InputNumero decimales={3} className={`${input.replace("w-full ", "")} w-28`} placeholder="Cantidad" aria-label={`Cantidad del producto ${i + 1}`} value={pr.cantidad}
+                    onChange={(t) => setProductos(productos.map((x, j) => (j === i ? { ...x, cantidad: t } : x)))} />
                   <span className="w-12 text-sm text-ranch-marron/60">{ins?.unidad ?? ""}</span>
                   {productos.length > 1 && <button type="button" aria-label="Quitar producto" className="text-red-700" onClick={() => setProductos(productos.filter((_, j) => j !== i))}>✕</button>}
                 </div>

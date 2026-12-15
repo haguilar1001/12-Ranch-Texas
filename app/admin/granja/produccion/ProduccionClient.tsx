@@ -2,7 +2,8 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { formatearCOP } from "@/lib/dinero/cop";
+import { formatearCOP, parseCOP } from "@/lib/dinero/cop";
+import { parseNumero } from "@/lib/dinero/numero";
 import { formatearCantidad } from "@/lib/granja/insumos";
 import { ETIQUETA_MOV_PRODUCTO, EFECTO_PRODUCTO, presentaciones, presentacionPorDefecto, convertirPresentacion, unidadesPorPrecio, unidadDePrecio, type MesConsolidado, type TipoMovProducto } from "@/lib/granja/produccion";
 import {
@@ -10,6 +11,7 @@ import {
   type Resultado, type ResultadoCargaGranja,
 } from "../produccion-actions";
 import { fechaAMD } from "@/lib/tiempo";
+import InputNumero from "@/components/InputNumero";
 
 interface Producto { id: string; nombre: string; unidad: string; precio: number | null; existencia: number; activo: boolean }
 interface Mov {
@@ -69,7 +71,7 @@ export default function ProduccionClient(p: Props) {
   const productosConsolidado = useMemo(() => [...new Set([...activos.map((x) => x.nombre), ...p.consolidado.flatMap((m) => Object.keys(m.ingresos))])], [activos, p.consolidado]);
   const total = (k: (m: MesConsolidado) => number) => p.consolidado.reduce((t, m) => t + k(m), 0);
   const valorVenta = (() => {
-    const c = parseFloat(f.cantidad.replace(",", ".")); const pr = parseInt(f.precio.replace(/\D/g, ""), 10);
+    const c = parseNumero(f.cantidad) ?? NaN; const pr = f.precio.trim() ? parseCOP(f.precio) : NaN;
     if (!(c > 0 && pr > 0) || !prod) return null;
     // Se cobra por la unidad de precio (huevos: anaquel), venga como venga contada la cantidad.
     return Math.round((c * (pres?.factor ?? 1) * pr) / unidadesPorPrecio(prod));
@@ -159,13 +161,13 @@ export default function ProduccionClient(p: Props) {
           )}
           {accion !== "egreso" && (
             <Campo label={`${accion === "otro" && f.tipo_otro === "ajuste" ? "Cantidad contada" : "Cantidad"} (${pres?.label ?? prod?.unidad ?? ""})`}>
-              <input className={input} inputMode="decimal" value={f.cantidad} onChange={set("cantidad")} placeholder={pres?.id === "huevo" ? "Ej.: 72" : pres?.id === "bolsa" ? "Ej.: 2" : "Ej.: 7,5"} />
+              <InputNumero decimales={3} className={input} value={f.cantidad} onChange={(t) => set("cantidad")({ target: { value: t } })} placeholder={pres?.id === "huevo" ? "Ej.: 72" : pres?.id === "bolsa" ? "Ej.: 2" : "Ej.: 7,5"} />
               {equivalencia && <span className="mt-1 block text-xs text-ranch-marron/60">= {equivalencia}</span>}
             </Campo>
           )}
           {accion === "venta" && (
             <>
-              <Campo label={`Precio por ${prod ? unidadDePrecio(prod) : "unidad"} ($)`}><input className={input} inputMode="numeric" value={f.precio} onChange={set("precio")} /></Campo>
+              <Campo label={`Precio por ${prod ? unidadDePrecio(prod) : "unidad"} ($)`}><InputNumero decimales={0} className={input} value={f.precio} onChange={(t) => set("precio")({ target: { value: t } })} /></Campo>
               <Campo label="Cliente (opcional)"><input className={input} value={f.cliente} onChange={set("cliente")} /></Campo>
             </>
           )}
@@ -181,7 +183,7 @@ export default function ProduccionClient(p: Props) {
               <Campo label="Concepto">
                 <select className={input} value={f.concepto} onChange={set("concepto")}><option value="extras">EXTRAS</option><option value="otros">OTROS</option></select>
               </Campo>
-              <Campo label="Valor ($)"><input className={input} inputMode="numeric" value={f.valor} onChange={set("valor")} /></Campo>
+              <Campo label="Valor ($)"><InputNumero decimales={0} className={input} value={f.valor} onChange={(t) => set("valor")({ target: { value: t } })} /></Campo>
               <Campo label="A quién / en qué" span><input className={input} value={f.descripcion} onChange={set("descripcion")} placeholder="Ej.: extras de ordeño a Juan" /></Campo>
             </>
           )}
@@ -327,7 +329,7 @@ function Productos({ productos, busy, correr }: { productos: Producto[]; busy: b
           <div key={x.id ?? `n${i}`} className="flex flex-wrap items-center gap-2">
             <input className={`${input} w-40`} value={x.nombre} aria-label="Nombre" onChange={(e) => setFilas(filas.map((y, j) => (j === i ? { ...y, nombre: e.target.value } : y)))} />
             <input className={`${input} w-28`} value={x.unidad} aria-label="Unidad" onChange={(e) => setFilas(filas.map((y, j) => (j === i ? { ...y, unidad: e.target.value } : y)))} />
-            <input className={`${input} w-32`} inputMode="numeric" value={x.precio} aria-label="Precio" placeholder="Precio" onChange={(e) => setFilas(filas.map((y, j) => (j === i ? { ...y, precio: e.target.value } : y)))} />
+            <InputNumero decimales={0} className={`${input} w-32`} value={x.precio} aria-label="Precio" placeholder="Precio" onChange={(t) => setFilas(filas.map((y, j) => (j === i ? { ...y, precio: t } : y)))} />
             <button className={botonSec} disabled={busy} onClick={() => correr(() => guardarProducto(x.id, x), "Producto guardado.")}>Guardar</button>
           </div>
         ))}

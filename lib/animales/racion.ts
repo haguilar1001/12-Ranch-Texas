@@ -7,6 +7,7 @@
 // Todo se devuelve en unidad BASE (g/ml/unidad) para poder sumar entre alimentos.
 
 import { aBase, costoCOP, textoConsumo, type AlimentoUnidad } from "./unidades";
+import { formatearNumero } from "@/lib/dinero/numero";
 
 export type ModoRacion = "individual" | "grupal";
 export type FrecuenciaRacion = "diaria" | "semanal" | "quincenal" | "mensual";
@@ -125,6 +126,6 @@ export function sugerenciaDeEntrega(
 export function describirRacion(racion: RacionCalculo, alimento?: AlimentoUnidad): string {
   const destino = racion.modo === "individual" ? "por cabeza" : "al lote";
   const base = alimento ? aBase(racion.cantidad, racion.unidad, alimento) : null;
-  const cantidad = alimento && base !== null ? textoConsumo(base, alimento) : `${racion.cantidad.toLocaleString("es-CO")} ${racion.unidad}`;
+  const cantidad = alimento && base !== null ? textoConsumo(base, alimento) : `${formatearNumero(racion.cantidad, { max: 3 })} ${racion.unidad}`;
   return `${cantidad} ${destino} · ${racion.frecuencia}`;
 }

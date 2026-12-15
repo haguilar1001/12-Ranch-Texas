@@ -27,7 +27,7 @@ describe("planilla de alimentación por turno", () => {
     expect(franjasDeRacion(r)).toEqual(["07:00", "16:00"]);
     expect(teoricoEnFranja(r, "12:00")).toBeNull();
     expect(teoricoEnFranja(r, "07:00")).toBe(15_000);
-    expect(aValorPlanilla(15_000, podium)).toBe("15000"); // gramos enteros
+    expect(aValorPlanilla(15_000, podium)).toBe("15.000"); // gramos enteros
     expect(textoPlanilla(15_000, podium)).toBe("15.000 g");
   });
 
@@ -36,7 +36,7 @@ describe("planilla de alimentación por turno", () => {
     expect(franjasDeRacion(r)).toEqual(["07:00"]);
     expect(teoricoEnFranja(r, "07:00")).toBe(1_080);
     expect(teoricoEnFranja(r, "16:00")).toBeNull();
-    expect(aValorPlanilla(1_080, sal)).toBe("1080");
+    expect(aValorPlanilla(1_080, sal)).toBe("1.080");
   });
 
   it("el heno se escribe en pacas (2 decimales); lo demás en gramos enteros", () => {

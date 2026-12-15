@@ -9,6 +9,7 @@ import {
 } from "@/lib/granja/insumos";
 import { guardarInsumo, cambiarEstadoInsumo, registrarMovimientoInsumo, anularMovimientoInsumo, type Resultado } from "../actions";
 import { fechaAMD } from "@/lib/tiempo";
+import InputNumero from "@/components/InputNumero";
 
 interface Mov {
   id: string; tipo: TipoMovInsumo; cantidad: number; fecha: string; motivo: string | null; valor: number | null; proveedor: string | null;
@@ -125,7 +126,7 @@ export default function InsumosClient(p: Props) {
               <input className={input} list="unidades-insumo" value={ficha.v.unidad} onChange={(e) => setFicha({ ...ficha, v: { ...ficha.v, unidad: e.target.value } })} />
               <datalist id="unidades-insumo">{UNIDADES_INSUMO.map((u) => <option key={u} value={u} />)}</datalist>
             </Campo>
-            <Campo label="Stock mínimo (avisa cuando baja de aquí)"><input className={input} inputMode="decimal" value={ficha.v.stock_minimo} onChange={(e) => setFicha({ ...ficha, v: { ...ficha.v, stock_minimo: e.target.value } })} placeholder="Ej.: 2" /></Campo>
+            <Campo label="Stock mínimo (avisa cuando baja de aquí)"><InputNumero decimales={3} className={input} value={ficha.v.stock_minimo} onChange={(t) => setFicha({ ...ficha, v: { ...ficha.v, stock_minimo: t } })} placeholder="Ej.: 2" /></Campo>
             <Campo label="Observaciones" span><input className={input} value={ficha.v.observaciones} onChange={(e) => setFicha({ ...ficha, v: { ...ficha.v, observaciones: e.target.value } })} /></Campo>
           </div>
           <div className="mt-3 flex gap-2">
@@ -222,12 +223,12 @@ function FormMovimiento({ i, v, set, hoy, proveedores, busy, onGuardar, onCancel
             <optgroup label="Conteo"><option value="ajuste">{ETIQUETA_MOV_INSUMO.ajuste}</option></optgroup>
           </select>
         </Campo>
-        <Campo label={efecto === "ajuste" ? `Cantidad contada (${i.unidad})` : `Cantidad (${i.unidad})`}><input className={input} inputMode="decimal" value={v.cantidad} onChange={c("cantidad")} placeholder="Ej.: 0,5" /></Campo>
+        <Campo label={efecto === "ajuste" ? `Cantidad contada (${i.unidad})` : `Cantidad (${i.unidad})`}><InputNumero decimales={3} className={input} value={v.cantidad} onChange={(t) => c("cantidad")({ target: { value: t } })} placeholder="Ej.: 0,5" /></Campo>
         <Campo label="Fecha"><input type="date" max={hoy} className={input} value={v.fecha} onChange={c("fecha")} /></Campo>
         <Campo label={v.tipo === "perdida" || v.tipo === "vencido" || v.tipo === "ajuste" ? "Motivo *" : "Motivo / detalle"}><input className={input} value={v.motivo} onChange={c("motivo")} /></Campo>
         {v.tipo === "compra" && (
           <>
-            <Campo label="Valor total ($)"><input className={input} inputMode="numeric" value={v.valor} onChange={c("valor")} /></Campo>
+            <Campo label="Valor total ($)"><InputNumero decimales={0} className={input} value={v.valor} onChange={(t) => c("valor")({ target: { value: t } })} /></Campo>
             <Campo label="Proveedor">
               <select className={input} value={v.proveedor_id} onChange={c("proveedor_id")}>
                 <option value="">—</option>{proveedores.map((x) => <option key={x.id} value={x.id}>{x.nombre}</option>)}

@@ -12,6 +12,7 @@ import { registrarAuditoria } from "@/lib/audit";
 import { fechaBogota } from "@/lib/tiempo";
 import { formatearCantidad } from "@/lib/granja/insumos";
 import { normalizar, type Celda } from "@/lib/equipos/importar";
+import { formatearNumero } from "@/lib/dinero/numero";
 import {
   saldoProducto, validarMovProducto, validarEgreso, leerExcelGranja, convertirPresentacion, unidadesPorPrecio, unidadDePrecio, CONCEPTOS_EGRESO, LINEA_VENTA_GRANJA,
   type EntradaMovProducto, type TipoMovProducto, type ConceptoEgreso,
@@ -25,7 +26,7 @@ async function operador() { const s = await obtenerSesion(); return s && puedeOp
 async function supervisor() { const s = await obtenerSesion(); return s && tieneRol(s.rol, "supervisor") ? s : null; }
 const SIN_PERMISO = "No tienes permiso para registrar en la granja.";
 const diaUTC = (t: string) => new Date(`${t}T00:00:00Z`); // columnas @db.Date
-const dinero = (n: number) => `$ ${n.toLocaleString("es-CO")}`;
+const dinero = (n: number) => `$ ${formatearNumero(n, { max: 3 })}`;
 
 class SaldoNegativo extends Error {}
 

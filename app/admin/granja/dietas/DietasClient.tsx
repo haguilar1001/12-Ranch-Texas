@@ -8,6 +8,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { guardarDietas } from "./actions";
 import { parseNumero, totalColumnaBase } from "@/lib/animales/dietas";
+import InputNumero from "@/components/InputNumero";
 import { textoCompra, textoPeso } from "@/lib/animales/unidades";
 
 export interface ColumnaVista { alimento_id: string; nombre: string; unidad: string; consumoLibre: boolean; franjas: string[] }
@@ -237,10 +238,11 @@ export default function DietasClient({
                     )}
                     {puedeEditar && (
                       <span className="mt-1 flex items-center justify-center gap-1 normal-case">
-                        <input
-                          className="w-12 rounded border border-ranch-marron/30 px-1 py-0.5 text-right text-xs"
-                          inputMode="decimal" placeholder="—" aria-label={`Valor para aplicar a ${c.nombre}`}
-                          value={aplicar[c.alimento_id] ?? ""} onChange={(e) => setAplicar((p) => ({ ...p, [c.alimento_id]: e.target.value }))}
+                        <InputNumero
+                          decimales={3}
+                          className="w-14 rounded border border-ranch-marron/30 px-1 py-0.5 text-right text-xs"
+                          placeholder="—" aria-label={`Valor para aplicar a ${c.nombre}`}
+                          value={aplicar[c.alimento_id] ?? ""} onChange={(t) => setAplicar((p) => ({ ...p, [c.alimento_id]: t }))}
                         />
                         <button className="rounded border border-ranch-marron/30 px-1.5 py-0.5 text-[10px] font-semibold text-ranch-marron hover:bg-white" onClick={() => aplicarColumna(c.alimento_id)} title={sel.size > 0 ? "Aplicar a los seleccionados" : "Aplicar a todos"}>
                           Aplicar
@@ -271,11 +273,12 @@ export default function DietasClient({
                   return (
                     <td key={c.alimento_id} className={`border-t border-ranch-marron/10 px-1.5 py-1 text-center ${v.trim() === "" && !puedeEditar ? "bg-gray-100" : ""}`}>
                       {puedeEditar ? (
-                        <input
-                          className={`w-16 rounded-md border px-1.5 py-1.5 text-right text-base sm:text-sm ${leido === "error" ? "border-red-500 bg-red-50" : cambio ? "border-amber-400 bg-amber-50" : v.trim() === "" ? "border-ranch-marron/15 bg-gray-50" : "border-ranch-marron/30"}`}
-                          inputMode="decimal" value={v} aria-label={`${f.nombre} ${c.nombre}`}
+                        <InputNumero
+                          decimales={3}
+                          className={`w-20 rounded-md border px-1.5 py-1.5 text-right text-base sm:text-sm ${leido === "error" ? "border-red-500 bg-red-50" : cambio ? "border-amber-400 bg-amber-50" : v.trim() === "" ? "border-ranch-marron/15 bg-gray-50" : "border-ranch-marron/30"}`}
+                          value={v} aria-label={`${f.nombre} ${c.nombre}`}
                           title={orig?.grupal ? "Ración grupal: aquí se muestra por cabeza" : undefined}
-                          onChange={(e) => setCelda(f.id, c.alimento_id, e.target.value)}
+                          onChange={(t) => setCelda(f.id, c.alimento_id, t)}
                         />
                       ) : (
                         <span className="text-ranch-marron">{v}</span>

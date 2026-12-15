@@ -5,6 +5,7 @@ import { fechaBogota, fechaSemanaAMD } from "@/lib/tiempo";
 import { formatearCOP } from "@/lib/dinero/cop";
 import { formatearCantidad } from "@/lib/granja/insumos";
 import { trazabilidad, esHuevos, huevosDe, ETIQUETA_MOV_PRODUCTO, type TipoMovProducto } from "@/lib/granja/produccion";
+import { formatearNumero } from "@/lib/dinero/numero";
 
 export const dynamic = "force-dynamic";
 
@@ -43,7 +44,7 @@ export default async function TrazabilidadPage({ searchParams }: { searchParams:
   }
 
   // Los huevos se ven en UNIDADES (huevos); internamente se llevan en anaqueles de 30.
-  const cant = (n: number) => (huevos ? huevosDe(prod, n).toLocaleString("es-CO") : formatearCantidad(n));
+  const cant = (n: number) => (huevos ? formatearNumero(huevosDe(prod, n), { max: 3 }) : formatearCantidad(n));
   const unidadVista = huevos ? "huevos" : prod.unidad;
   const q2 = (n: number) => (n ? cant(n) : "—");
   const card = "rounded-2xl border-2 border-ranch-marron/15 bg-white";
@@ -151,7 +152,7 @@ export default async function TrazabilidadPage({ searchParams }: { searchParams:
             {[...porTrabajador].sort((a, b) => b[1] - a[1]).map(([n, c]) => (
               <li key={n} className="flex justify-between gap-2 px-3 py-1.5">
                 <span>{n}</span>
-                <b className="tabular-nums">{huevos ? `${huevosDe(prod, c).toLocaleString("es-CO")} huevos (${formatearCantidad(huevosDe(prod, c) / 20)} bolsas)` : formatearCantidad(c, prod.unidad)}</b>
+                <b className="tabular-nums">{huevos ? `${formatearNumero(huevosDe(prod, c), { max: 3 })} huevos (${formatearCantidad(huevosDe(prod, c) / 20)} bolsas)` : formatearCantidad(c, prod.unidad)}</b>
               </li>
             ))}
           </ul>

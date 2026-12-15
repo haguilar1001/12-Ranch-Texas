@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
 import { obtenerSesion, tieneRol } from "@/lib/auth/sesion";
 import { registrarAuditoria } from "@/lib/audit";
+import { formatearNumero } from "@/lib/dinero/numero";
 
 export interface ResultadoAccion {
   ok: boolean;
@@ -128,7 +129,7 @@ export async function cambiarFormaPago(
   if (suma !== venta.total_cobrado) {
     return {
       ok: false,
-      error: `Los pagos suman ${suma.toLocaleString("es-CO")} y la venta cobró ${venta.total_cobrado.toLocaleString("es-CO")}. Para cambiar el valor hay que corregir la venta, no la forma de pago.`,
+      error: `Los pagos suman ${formatearNumero(suma, { max: 3 })} y la venta cobró ${formatearNumero(venta.total_cobrado, { max: 3 })}. Para cambiar el valor hay que corregir la venta, no la forma de pago.`,
     };
   }
 

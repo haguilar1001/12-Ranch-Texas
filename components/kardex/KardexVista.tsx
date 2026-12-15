@@ -6,6 +6,7 @@ import FiltroPeriodo from "@/app/admin/reportes/FiltroPeriodo";
 import FormularioFiltros from "@/app/admin/reportes/FormularioFiltros";
 import type { LineaKardex, ResumenKardex } from "@/lib/animales/kardex";
 import BotonPdf from "./BotonPdf";
+import { formatearNumero } from "@/lib/dinero/numero";
 
 // Pantalla de kardex compartida (alimentos e insumos): resumen del período arriba y, debajo,
 // cada artículo con TODOS sus movimientos (fecha, hora, detalle, saldo, quién), con PDF de todo
@@ -46,7 +47,7 @@ export default function KardexVista({
   detalle: (l: LineaKardex) => string;
   pie?: ReactNode;
 }) {
-  const num = (v: number, dec: number) => v.toLocaleString("es-CO", { maximumFractionDigits: dec });
+  const num = (v: number, dec: number) => formatearNumero(v, { max: dec });
   const cant = (v: number, it: ItemKardex, dec: number) => (Math.abs(v) < 1e-9 ? "—" : num(it.factor ? v / it.factor : v, dec));
   const kg = (v: number, it: ItemKardex) => (it.conKg && v ? `${num(Math.abs(v) / 1000, 1)} kg` : "");
   const conSigno = (v: number, it: ItemKardex, dec: number) => (v > 0 ? `+${cant(v, it, dec)}` : cant(v, it, dec));

@@ -11,7 +11,10 @@ describe("cantidades con decimales", () => {
     expect(cantidad("1.25")).toBe(1.25);
     expect(cantidad(30)).toBe(30);
     expect(cantidad("")).toBeNull();
-    expect(cantidad("1.000,5")).toBe("error");
+    expect(cantidad("1.000,5")).toBe(1000.5);
+    expect(cantidad("1.200")).toBe(1200);
+    expect(cantidad("1.5")).toBe(1.5);
+    expect(cantidad("abc")).toBe("error");
     expect(cantidad("-1")).toBe("error");
     expect(cantidad("0,1234")).toBe("error");
   });

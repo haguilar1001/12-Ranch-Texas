@@ -7,6 +7,7 @@ import { queryDe, rangoDe } from "../periodo";
 import FiltroPeriodo from "../FiltroPeriodo";
 import { fechaBogota, formatearFechaHoraCortaBogota } from "@/lib/tiempo";
 import { formatearCOP, formatearMiles } from "@/lib/dinero/cop";
+import { formatearNumero } from "@/lib/dinero/numero";
 
 export const dynamic = "force-dynamic";
 
@@ -55,7 +56,7 @@ function Agrupado({
         <h2 className="font-bold text-ranch-marron">{titulo}</h2>
         {filas.length > 0 && (
           <span className="whitespace-nowrap text-xs text-ranch-marron/50">
-            {personas.toLocaleString("es-CO")} {personas === 1 ? "persona" : "personas"}
+            {formatearNumero(personas, { max: 3 })} {personas === 1 ? "persona" : "personas"}
           </span>
         )}
       </header>
@@ -79,7 +80,7 @@ function Agrupado({
                     <div className="h-full rounded-full bg-ranch-dorado" style={{ width: `${parte}%` }} />
                   </div>
                   <span className="w-24 shrink-0 whitespace-nowrap text-right text-xs tabular-nums text-ranch-marron/50">
-                    {f.personas.toLocaleString("es-CO")} pers · {parte.toFixed(0)}%
+                    {formatearNumero(f.personas, { max: 3 })} pers · {parte.toFixed(0)}%
                   </span>
                 </div>
               </li>

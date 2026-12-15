@@ -12,6 +12,7 @@ import { aBase, factorBase, unidadBase, unidadConsumo, type AlimentoUnidad } fro
 import { consumoBaseDiario, type RacionCalculo } from "./racion";
 import { esConsumoLibre } from "./auto-alimentacion";
 import { sumarDias } from "./vigencia";
+import { formatearNumero, parseNumero } from "@/lib/dinero/numero";
 
 export const MARCA_CONSUMO_LIBRE = "CONSUMO LIBRE";
 
@@ -20,26 +21,11 @@ export function esRecintoExterno(tipo: string | null | undefined): boolean {
   return (tipo ?? "").trim().toLowerCase() === "externo";
 }
 
-/**
- * "0,5", "0.5", "1.500", "1.500,5" → número. null si está vacío o no es válido.
- * Con coma: la coma es el decimal y los puntos son miles. Sin coma: un punto seguido de
- * EXACTAMENTE 3 dígitos es de miles ("1.500" = 1500, "1.500.000" = 1500000); cualquier otro
- * punto es decimal ("0.5", "1.5", "2.25").
- */
-export function parseNumero(texto: string | number | null | undefined): number | null {
-  if (typeof texto === "number") return Number.isFinite(texto) ? texto : null;
-  const limpio = (texto ?? "").trim().replace(/\s/g, "");
-  if (!limpio) return null;
-  let normalizado = limpio;
-  if (limpio.includes(",")) normalizado = limpio.replace(/\./g, "").replace(",", ".");
-  else if (/^\d{1,3}(\.\d{3})+$/.test(limpio)) normalizado = limpio.replace(/\./g, "");
-  const n = Number(normalizado);
-  return Number.isFinite(n) ? n : null;
-}
+export { parseNumero };
 
-/** Número → texto para el campo ("0,5", "12"). */
+/** Número → texto para el campo ("0,5", "1.200"). */
 export function textoCelda(n: number | null): string {
-  return n === null ? "" : n.toLocaleString("es-CO", { maximumFractionDigits: 3, useGrouping: false });
+  return n === null ? "" : formatearNumero(n, { max: 3 });
 }
 
 /**

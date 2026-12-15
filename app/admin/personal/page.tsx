@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { obtenerSesion, tieneRol } from "@/lib/auth/sesion";
 import { formatearCOP } from "@/lib/dinero/cop";
+import { formatearNumero } from "@/lib/dinero/numero";
 import { consolidarNomina, costoEmpresa, FACTOR_PRESTACIONAL } from "@/lib/personal/costo";
 
 export const dynamic = "force-dynamic";
@@ -91,7 +92,7 @@ export default async function PersonalPage() {
                 <td className="px-3 py-2 text-right text-ranch-marron/70">{d.personas}</td>
                 <td className="px-3 py-2 text-right font-bold text-ranch-marron">{formatearCOP(d.costo)}</td>
                 <td className="px-3 py-2 text-right text-ranch-marron/55">
-                  {costo.total > 0 ? ((d.costo / costo.total) * 100).toFixed(1) : "0.0"}%
+                  {costo.total > 0 ? formatearNumero((d.costo / costo.total) * 100, { max: 1, min: 1 }) : "0,0"}%
                 </td>
               </tr>
             ))}

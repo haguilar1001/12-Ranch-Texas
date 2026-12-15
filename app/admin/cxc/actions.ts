@@ -7,6 +7,7 @@ import { registrarAuditoria } from "@/lib/audit";
 import { fechaBogota } from "@/lib/tiempo";
 import { validarAbono, validarCuentaManual, validarContrato, cuotasPendientes, sumarDias, limpiarNit, saldoCuenta } from "@/lib/cxc/cxc";
 import { aplicarSaldoAFavorTx, crearCxcVentaTx, clientePorNitTx, aFecha, dia, diaBogota, CODIGO_CREDITO } from "@/lib/cxc/cxc-bd";
+import { formatearNumero } from "@/lib/dinero/numero";
 
 export interface Resultado { ok: boolean; error?: string; n?: number; aviso?: string }
 
@@ -113,7 +114,7 @@ export async function registrarAbono(e: EntradaAbono): Promise<Resultado> {
   });
   await registrarAuditoria({ usuario_id: s.id, entidad: "abono_cliente", entidad_id: cli.id, accion: "crear", datos_despues: { cliente: cli.nombre, valor: e.valor, cuenta: cuenta?.nombre ?? null } });
   refrescar();
-  return { ok: true, aviso: e.valor > debe ? `Quedaron ${(e.valor - debe).toLocaleString("es-CO")} pesos a favor del cliente (anticipo).` : undefined };
+  return { ok: true, aviso: e.valor > debe ? `Quedaron ${formatearNumero((e.valor - debe), { max: 3 })} pesos a favor del cliente (anticipo).` : undefined };
 }
 
 export async function anularAbono(id: string, motivo: string): Promise<Resultado> {

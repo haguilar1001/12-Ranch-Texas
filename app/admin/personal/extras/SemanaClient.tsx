@@ -7,10 +7,11 @@ import { cerrarSemana, pagarSemana, anularLiquidacion } from "./actions";
 import { sumarDias, type FilaLiquidacion } from "@/lib/extras/extras";
 import { formatearCOP } from "@/lib/dinero/cop";
 import { fechaAMD } from "@/lib/tiempo";
+import { formatearNumero } from "@/lib/dinero/numero";
 
 const DIAS = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
 const corta = (f: string) => fechaAMD(f);
-const miles = (v: number) => (v ? (v / 1000).toLocaleString("es-CO") : "");
+const miles = (v: number) => (v ? formatearNumero((v / 1000), { max: 3 }) : "");
 
 interface Liq { id: string; estado: string; total: number; personas: number; jornadas: number; numeroP3: number | null; numeroL15: number | null; pagadaEn: string | null; gastoId: string | null; cuentaPago: string | null; origen: string | null }
 

@@ -4,6 +4,7 @@ import FormularioFiltros from "@/app/admin/reportes/FormularioFiltros";
 import { obtenerSesion, tieneRol } from "@/lib/auth/sesion";
 import { fechaBogota, fechaSemanaAMD } from "@/lib/tiempo";
 import { programacionDelDia, type PedidoDelDia } from "@/lib/eventos/cotizaciones";
+import { formatearNumero } from "@/lib/dinero/numero";
 
 export const dynamic = "force-dynamic";
 
@@ -94,7 +95,7 @@ export default async function EventosDelDiaPage({
               <h2 className="font-bold">
                 {r.datos.eventos.length} {r.datos.eventos.length === 1 ? "evento" : "eventos"}
               </h2>
-              <span className="text-sm">{r.datos.personas.toLocaleString("es-CO")} personas</span>
+              <span className="text-sm">{formatearNumero(r.datos.personas, { max: 3 })} personas</span>
             </div>
             <table className="w-full text-sm">
               <thead>

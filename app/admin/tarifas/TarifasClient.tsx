@@ -10,6 +10,7 @@ import {
   crearAutorizador, editarAutorizador, cambiarEstadoAutorizador,
 } from "./actions";
 import { fechaAMD } from "@/lib/tiempo";
+import InputNumero from "@/components/InputNumero";
 
 interface HistLinea { valor: number; desde: string; hasta: string | null; motivo: string }
 type Disponibilidad = "todos" | "semana" | "fin_semana_festivo";
@@ -211,11 +212,10 @@ export default function TarifasClient({
         <h2 className="mb-3 font-bold text-ranch-marron">Nuevo tipo de visitante</h2>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <input value={nuevo.nombre} onChange={(e) => setNuevo({ ...nuevo, nombre: e.target.value })} placeholder="Nombre (p. ej. Estudiante)" className="rounded-lg border border-ranch-marron/30 px-3 py-2" />
-          <input
+          <InputNumero
             value={nuevo.valor}
-            onChange={(e) => setNuevo({ ...nuevo, valor: e.target.value })}
-            placeholder="Tarifa (p. ej. 60000)"
-            inputMode="numeric"
+            onChange={(t) => setNuevo({ ...nuevo, valor: t })}
+            placeholder="Tarifa (p. ej. 60.000)"
             disabled={!nuevo.requiere_pago}
             className="rounded-lg border border-ranch-marron/30 px-3 py-2 disabled:bg-ranch-crema/50 disabled:text-ranch-marron/40"
           />
@@ -426,11 +426,10 @@ export default function TarifasClient({
                 <div className="rounded-xl border-2 border-ranch-marron/15 bg-ranch-crema/30 p-3">
                   {cambioTarifa?.id === t.id ? (
                     <div className="space-y-1.5">
-                      <input
+                      <InputNumero
                         value={cambioTarifa.valor}
-                        onChange={(e) => setCambioTarifa({ ...cambioTarifa, valor: e.target.value })}
+                        onChange={(t) => setCambioTarifa({ ...cambioTarifa, valor: t })}
                         placeholder="Nuevo valor"
-                        inputMode="numeric"
                         autoFocus
                         className="w-full rounded-lg border border-ranch-marron/25 px-2 py-1.5 text-sm"
                       />
