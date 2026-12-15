@@ -248,9 +248,9 @@ function Alimentos({ datos, dias }: { datos: Awaited<ReturnType<typeof reporteAl
               <td className={`${td} font-semibold`}>{f.nombre}</td>
               <td className={td}>{f.presentacion}{f.porUnidad > 0 ? ` de ${kg(f.porUnidad)}` : ""}</td>
               <td className={`${td} ${der}`}>{f.costoUnitario ? formatearCOP(f.costoUnitario) : "—"}</td>
-              <td className={`${td} ${der}`}>{u(f.existenciaUnidades, f.presentacion)}<span className="block text-[10px] text-ranch-marron/55">{kg(f.existencia)}</span></td>
+              <td className={`${td} ${der}`}>{f.existenciaTexto}<span className="block text-[10px] text-ranch-marron/55">{f.existenciaPeso}</span></td>
               <td className={`${td} ${der}`}>{f.valor > 0 ? formatearCOP(f.valor) : "—"}</td>
-              <td className={`${td} ${der}`}>{f.consumoDia > 0 ? kg(f.consumoDia) : "sin dieta"}</td>
+              <td className={`${td} ${der}`}>{f.consumoDiaTexto ?? "sin dieta"}{f.consumoDiaPeso && <span className="block text-[10px] text-ranch-marron/55">{f.consumoDiaPeso}</span>}</td>
               <td className={`${td} ${der} ${f.dias !== null && f.dias < 3 ? "font-bold text-red-700" : ""}`}>
                 {f.dias === null ? "—" : `${formatearMiles(f.dias)} día${f.dias === 1 ? "" : "s"}`}
               </td>
@@ -315,8 +315,8 @@ function Dietas({ datos }: { datos: Awaited<ReturnType<typeof reporteDietas>> })
               <td className={`${td} font-semibold`}>{f.destino}</td>
               <td className={`${td} ${der}`}>{formatearMiles(f.cabezas)}</td>
               <td className={td}>{f.alimento}{f.consumoLibre && <span className="block text-[10px] text-ranch-marron/55">consumo libre</span>}</td>
-              <td className={td}>{formatearMiles(f.cantidad)} {f.unidad} {f.modo} · {f.frecuencia}{f.obs && <span className="block text-[10px] text-ranch-marron/55">{f.obs}</span>}</td>
-              <td className={`${td} ${der}`}>{kg(f.diarioBase)}</td>
+              <td className={td}>{f.racionTexto} {f.modo} · {f.frecuencia}{f.obs && <span className="block text-[10px] text-ranch-marron/55">{f.obs}</span>}</td>
+              <td className={`${td} ${der}`}>{f.totalDiaTexto}</td>
               <td className={`${td} ${der}`}>{formatearCOP(f.costoMes)}</td>
             </tr>
           ))}

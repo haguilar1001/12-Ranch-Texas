@@ -1572,14 +1572,17 @@ model TrasladoAnimal {
 }
 
 model Alimento {
-  id              String  @id @default(uuid())
-  nombre          String
-  tipo            String? // concentrado, forraje, fruta, verdura...
-  unidad_medida   String  @default("kg") // unidad de COMPRA: bulto, kg, litro, unidad
-  costo_unitario  Int? // COP por unidad_medida
-  equivalencia_g  Int? // gramos (o ml) que trae una unidad de compra; null si es indivisible
-  existencia_base Int? // stock en unidad BASE (g/ml/unidad), recalculable desde movimientos
-  activo          Boolean @default(true)
+  id                       String  @id @default(uuid())
+  nombre                   String
+  tipo                     String? // concentrado, forraje, fruta, verdura...
+  unidad_medida            String  @default("kg") // unidad de COMPRA: bulto, kg, litro, unidad
+  costo_unitario           Int? // COP por unidad_medida
+  equivalencia_g           Int? // gramos (o ml) que trae una unidad de compra; null si es indivisible
+  existencia_base          Int? // stock en unidad BASE (g/ml/unidad), recalculable desde movimientos
+  // true = se CONSUME en su unidad de compra (heno por paca); false = se consume en gramos
+  // aunque se compre por bulto, saco o libra. Requiere equivalencia_g.
+  consumo_en_unidad_compra Boolean @default(false)
+  activo                   Boolean @default(true)
 
   raciones       Racion[]
   movimientos    MovimientoAlimento[]
@@ -1613,6 +1616,8 @@ model Racion {
   // activo && (desde null o <= F) && (hasta null o >= F). Cambiar una dieta = cerrar la vieja y crear otra.
   vigente_desde       DateTime?
   vigente_hasta       DateTime?
+  // Turnos ("07:00" | "12:00" | "16:00") en que se da. Vacío = los de la categoría (equinos 3, resto 2).
+  franjas             String[]         @default([])
   motivo_extra        MotivoExtra? // solo suplementos
   ordenado_por        String? // quién lo ordenó (p. ej. la veterinaria); solo suplementos
 

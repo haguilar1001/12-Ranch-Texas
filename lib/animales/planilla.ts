@@ -9,9 +9,9 @@
 // Todo en unidad base (g/ml/und) para guardar; la planilla muestra kg, pacas o litros.
 
 import { cantidadPorEntrega, type FrecuenciaRacion, type ModoRacion } from "./racion";
-import { normalizarUnidad, type AlimentoUnidad } from "./unidades";
+import { textoConsumo, unidadConsumo, type AlimentoUnidad } from "./unidades";
 import { parseNumero } from "./dietas";
-import { franjasDeCategoria, esConsumoLibre, cantidadPorFranja, type Franja } from "./auto-alimentacion";
+import { franjasEfectivas, esConsumoLibre, cantidadPorFranja, type Franja } from "./auto-alimentacion";
 
 export const ETIQUETA_FRANJA: Record<Franja, string> = {
   "07:00": "7:00 a. m.",
@@ -29,12 +29,14 @@ export interface RacionPlanilla {
   modo: ModoRacion;
   frecuencia: FrecuenciaRacion;
   horario: string | null;
+  /** Turnos propios de la ración; vacío o ausente = los de la categoría. */
+  franjas?: string[];
   alimento: AlimentoUnidad & { id: string; nombre: string };
 }
 
 /** Turnos en los que aparece la ración. */
-export function franjasDeRacion(r: Pick<RacionPlanilla, "categoria" | "horario">): readonly Franja[] {
-  const franjas = franjasDeCategoria(r.categoria);
+export function franjasDeRacion(r: Pick<RacionPlanilla, "categoria" | "horario" | "franjas">): readonly Franja[] {
+  const franjas = franjasEfectivas(r.categoria, r.franjas);
   return esConsumoLibre(r.horario) ? [franjas[0]] : franjas;
 }
 
@@ -48,29 +50,22 @@ export function teoricoEnFranja(r: RacionPlanilla, franja: Franja): number | nul
 }
 
 /**
- * En qué unidad se escribe lo real en la planilla: la paca se cuenta en pacas (nadie
- * pesa el heno), lo líquido en litros, lo indivisible en unidades y lo demás en kg.
+ * En qué unidad se escribe lo real en la planilla: la de CONSUMO (gramos enteros; pacas con
+ * 2 decimales para lo que se consume por paca, como el heno). Ver `unidadConsumo`.
  */
-export function unidadPlanilla(alimento: AlimentoUnidad): { unidad: string; base: number } {
-  const u = normalizarUnidad(alimento.unidad_medida);
-  if (u === "paca" && alimento.equivalencia_g) return { unidad: "paca", base: alimento.equivalencia_g };
-  if (["l", "lt", "litro", "litros", "ml"].includes(u)) return { unidad: "litro", base: 1000 };
-  if (["unidad", "unidades", "und", "u"].includes(u)) return { unidad: "und", base: 1 };
-  return { unidad: "kg", base: 1000 };
+export function unidadPlanilla(alimento: AlimentoUnidad): { unidad: string; base: number; decimales: number } {
+  return unidadConsumo(alimento);
 }
 
-/** Unidad base → número para el campo de la planilla ("12", "0,67"). */
+/** Unidad base → número para el campo de la planilla ("3000", "0,33"). */
 export function aValorPlanilla(base: number, alimento: AlimentoUnidad): string {
-  const { base: factor } = unidadPlanilla(alimento);
-  return (base / factor).toLocaleString("es-CO", { maximumFractionDigits: 2, useGrouping: false });
+  const { base: factor, decimales } = unidadConsumo(alimento);
+  return (base / factor).toLocaleString("es-CO", { maximumFractionDigits: decimales, useGrouping: false });
 }
 
-/** Texto legible: "12 pacas", "1,33 kg". */
+/** Texto legible en unidad de consumo: "3.000 g", "1 paca", "0,33 paca". */
 export function textoPlanilla(base: number, alimento: AlimentoUnidad): string {
-  const { unidad, base: factor } = unidadPlanilla(alimento);
-  const n = base / factor;
-  const plural = unidad === "paca" && n !== 1 ? "pacas" : unidad;
-  return `${n.toLocaleString("es-CO", { maximumFractionDigits: 2 })} ${plural}`;
+  return textoConsumo(base, alimento);
 }
 
 /**
@@ -82,9 +77,13 @@ export function estadoEntrega(real: number, teorico: number, margen = 0): "reali
   return real < teorico - margen ? "parcial" : "realizada";
 }
 
-/** Precisión de la planilla en unidad base: se escribe con 2 decimales, o sea ±0,005 de su unidad. */
+/**
+ * Precisión de la planilla en unidad base: se escribe con los decimales de su unidad (media
+ * unidad del último decimal). En gramos enteros el margen es 0; en pacas, 0,005 paca.
+ */
 export function margenPlanilla(alimento: AlimentoUnidad): number {
-  return Math.floor(unidadPlanilla(alimento).base * 0.005);
+  const { base, decimales } = unidadPlanilla(alimento);
+  return Math.floor(base * 0.5 * 10 ** -decimales);
 }
 
 /**

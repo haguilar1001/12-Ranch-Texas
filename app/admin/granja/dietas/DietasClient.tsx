@@ -8,14 +8,14 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { guardarDietas } from "./actions";
 import { parseNumero, totalColumnaBase } from "@/lib/animales/dietas";
-import { formatearBase } from "@/lib/animales/unidades";
+import { textoCompra, textoPeso } from "@/lib/animales/unidades";
 
-export interface ColumnaVista { alimento_id: string; nombre: string; unidad: string; consumoLibre: boolean }
+export interface ColumnaVista { alimento_id: string; nombre: string; unidad: string; consumoLibre: boolean; franjas: string[] }
 export interface CeldaVista { valor: number; texto: string; raciones: number; grupal: boolean }
 interface FilaVista { id: string; nombre: string; cabezas: number; recinto: string | null }
 interface AlimentoOpcion {
   id: string; nombre: string; unidad_medida: string; equivalencia_g: number | null; costo_unitario: number | null;
-  unidades: string[]; unidadInicial: string;
+  consumo_en_unidad_compra: boolean; unidadInicial: string;
 }
 interface ColumnaEstado extends ColumnaVista { nueva?: boolean }
 
@@ -72,7 +72,7 @@ export default function DietasClient({
   };
 
   const cambiadas = useMemo(() => {
-    const out: { animal_id: string; alimento_id: string; valor: string; unidad: string; consumo_libre: boolean }[] = [];
+    const out: { animal_id: string; alimento_id: string; valor: string; unidad: string; consumo_libre: boolean; franjas: string[] }[] = [];
     let errores = 0;
     for (const f of filas) {
       for (const c of columnas) {
@@ -81,13 +81,18 @@ export default function DietasClient({
         if (actual === "error") { errores++; continue; }
         const orig = celdas[k]?.valor && celdas[k].valor > 0 ? celdas[k].valor : null;
         const igual = actual === null ? orig === null : orig !== null && Math.abs(actual - orig) < 0.0005;
-        if (!igual) out.push({ animal_id: f.id, alimento_id: c.alimento_id, valor: actual === null ? "" : String(actual), unidad: c.unidad, consumo_libre: c.consumoLibre });
+        if (!igual) out.push({ animal_id: f.id, alimento_id: c.alimento_id, valor: actual === null ? "" : String(actual), unidad: c.unidad, consumo_libre: c.consumoLibre, franjas: c.franjas });
       }
     }
     return { lista: out, errores };
   }, [valores, columnas, filas, celdas]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const sucio = cambiadas.lista.length > 0;
+  // Turnos: solo las columnas cuyos turnos cambiaron frente a lo guardado (las nuevas se guardan con sus celdas).
+  const turnosCambiados = columnas
+    .filter((c) => !c.nueva)
+    .filter((c) => c.franjas.join() !== (columnasIniciales.find((x) => x.alimento_id === c.alimento_id)?.franjas ?? []).join())
+    .map((c) => ({ alimento_id: c.alimento_id, franjas: c.franjas }));
+  const sucio = cambiadas.lista.length > 0 || turnosCambiados.length > 0;
 
   function irA(categoria: string, fecha: string) {
     if (sucio && !confirm("Hay cambios sin guardar que se perderán. ¿Continuar?")) { setVigente(desde); return; }
@@ -121,7 +126,7 @@ export default function DietasClient({
   const agregarColumna = () => {
     const a = alimentoDe(nuevoAlimento);
     if (!a || columnas.some((c) => c.alimento_id === a.id)) return;
-    setColumnas((p) => [...p, { alimento_id: a.id, nombre: a.nombre, unidad: a.unidadInicial, consumoLibre: false, nueva: true }]);
+    setColumnas((p) => [...p, { alimento_id: a.id, nombre: a.nombre, unidad: a.unidadInicial, consumoLibre: false, franjas: [], nueva: true }]);
     setNuevoAlimento("");
   };
 
@@ -131,10 +136,10 @@ export default function DietasClient({
 
   async function guardar() {
     if (cambiadas.errores > 0) { setMensaje({ tipo: "error", texto: "Hay celdas con un valor que no es un número. Corríjalas." }); return; }
-    if (!confirm(`Guardar ${cambiadas.lista.length} cambio(s) con la dieta nueva desde ${vigente}? Las raciones viejas de esas celdas se cierran el día anterior.`)) return;
+    if (!confirm(`Guardar ${cambiadas.lista.length} cambio(s) de cantidad con la dieta nueva desde ${vigente}${turnosCambiados.length ? ` y los turnos de ${turnosCambiados.length} columna(s), que rigen ya` : ""}? Las raciones viejas de esas celdas se cierran el día anterior.`)) return;
     setBusy(true);
     setMensaje(null);
-    const r = await guardarDietas({ categoria_id: categoriaId, desde: vigente, celdas: cambiadas.lista });
+    const r = await guardarDietas({ categoria_id: categoriaId, desde: vigente, celdas: cambiadas.lista, turnos: turnosCambiados });
     setBusy(false);
     if (!r.ok) { setMensaje({ tipo: "error", texto: r.error ?? "No se pudo guardar." }); return; }
     setMensaje({ tipo: "ok", texto: r.aviso ?? "Dietas guardadas." });
@@ -211,19 +216,24 @@ export default function DietasClient({
                 return (
                   <th key={c.alimento_id} className={`${th} sticky top-0 z-20 min-w-[7rem] bg-ranch-crema text-center`}>
                     <span className="block leading-tight">{c.nombre}</span>
-                    {c.nueva && a ? (
-                      <span className="mt-1 flex items-center justify-center gap-1 normal-case">
-                        <select className="rounded border border-ranch-marron/30 px-1 py-0.5 text-[11px]" value={c.unidad} onChange={(e) => cambiarColumna(c.alimento_id, { unidad: e.target.value })} aria-label={`Unidad de ${c.nombre}`}>
-                          {a.unidades.map((u) => <option key={u} value={u}>{u}</option>)}
-                        </select>
-                        <label className="flex items-center gap-0.5 text-[10px]" title="Consumo libre: se anota una vez al día">
-                          <input type="checkbox" checked={c.consumoLibre} onChange={(e) => cambiarColumna(c.alimento_id, { consumoLibre: e.target.checked })} />libre
-                        </label>
+                    <span className="block text-[10px] font-normal normal-case text-ranch-marron/55">
+                      {c.unidad} por cabeza/día{c.consumoLibre && !c.nueva ? " · consumo libre" : ""}
+                    </span>
+                    {c.nueva && (
+                      <label className="mt-1 flex items-center justify-center gap-0.5 text-[10px] normal-case" title="Consumo libre: se anota una vez al día">
+                        <input type="checkbox" checked={c.consumoLibre} onChange={(e) => cambiarColumna(c.alimento_id, { consumoLibre: e.target.checked })} />libre
+                      </label>
+                    )}
+                    {puedeEditar ? (
+                      <span className="mt-1 flex items-center justify-center gap-1.5 normal-case" title="Turnos en que se da este alimento (vacío: los de la categoría). Aplica a toda la columna.">
+                        {([["07:00", "7"], ["12:00", "12"], ["16:00", "4"]] as const).map(([f, e]) => (
+                          <label key={f} className="flex items-center gap-0.5 text-[10px]">
+                            <input type="checkbox" checked={c.franjas.includes(f)} onChange={(ev) => cambiarColumna(c.alimento_id, { franjas: ev.target.checked ? [...c.franjas, f].sort() : c.franjas.filter((x) => x !== f) })} />{e}
+                          </label>
+                        ))}
                       </span>
                     ) : (
-                      <span className="block text-[10px] font-normal normal-case text-ranch-marron/55">
-                        {c.unidad} por cabeza/día{c.consumoLibre ? " · consumo libre" : ""}
-                      </span>
+                      <span className="block text-[10px] font-normal normal-case text-ranch-marron/55">{c.franjas.length ? `turnos: ${c.franjas.map((f) => ({ "07:00": "7", "12:00": "12", "16:00": "4" })[f]).join(", ")}` : "turnos de la categoría"}</span>
                     )}
                     {puedeEditar && (
                       <span className="mt-1 flex items-center justify-center gap-1 normal-case">
@@ -281,7 +291,7 @@ export default function DietasClient({
             <tr>
               <td className="sticky bottom-0 left-0 z-20 border-r border-t border-ranch-marron/10 bg-ranch-crema px-2 py-2 text-xs font-bold uppercase text-ranch-marron/70">
                 Consumo diario
-                <span className="block text-[10px] font-normal normal-case">en unidad de compra</span>
+                <span className="block text-[10px] font-normal normal-case">en unidad de compra, por día</span>
               </td>
               {columnas.map((c) => {
                 const a = alimentoDe(c.alimento_id);
@@ -290,8 +300,9 @@ export default function DietasClient({
                 const antes = totalColumnaBase(filas.map((f) => ({ cabezas: f.cabezas, valor: inicial[llave(f.id, c.alimento_id)] ?? "" })), c.unidad, a);
                 return (
                   <td key={c.alimento_id} className="sticky bottom-0 z-10 border-t border-ranch-marron/10 bg-ranch-crema px-1.5 py-2 text-center text-xs font-semibold text-ranch-marron">
-                    {ahora > 0 ? formatearBase(ahora, a) : "—"}
-                    {ahora !== antes && <span className="block text-[10px] font-normal text-ranch-marron/55">antes: {antes > 0 ? formatearBase(antes, a) : "—"}</span>}
+                    {ahora > 0 ? textoCompra(ahora, a) : "—"}
+                    {ahora > 0 && <span className="block text-[10px] font-normal text-ranch-marron/50">{textoPeso(ahora, a)}</span>}
+                    {ahora !== antes && <span className="block text-[10px] font-normal text-ranch-marron/55">antes: {antes > 0 ? textoCompra(antes, a) : "—"}</span>}
                   </td>
                 );
               })}
@@ -307,7 +318,7 @@ export default function DietasClient({
       {puedeEditar && (
         <div className="mt-3 flex flex-wrap items-center gap-3">
           <button className={boton} disabled={busy || !sucio} onClick={guardar}>
-            {busy ? "Guardando…" : `Guardar ${cambiadas.lista.length} cambio(s)`}
+            {busy ? "Guardando…" : `Guardar ${cambiadas.lista.length + turnosCambiados.length} cambio(s)`}
           </button>
           <span className="text-xs text-ranch-marron/55">La dieta nueva rige desde <strong>{vigente}</strong>.</span>
           {sucio && <button className={botonSec} onClick={() => { setValores(inicial); setColumnas(columnasIniciales); }}>Descartar cambios</button>}

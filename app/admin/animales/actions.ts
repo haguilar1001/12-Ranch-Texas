@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
 import { obtenerSesion, tieneRol, puedeOperarGranja } from "@/lib/auth/sesion";
 import { registrarAuditoria } from "@/lib/audit";
-import { aBase, costoCOP, type AlimentoUnidad } from "@/lib/animales/unidades";
+import { aBase, costoCOP, textoCompra, unidadBase, unidadConsumo, type AlimentoUnidad } from "@/lib/animales/unidades";
 import { cantidadPorEntrega, consumoBaseDiario, type FrecuenciaRacion, type ModoRacion } from "@/lib/animales/racion";
 import { recalcularExistencia, registrarEntregaConKardex } from "@/lib/animales/alimentacion";
 import { calcularLineasCompra, preciosQueCambian } from "@/lib/animales/compras";
@@ -12,8 +12,9 @@ import type { Tx } from "@/lib/db";
 import { fechaBogota, fechaAMD } from "@/lib/tiempo";
 import { filtroVigencia, diaComoFecha, racionVigenteEn, suplementoAplicaEnTurno } from "@/lib/animales/vigencia";
 import { parseNumero } from "@/lib/animales/dietas";
+import { claveBloque, estadoDeBloque, repartirProporcional, vaEnBloque } from "@/lib/animales/bloques";
 import { esMotivoExtra, errorFechaFinSuplemento, etiquetaMotivoExtra } from "@/lib/animales/fuera-dieta";
-import { TODAS_LAS_FRANJAS, esConsumoLibre, type Franja } from "@/lib/animales/auto-alimentacion";
+import { TODAS_LAS_FRANJAS, esConsumoLibre, franjasValidas, type Franja } from "@/lib/animales/auto-alimentacion";
 import {
   ETIQUETA_FRANJA, aValorPlanilla, claveRegistro, fechaDelTurno, estadoDeEntrega, resolverReal, teoricoEnFranja, textoPlanilla, unidadPlanilla,
   type RacionPlanilla,
@@ -518,6 +519,8 @@ interface EntradaAlimento {
   unidad_medida: string;
   costo_unitario?: string | number | null;
   equivalencia_g?: string | number | null;
+  /** Se consume en la unidad de compra (heno por paca); si no, en gramos. Exige equivalencia_g. */
+  consumo_en_unidad_compra?: boolean;
 }
 
 export async function crearAlimento(e: EntradaAlimento): Promise<Resultado> {
@@ -536,9 +539,10 @@ export async function crearAlimento(e: EntradaAlimento): Promise<Resultado> {
   if (costo === "error" || (costo !== null && costo < 0)) return { ok: false, error: "El costo debe ser un entero en pesos." };
   const equiv = entero(e.equivalencia_g);
   if (equiv === "error" || (equiv !== null && equiv <= 0)) return { ok: false, error: "La equivalencia debe ser un entero mayor a 0." };
+  if (e.consumo_en_unidad_compra && equiv === null) return { ok: false, error: "Para consumir en la unidad de compra hay que declarar cuántos gramos trae (equivalencia)." };
 
   const a = await prisma.alimento.create({
-    data: { nombre, tipo: texto(e.tipo), unidad_medida: unidad, costo_unitario: costo, equivalencia_g: equiv, creado_por: s.id },
+    data: { nombre, tipo: texto(e.tipo), unidad_medida: unidad, costo_unitario: costo, equivalencia_g: equiv, consumo_en_unidad_compra: !!e.consumo_en_unidad_compra, creado_por: s.id },
   });
 
   await registrarAuditoria({ usuario_id: s.id, entidad: "alimento", entidad_id: a.id, accion: "crear", datos_despues: { nombre, unidad, costo, equiv } });
@@ -562,16 +566,19 @@ export async function editarAlimento(id: string, cambios: EntradaAlimento): Prom
   if (costo === "error" || (costo !== null && costo < 0)) return { ok: false, error: "El costo debe ser un entero en pesos." };
   const equiv = entero(cambios.equivalencia_g);
   if (equiv === "error" || (equiv !== null && equiv <= 0)) return { ok: false, error: "La equivalencia debe ser un entero mayor a 0." };
+  // Catálogos no envía este campo: si no llega, se conserva el que tenía.
+  const consumoCompra = cambios.consumo_en_unidad_compra ?? antes.consumo_en_unidad_compra;
+  if (consumoCompra && equiv === null) return { ok: false, error: "Para consumir en la unidad de compra hay que declarar cuántos gramos trae (equivalencia)." };
 
   await prisma.alimento.update({
     where: { id },
-    data: { nombre, tipo: texto(cambios.tipo), unidad_medida: unidad, costo_unitario: costo, equivalencia_g: equiv, actualizado_por: s.id },
+    data: { nombre, tipo: texto(cambios.tipo), unidad_medida: unidad, costo_unitario: costo, equivalencia_g: equiv, consumo_en_unidad_compra: consumoCompra, actualizado_por: s.id },
   });
 
   await registrarAuditoria({
     usuario_id: s.id, entidad: "alimento", entidad_id: id, accion: "editar",
-    datos_antes: { nombre: antes.nombre, unidad: antes.unidad_medida, costo: antes.costo_unitario, equiv: antes.equivalencia_g },
-    datos_despues: { nombre, unidad, costo, equiv },
+    datos_antes: { nombre: antes.nombre, unidad: antes.unidad_medida, costo: antes.costo_unitario, equiv: antes.equivalencia_g, consumo_en_unidad_compra: antes.consumo_en_unidad_compra },
+    datos_despues: { nombre, unidad, costo, equiv, consumo_en_unidad_compra: consumoCompra },
   });
   revalidatePath(RUTA);
   return { ok: true };
@@ -927,17 +934,18 @@ interface EntradaRacion {
   frecuencia: string;
   horario?: string | null;
   observaciones?: string | null;
+  /** Turnos propios; vacío = los de la categoría. */
+  franjas?: string[];
 }
 
 /**
- * Normaliza la cantidad a un ENTERO. Si el usuario escribe 0,8 kg se guarda como
- * 800 g: el modelo no usa decimales (ni para dinero ni para peso).
+ * La cantidad se guarda SIEMPRE en unidad base y como ENTERO (g, ml o und): 0,5 paca de 15 kg
+ * se guarda como 7500 g. Lo que escribe el usuario viene en la unidad de consumo.
  */
 function normalizarCantidad(cantidad: number, unidad: string, alimento: AlimentoUnidad): { cantidad: number; unidad: string } | null {
-  if (Number.isInteger(cantidad)) return { cantidad, unidad };
   const base = aBase(cantidad, unidad, alimento);
-  if (base === null) return null;
-  return { cantidad: base, unidad: "g" };
+  if (base === null || base <= 0) return null;
+  return { cantidad: base, unidad: unidadBase(alimento) };
 }
 
 export async function crearRacion(e: EntradaRacion): Promise<Resultado> {
@@ -955,7 +963,7 @@ export async function crearRacion(e: EntradaRacion): Promise<Resultado> {
   const cantidad = parseCantidad(e.cantidad);
   if (cantidad === null || cantidad <= 0) return { ok: false, error: "La cantidad debe ser mayor a 0." };
 
-  const unidad = e.unidad?.trim() || alimento.unidad_medida;
+  const unidad = unidadConsumo(alimento).unidad; // fija: gramos (paca para el heno)
   const norm = normalizarCantidad(cantidad, unidad, alimento);
   if (!norm) {
     return { ok: false, error: `Para usar decimales en ${alimento.nombre} hace falta declarar cuántos gramos trae un ${alimento.unidad_medida}.` };
@@ -979,6 +987,7 @@ export async function crearRacion(e: EntradaRacion): Promise<Resultado> {
       frecuencia: e.frecuencia as FrecuenciaRacion,
       horario: texto(e.horario),
       observaciones: texto(e.observaciones),
+      franjas: franjasValidas(e.franjas),
       creado_por: s.id,
     },
   });
@@ -993,7 +1002,7 @@ export async function crearRacion(e: EntradaRacion): Promise<Resultado> {
 
 export async function editarRacion(
   id: string,
-  cambios: { cantidad?: string | number; unidad?: string; modo?: string; frecuencia?: string; horario?: string | null; observaciones?: string | null },
+  cambios: { cantidad?: string | number; unidad?: string; modo?: string; frecuencia?: string; horario?: string | null; observaciones?: string | null; franjas?: string[] },
 ): Promise<Resultado> {
   const s = await supervisor();
   if (!s) return { ok: false, error: "Necesitas rol de supervisor." };
@@ -1006,13 +1015,10 @@ export async function editarRacion(
   if (cambios.cantidad !== undefined) {
     const cantidad = parseCantidad(cambios.cantidad);
     if (cantidad === null || cantidad <= 0) return { ok: false, error: "La cantidad debe ser mayor a 0." };
-    const unidad = cambios.unidad?.trim() || antes.unidad;
-    const norm = normalizarCantidad(cantidad, unidad, antes.alimento);
+    const norm = normalizarCantidad(cantidad, unidadConsumo(antes.alimento).unidad, antes.alimento);
     if (!norm) return { ok: false, error: `Falta declarar cuántos gramos trae un ${antes.alimento.unidad_medida} de ${antes.alimento.nombre}.` };
     data.cantidad = norm.cantidad;
     data.unidad = norm.unidad;
-  } else if (cambios.unidad !== undefined) {
-    data.unidad = cambios.unidad.trim() || antes.unidad;
   }
 
   if (cambios.modo !== undefined) {
@@ -1023,6 +1029,7 @@ export async function editarRacion(
     if (!FRECUENCIAS.includes(cambios.frecuencia as FrecuenciaRacion)) return { ok: false, error: "Frecuencia no válida." };
     data.frecuencia = cambios.frecuencia as FrecuenciaRacion;
   }
+  if (cambios.franjas !== undefined) data.franjas = franjasValidas(cambios.franjas);
   if (cambios.horario !== undefined) data.horario = texto(cambios.horario);
   if (cambios.observaciones !== undefined) data.observaciones = texto(cambios.observaciones);
 
@@ -1222,11 +1229,34 @@ export interface FilaPlanilla {
   registrado: { id: string; realTexto: string; estado: string; automatico: boolean; motivo: string | null } | null;
 }
 
+/**
+ * Alimento que se consume en su unidad de compra (heno por paca): UNA fila por categoría y
+ * alimento, con lo teórico total de las raciones pendientes y una sola casilla para lo real.
+ */
+export interface BloquePlanilla {
+  clave: string;
+  categoria: string;
+  alimento_id: string;
+  alimento: string;
+  unidad: string;
+  /** Raciones (animales o grupos) del bloque en este turno, registradas o no. */
+  animales: number;
+  pendientes: number;
+  teoricoTexto: string;
+  sugerido: string;
+  teoricoValor: number;
+  bodegaTexto: string | null;
+  faltaEnBodega: boolean;
+  sinInventario: boolean;
+  /** Solo si no queda ninguna pendiente: el total registrado y su estado. */
+  registrado: { realTexto: string; estado: string } | null;
+}
+
 export interface Planilla {
   ok: boolean;
   error?: string;
   fecha: string;
-  turnos: Array<{ franja: Franja; etiqueta: string; filas: FilaPlanilla[] }>;
+  turnos: Array<{ franja: Franja; etiqueta: string; filas: FilaPlanilla[]; bloques: BloquePlanilla[] }>;
 }
 
 type RacionDePlanilla = RacionPlanilla & {
@@ -1256,6 +1286,7 @@ async function racionesParaPlanilla(fecha: string): Promise<RacionDePlanilla[]> 
       modo: r.modo,
       frecuencia: r.frecuencia,
       horario: r.horario,
+      franjas: r.franjas,
       alimento: r.alimento,
       existencia: r.alimento.existencia_base,
       animal_id: r.animal_id,
@@ -1297,11 +1328,19 @@ export async function cargarPlanilla(fecha: string): Promise<Planilla> {
 
   const turnos = TODAS_LAS_FRANJAS.map((franja) => {
     const filas: FilaPlanilla[] = [];
+    const enBloque = new Map<string, Array<{ r: (typeof raciones)[number]; teorico: number; reg: (typeof registros)[number] | undefined }>>();
     for (const r of raciones) {
       const teorico = teoricoEnFranja(r, franja);
       if (teorico === null) continue;
       if (r.suplemento && !suplementoAplicaEnTurno(r.creado_en, fecha, franja)) continue;
       const reg = registrados.get(claveRegistro({ ...r, alimento_id: r.alimento.id, franja, suplemento: r.suplemento }));
+      if (vaEnBloque(r)) {
+        // Grupos en 0 cabezas no entran al bloque: no comen y lo dejarían "parcial".
+        if (teorico <= 0) continue;
+        const clave = claveBloque(r.categoria, r.alimento.id);
+        enBloque.set(clave, [...(enBloque.get(clave) ?? []), { r, teorico, reg }]);
+        continue;
+      }
       filas.push({
         racion_id: r.id,
         destino_key: r.animal_id ?? `cat:${r.categoria_animal_id}`,
@@ -1318,7 +1357,7 @@ export async function cargarPlanilla(fecha: string): Promise<Planilla> {
           ? [etiquetaMotivoExtra(r.motivo_extra), r.ordenado_por ? `ordenó ${r.ordenado_por}` : null, r.vigente_hasta ? `hasta ${fechaAMD(r.vigente_hasta)}` : null].filter(Boolean).join(" · ")
           : null,
         unidad: unidadPlanilla(r.alimento).unidad,
-        bodegaTexto: r.existencia === null ? null : textoPlanilla(Math.max(0, r.existencia), r.alimento),
+        bodegaTexto: r.existencia === null ? null : textoCompra(Math.max(0, r.existencia), r.alimento),
         faltaEnBodega: r.existencia !== null && r.existencia > 0 && r.existencia < teorico,
         sinInventario: r.existencia !== null && r.existencia <= 0,
         registrado: reg
@@ -1327,8 +1366,38 @@ export async function cargarPlanilla(fecha: string): Promise<Planilla> {
       });
     }
     filas.sort((a, b) => a.destino.localeCompare(b.destino) || a.alimento.localeCompare(b.alimento));
-    return { franja, etiqueta: ETIQUETA_FRANJA[franja], filas };
-  }).filter((t) => t.filas.length > 0);
+
+    const bloques: BloquePlanilla[] = [...enBloque.entries()].map(([clave, items]) => {
+      const al = items[0].r.alimento;
+      const pend = items.filter((x) => !x.reg);
+      const teoricoPend = pend.reduce((t, x) => t + x.teorico, 0);
+      const existencia = items[0].r.existencia;
+      const sinInventario = existencia !== null && existencia <= 0;
+      return {
+        clave,
+        categoria: items[0].r.categoria,
+        alimento_id: al.id,
+        alimento: al.nombre,
+        unidad: unidadPlanilla(al).unidad,
+        animales: items.length,
+        pendientes: pend.length,
+        teoricoTexto: textoPlanilla(teoricoPend, al),
+        sugerido: sinInventario ? "0" : aValorPlanilla(teoricoPend, al),
+        teoricoValor: Math.round((teoricoPend / unidadPlanilla(al).base) * 100) / 100,
+        bodegaTexto: existencia === null ? null : textoCompra(Math.max(0, existencia), al),
+        faltaEnBodega: existencia !== null && existencia > 0 && existencia < teoricoPend,
+        sinInventario,
+        registrado: pend.length === 0
+          ? {
+              realTexto: textoPlanilla(items.reduce((t, x) => t + (x.reg?.cantidad_entregada ?? 0), 0), al),
+              estado: estadoDeBloque(items.map((x) => x.reg!.estado)),
+            }
+          : null,
+      };
+    }).sort((a, b) => a.categoria.localeCompare(b.categoria) || a.alimento.localeCompare(b.alimento));
+
+    return { franja, etiqueta: ETIQUETA_FRANJA[franja], filas, bloques };
+  }).filter((t) => t.filas.length > 0 || t.bloques.length > 0);
 
   return { ok: true, fecha, turnos };
 }
@@ -1339,6 +1408,8 @@ export async function guardarPlanilla(e: {
   franja: string;
   empleado_id?: string | null;
   filas: Array<{ racion_id: string; cantidad: string; nota?: string | null }>;
+  /** Un bloque por categoría + alimento (heno): lo real TOTAL, que el servidor reparte entre sus raciones. */
+  bloques?: Array<{ categoria: string; alimento_id: string; cantidad: string; nota?: string | null }>;
 }): Promise<Resultado> {
   const s = await granja();
   if (!s) return { ok: false, error: SIN_PERMISO_GRANJA };
@@ -1346,7 +1417,8 @@ export async function guardarPlanilla(e: {
   if (!franja) return { ok: false, error: "Turno inválido." };
   const hoy = fechaBogota();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(e.fecha) || e.fecha > hoy) return { ok: false, error: "Fecha inválida." };
-  if (e.filas.length === 0) return { ok: false, error: "Marca al menos una fila con el chulito." };
+  const bloquesIn = e.bloques ?? [];
+  if (e.filas.length === 0 && bloquesIn.length === 0) return { ok: false, error: "Marca al menos una fila con el chulito." };
 
   const raciones = new Map((await racionesParaPlanilla(e.fecha)).map((r) => [r.id, r]));
   const desde = new Date(`${e.fecha}T00:00:00-05:00`);
@@ -1363,10 +1435,16 @@ export async function guardarPlanilla(e: {
     if (teorico === null || (r.suplemento && !suplementoAplicaEnTurno(r.creado_en, e.fecha, franja))) {
       return { ok: false, error: `${r.destino} · ${r.alimento.nombre}: no le toca este turno.` };
     }
+    if (vaEnBloque(r)) return { ok: false, error: `${r.alimento.nombre} se registra por bloque, no animal por animal. Recarga la planilla.` };
     const resuelto = resolverReal(f.cantidad, teorico, r.alimento);
     if (!resuelto) return { ok: false, error: `${r.destino} · ${r.alimento.nombre}: la cantidad real no es un número.` };
     entregas.push({ r, real: resuelto.real, teorico, nota: texto(f.nota) });
   }
+  for (const b of bloquesIn) {
+    const n = parseCantidad(b.cantidad);
+    if (!b.categoria || !b.alimento_id || n === null || n < 0) return { ok: false, error: "Escriba la cantidad real del bloque (0 si no se dio nada)." };
+  }
+  if (new Set(bloquesIn.map((b) => claveBloque(b.categoria, b.alimento_id))).size !== bloquesIn.length) return { ok: false, error: "Un bloque viene repetido." };
 
   const negativos = new Set<string>();
   const error = await prisma.$transaction(async (tx) => {
@@ -1375,7 +1453,7 @@ export async function guardarPlanilla(e: {
 
     // Lo ya registrado (con el candado puesto) se cruza por destino + alimento + turno + tipo.
     const previos = await tx.registroAlimentacion.findMany({
-      where: { anulado: false, franja, alimento_id: { in: entregas.map((x) => x.r.alimento.id) }, fecha: { gte: desde, lte: hasta } },
+      where: { anulado: false, franja, alimento_id: { in: [...entregas.map((x) => x.r.alimento.id), ...bloquesIn.map((b) => b.alimento_id)] }, fecha: { gte: desde, lte: hasta } },
       select: { animal_id: true, categoria_animal_id: true, alimento_id: true, racion: { select: { tipo: true } } },
     });
     const claves = new Set(previos.map((x) => claveRegistro({ ...x, franja, suplemento: x.racion?.tipo === "suplemento" })));
@@ -1383,6 +1461,23 @@ export async function guardarPlanilla(e: {
       if (claves.has(claveRegistro({ ...r, alimento_id: r.alimento.id, franja, suplemento: r.suplemento }))) {
         return `${r.destino} · ${r.alimento.nombre} ya está registrado en este turno. Recarga la planilla.`;
       }
+    }
+
+    // Bloques (heno): las raciones PENDIENTES de la categoría en este turno; lo real total se
+    // reparte en proporción a su teórico, en enteros, con el residuo a la última.
+    for (const b of bloquesIn) {
+      const pend = [...raciones.values()]
+        .filter((r) => r.categoria === b.categoria && r.alimento.id === b.alimento_id && vaEnBloque(r) && (teoricoEnFranja(r, franja) ?? 0) > 0)
+        .filter((r) => !claves.has(claveRegistro({ ...r, alimento_id: r.alimento.id, franja, suplemento: false })))
+        .sort((x, y) => x.destino.localeCompare(y.destino, "es", { numeric: true }) || x.id.localeCompare(y.id));
+      if (pend.length === 0) return `${b.categoria} · ya está registrado en este turno. Recarga la planilla.`;
+      const al = pend[0].alimento;
+      const teoricos = pend.map((r) => teoricoEnFranja(r, franja)!);
+      const totalTeorico = teoricos.reduce((t, x) => t + x, 0);
+      const resuelto = resolverReal(b.cantidad, totalTeorico, al);
+      if (!resuelto) return `${al.nombre} · ${b.categoria}: la cantidad real no es un número.`;
+      const partes = repartirProporcional(resuelto.real, teoricos);
+      pend.forEach((r, i) => entregas.push({ r, real: partes[i], teorico: teoricos[i], nota: texto(b.nota) }));
     }
 
     for (const { r, real, teorico, nota } of entregas) {
@@ -1421,7 +1516,10 @@ export async function guardarPlanilla(e: {
 
   await registrarAuditoria({
     usuario_id: s.id, entidad: "alimentacion", entidad_id: `${e.fecha} ${franja}`, accion: "planilla",
-    datos_despues: { filas: entregas.map((x) => ({ racion_id: x.r.id, real: x.real, teorico: x.teorico })) },
+    datos_despues: {
+      filas: entregas.map((x) => ({ racion_id: x.r.id, real: x.real, teorico: x.teorico })),
+      bloques: bloquesIn.map((b) => ({ categoria: b.categoria, alimento_id: b.alimento_id, cantidad: b.cantidad })),
+    },
   });
   revalidatePath(RUTA);
   return {
@@ -1491,7 +1589,7 @@ export async function registrarFueraDeDieta(e: {
 
   const cantidad = parseCantidad(e.cantidad);
   if (cantidad === null || cantidad <= 0) return { ok: false, error: "La cantidad debe ser mayor a 0." };
-  const unidad = e.unidad?.trim() || alimento.unidad_medida;
+  const unidad = unidadConsumo(alimento).unidad;
   const ordenado = texto(e.ordenado_por);
   const nota = texto(e.nota);
 

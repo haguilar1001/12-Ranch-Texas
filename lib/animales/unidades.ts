@@ -9,6 +9,8 @@ export interface AlimentoUnidad {
   equivalencia_g: number | null;
   /** COP por unidad de compra. */
   costo_unitario?: number | null;
+  /** true = se consume en su unidad de compra (heno por paca); false/ausente = en gramos. */
+  consumo_en_unidad_compra?: boolean;
 }
 
 /** Unidades universales → cuántas unidades base vale cada una. */
@@ -110,4 +112,75 @@ export function formatearBase(cantidadBase: number, alimento: AlimentoUnidad): s
     return `${legible} (${unidades.toLocaleString("es-CO", { maximumFractionDigits: 2 })} ${alimento.unidad_medida}${unidades === 1 ? "" : "s"})`;
   }
   return legible;
+}
+
+
+// ---------------------------------------------------------------------------------------------
+// Unidad de COMPRA vs unidad de CONSUMO (regla del negocio):
+//   · Se COMPRA en su unidad (bulto, saco, libra, paca…) y los INVENTARIOS (existencia, consumo
+//     por día, autonomía, kardex, reportes) se muestran en esa unidad, con hasta 2 decimales.
+//   · Se CONSUME en gramos (ml si es líquido, und si es indivisible), salvo los alimentos marcados
+//     `consumo_en_unidad_compra` (el heno), que se consumen en su unidad de compra (paca).
+// Dietas y planilla se muestran y se escriben en la unidad de CONSUMO.
+// ---------------------------------------------------------------------------------------------
+
+const LIQUIDOS = ["l", "lt", "litro", "litros", "ml", "mililitro", "mililitros"];
+const INDIVISIBLES = ["unidad", "unidades", "und", "u"];
+
+/** Unidad base en que se guardan las cantidades: g, ml o und. */
+export function unidadBase(alimento: AlimentoUnidad): "g" | "ml" | "und" {
+  const u = normalizarUnidad(alimento.unidad_medida);
+  if (LIQUIDOS.includes(u)) return "ml";
+  if (INDIVISIBLES.includes(u)) return "und";
+  return "g";
+}
+
+/**
+ * Unidad en que se CONSUME el alimento: `base` es cuántas unidades base (g/ml/und) vale 1 de
+ * esa unidad y `decimales` cuántos se muestran. Gramos (base 1, 0 decimales) para todos menos
+ * los que se consumen en su unidad de compra (paca: base = equivalencia_g, 2 decimales).
+ */
+export function unidadConsumo(alimento: AlimentoUnidad): { unidad: string; base: number; decimales: number } {
+  if (alimento.consumo_en_unidad_compra && alimento.equivalencia_g && alimento.equivalencia_g > 0) {
+    return { unidad: normalizarUnidad(alimento.unidad_medida), base: alimento.equivalencia_g, decimales: 2 };
+  }
+  return { unidad: unidadBase(alimento), base: 1, decimales: 0 };
+}
+
+const SIN_PLURAL = ["g", "kg", "ml", "l", "lt", "und", "lb"];
+
+/** "paca" → "pacas" (si n ≠ 1); gramos, kg, ml y und no cambian. */
+export function pluralizarUnidad(unidad: string, n: number): string {
+  const u = unidad.trim();
+  if (Math.abs(n) === 1 || SIN_PLURAL.includes(normalizarUnidad(u))) return u;
+  if (/[aeiou]$/i.test(u)) return `${u}s`;
+  return /z$/i.test(u) ? `${u.slice(0, -1)}ces` : `${u}es`;
+}
+
+const num = (n: number, decimales: number) =>
+  // `|| 0` evita "-0" cuando algo redondea a cero.
+  ((Math.round(n * 10 ** decimales) / 10 ** decimales) || 0).toLocaleString("es-CO", { minimumFractionDigits: 0, maximumFractionDigits: decimales });
+
+/** Cantidad en unidad base → su texto en unidad de CONSUMO: "3.000 g", "0,33 paca", "1 paca". */
+export function textoConsumo(base: number, alimento: AlimentoUnidad): string {
+  const { unidad, base: factor, decimales } = unidadConsumo(alimento);
+  const n = Math.round((base / factor) * 10 ** decimales) / 10 ** decimales;
+  return `${num(n, decimales)} ${pluralizarUnidad(unidad, n)}`;
+}
+
+/** Cantidad en unidad base → su texto en unidad de COMPRA, hasta 2 decimales: "0,97 bultos", "-0,42 bultos". */
+export function textoCompra(base: number, alimento: AlimentoUnidad): string {
+  const porUnidad = baseporUnidadCompra(alimento);
+  if (porUnidad === null || porUnidad === 0) return textoPeso(base, alimento);
+  const n = Math.round((base / porUnidad) * 100) / 100;
+  return `${num(n, 2)} ${pluralizarUnidad(alimento.unidad_medida, n)}`;
+}
+
+/** Cantidad en unidad base como peso/volumen, dato pequeño secundario: "40 kg", "800 g", "1,5 L". */
+export function textoPeso(base: number, alimento: AlimentoUnidad): string {
+  const u = unidadBase(alimento);
+  if (u === "und") return `${num(base, 0)} und`;
+  const grande = u === "ml" ? "L" : "kg";
+  const chico = u === "ml" ? "ml" : "g";
+  return Math.abs(base) >= 1000 ? `${num(base / 1000, 2)} ${grande}` : `${num(base, 0)} ${chico}`;
 }

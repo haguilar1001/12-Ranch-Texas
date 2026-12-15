@@ -3,13 +3,13 @@ import { racionVigenteEn, filtroVigencia, diaComoFecha, sumarDias, mananaBogota,
 import { agruparPlanilla, filtrarDestinos, categoriasDelCuadro, type FilaCuadro } from "../lib/animales/planilla-cuadro";
 import {
   cierreDeRacion, planearCambioCelda, valorPorCabezaDia, cantidadParaGuardar, parseNumero, totalColumnaBase,
-  esRecintoExterno, unidadMasUsada, OBS_REEMPLAZADA, type CambioCelda,
+  esRecintoExterno, unidadInicialColumna, OBS_REEMPLAZADA, type CambioCelda,
 } from "../lib/animales/dietas";
 import { errorFechaFinSuplemento, esMotivoExtra } from "../lib/animales/fuera-dieta";
 import type { AlimentoUnidad } from "../lib/animales/unidades";
 import { resolverReal, claveRegistro, teoricoEnFranja, aValorPlanilla, estadoEntrega, type RacionPlanilla } from "../lib/animales/planilla";
 
-const PACA: AlimentoUnidad = { unidad_medida: "paca", equivalencia_g: 20_000, costo_unitario: 30_000 };
+const PACA: AlimentoUnidad = { unidad_medida: "paca", equivalencia_g: 20_000, costo_unitario: 30_000, consumo_en_unidad_compra: true };
 const KG: AlimentoUnidad = { unidad_medida: "kg", equivalencia_g: 1_000, costo_unitario: 5_000 };
 const BULTO: AlimentoUnidad = { unidad_medida: "bulto", equivalencia_g: 40_000, costo_unitario: 110_000 };
 
@@ -114,7 +114,9 @@ describe("cuadro de dietas: conversiones", () => {
     expect(valorPorCabezaDia({ cantidad: 500, unidad: "g", modo: "individual", frecuencia: "diaria" }, 1, KG, "kg")).toBe(0.5);
   });
   it("decimales se guardan como gramos enteros", () => {
-    expect(cantidadParaGuardar(3, "kg", KG)).toEqual({ cantidad: 3, unidad: "kg" });
+    expect(cantidadParaGuardar(3, "kg", KG)).toEqual({ cantidad: 3000, unidad: "g" });
+    expect(cantidadParaGuardar(1, "paca", PACA)).toEqual({ cantidad: 20_000, unidad: "g" }); // siempre en g, diaria
+    expect(cantidadParaGuardar(3000, "g", BULTO)).toEqual({ cantidad: 3000, unidad: "g" });
     expect(cantidadParaGuardar(0.5, "kg", KG)).toEqual({ cantidad: 500, unidad: "g" });
     expect(cantidadParaGuardar(0.5, "paca", PACA)).toEqual({ cantidad: 10_000, unidad: "g" });
     expect(cantidadParaGuardar(0, "kg", KG)).toBeNull();
@@ -125,10 +127,10 @@ describe("cuadro de dietas: conversiones", () => {
     expect(esRecintoExterno("establo")).toBe(false);
     expect(esRecintoExterno(null)).toBe(false);
   });
-  it("la unidad de la columna es la más usada", () => {
-    expect(unidadMasUsada(["g", "g", "kg"], KG)).toBe("g");
-    expect(unidadMasUsada([], PACA)).toBe("paca");
-    expect(unidadMasUsada([], BULTO)).toBe("kg");
+  it("la unidad de la columna sale de la regla: g, o paca para el heno", () => {
+    expect(unidadInicialColumna(KG)).toBe("g");
+    expect(unidadInicialColumna(BULTO)).toBe("g");
+    expect(unidadInicialColumna(PACA)).toBe("paca");
   });
   it("el total del pie sale del consumo diario × cabezas", () => {
     // 3 caballos con 2, 2 y 1 paca + un grupo de 14 minis con 0,5 por cabeza = 12 pacas
@@ -148,7 +150,7 @@ describe("cuadro de dietas: cerrar y crear raciones", () => {
   it("cambio hacia mañana: la vieja se cierra con vigente_hasta y NO se apaga; se crea la nueva", () => {
     const p = planearCambioCelda({ ...base, existentes: [vieja], valorActual: 2, valorNuevo: "3" }) as CambioCelda;
     expect(p.cerrar).toEqual([{ id: "r1", vigente_hasta: "2026-12-14" }]);
-    expect(p.crear).toEqual({ cantidad: 3, unidad: "paca", horario: null, observaciones: "OBS" });
+    expect(p.crear).toEqual({ cantidad: 60_000, unidad: "g", horario: null, observaciones: "OBS" });
   });
   it("cambio que rige desde hoy: la vieja termina ayer, sin tocar `activo`", () => {
     const p = planearCambioCelda({ ...base, desde: "2026-12-14", existentes: [vieja], valorActual: 2, valorNuevo: "3" }) as CambioCelda;
@@ -191,7 +193,7 @@ describe("cuadro de dietas: cerrar y crear raciones", () => {
   it("duplicados de la misma celda se cierran todos y queda una sola ración", () => {
     const p = planearCambioCelda({ ...base, existentes: [vieja, { ...vieja, id: "r2" }], valorActual: 4, valorNuevo: "4" }) as CambioCelda;
     expect(p.cerrar.map((c) => c.id)).toEqual(["r1", "r2"]);
-    expect(p.crear?.cantidad).toBe(4);
+    expect(p.crear?.cantidad).toBe(80_000);
   });
   it("el consumo libre conserva la marca; una celda nueva libre la lleva", () => {
     const libre = planearCambioCelda({ ...base, alimento: KG, unidadColumna: "g", consumoLibre: true, existentes: [{ ...vieja, horario: "CONSUMO LIBRE" }], valorActual: 30, valorNuevo: "40" }) as CambioCelda;
@@ -233,7 +235,7 @@ describe("planilla: redondeo y cruce de lo registrado", () => {
     expect(res).toEqual({ real: 6667, estado: "realizada" });
   });
   it("1 kg/día de alfalfa a un equino: aceptar lo sugerido es 'realizada' con 333 g exactos", () => {
-    const r = equinos(KG, 1, "kg");
+    const r = equinos(KG, 1000, "g");
     const teorico = teoricoEnFranja(r, "12:00")!;
     expect(teorico).toBe(333);
     expect(resolverReal(aValorPlanilla(teorico, KG), teorico, KG)).toEqual({ real: 333, estado: "realizada" });

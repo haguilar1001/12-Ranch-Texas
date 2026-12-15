@@ -6,7 +6,7 @@ import { prisma } from "@/lib/db";
 import { consumoBaseDiario, costoMensual } from "@/lib/animales/racion";
 import { filtroVigencia } from "@/lib/animales/vigencia";
 import { fechaBogota } from "@/lib/tiempo";
-import { baseporUnidadCompra, costoCOP } from "@/lib/animales/unidades";
+import { aBase, baseporUnidadCompra, costoCOP, textoCompra, textoConsumo, textoPeso } from "@/lib/animales/unidades";
 import { resumirPorTipo, ETIQUETA_ANIMAL, ETIQUETA_EQUIPO, type TipoMovAnimal, type TipoMovEquipo } from "@/lib/inventario/kardex";
 
 export interface Novedad { tipo: string; movimientos: number; cantidad: number; valor: number }
@@ -101,6 +101,10 @@ export async function reporteAlimentos(diasCompra: number) {
       costoUnitario: a.costo_unitario,
       existencia,
       existenciaUnidades: porUnidad > 0 ? existencia / porUnidad : null,
+      existenciaTexto: textoCompra(existencia, a),
+      existenciaPeso: textoPeso(existencia, a),
+      consumoDiaTexto: consumoDia > 0 ? textoCompra(consumoDia, a) : null,
+      consumoDiaPeso: consumoDia > 0 ? textoPeso(consumoDia, a) : null,
       valor: existencia > 0 ? costoCOP(existencia, a) ?? 0 : 0,
       consumoDia,
       consumoDiaUnidades: porUnidad > 0 ? consumoDia / porUnidad : null,
@@ -128,6 +132,8 @@ export async function reporteDietas() {
       alimento: x.r.alimento.nombre,
       cantidad: x.r.cantidad,
       unidad: x.r.unidad,
+      racionTexto: textoConsumo(aBase(x.r.cantidad, x.r.unidad, x.r.alimento) ?? x.r.cantidad, x.r.alimento),
+      totalDiaTexto: textoConsumo(x.diarioBase, x.r.alimento),
       modo: x.r.modo === "individual" ? "por animal" : "al lote",
       frecuencia: x.r.frecuencia,
       consumoLibre: (x.r.horario ?? "").trim().toUpperCase() === "CONSUMO LIBRE",

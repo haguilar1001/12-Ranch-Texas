@@ -8,7 +8,7 @@
 // Una dieta NUNCA se sobrescribe ni se borra: se cierra con `vigente_hasta` y se crea otra
 // con `vigente_desde`. Así los kardex, la bitácora y los reportes viejos siguen cuadrando.
 
-import { aBase, factorBase, normalizarUnidad, type AlimentoUnidad } from "./unidades";
+import { aBase, factorBase, unidadBase, unidadConsumo, type AlimentoUnidad } from "./unidades";
 import { consumoBaseDiario, type RacionCalculo } from "./racion";
 import { esConsumoLibre } from "./auto-alimentacion";
 import { sumarDias } from "./vigencia";
@@ -42,28 +42,17 @@ export function textoCelda(n: number | null): string {
   return n === null ? "" : n.toLocaleString("es-CO", { maximumFractionDigits: 3, useGrouping: false });
 }
 
-/** Unidades en las que se puede capturar una columna de este alimento (solo las convertibles). */
-export function unidadesDeColumna(alimento: AlimentoUnidad): string[] {
-  const candidatas = [normalizarUnidad(alimento.unidad_medida), "kg", "g", "litro", "ml", "unidad"];
-  return [...new Set(candidatas)].filter((u) => factorBase(u, alimento) !== null);
-}
-
-/** Unidad por defecto de una columna nueva: la de compra si es paca, litro o unidad; si no, kg. */
+/**
+ * La unidad de una columna del cuadro sale de la regla del negocio y no se elige:
+ * gramos (ml, und) para casi todos y la unidad de compra (paca) para el heno.
+ */
 export function unidadInicialColumna(alimento: AlimentoUnidad): string {
-  const u = normalizarUnidad(alimento.unidad_medida);
-  if (u === "paca" && alimento.equivalencia_g) return "paca";
-  if (["l", "lt", "litro", "litros"].includes(u)) return "litro";
-  if (["ml"].includes(u)) return "ml";
-  if (["unidad", "unidades", "und", "u"].includes(u)) return "unidad";
-  return "kg";
+  return unidadConsumo(alimento).unidad;
 }
 
-/** La unidad que más usan las raciones existentes de un alimento (para la columna). */
-export function unidadMasUsada(unidades: string[], alimento: AlimentoUnidad): string {
-  const cuenta = new Map<string, number>();
-  for (const u of unidades) cuenta.set(u, (cuenta.get(u) ?? 0) + 1);
-  const mejor = [...cuenta.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
-  return mejor && factorBase(mejor, alimento) !== null ? mejor : unidadInicialColumna(alimento);
+/** Decimales con que se muestra y se captura la cantidad de una columna (g: 0; paca: 2). */
+export function decimalesColumna(alimento: AlimentoUnidad): number {
+  return unidadConsumo(alimento).decimales;
 }
 
 /**
@@ -83,18 +72,19 @@ export function valorPorCabezaDia(
   return Math.round((total / cabezas / f) * 1000) / 1000;
 }
 
-/** El valor de la celda a un entero y su unidad, como se guarda en `Racion`: 0,5 paca → 10000 g. */
+/**
+ * El valor de la celda como se guarda en `Racion`: SIEMPRE en unidad base (g, ml o und) y como
+ * entero, p. ej. 0,5 paca de 15 kg → 7500 g. La ración queda diaria.
+ */
 export function cantidadParaGuardar(
   valor: number,
   unidadColumna: string,
   alimento: AlimentoUnidad,
 ): { cantidad: number; unidad: string } | null {
   if (!(valor > 0)) return null;
-  if (Number.isInteger(valor)) return { cantidad: valor, unidad: unidadColumna };
   const base = aBase(valor, unidadColumna, alimento);
   if (base === null || base <= 0) return null;
-  const liquido = ["l", "lt", "litro", "litros", "ml"].includes(normalizarUnidad(alimento.unidad_medida));
-  return { cantidad: base, unidad: liquido ? "ml" : "g" };
+  return { cantidad: base, unidad: unidadBase(alimento) };
 }
 
 export const OBS_REEMPLAZADA = "Reemplazada antes de entrar en vigencia";

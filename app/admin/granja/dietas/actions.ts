@@ -11,8 +11,9 @@ import { obtenerSesion, tieneRol } from "@/lib/auth/sesion";
 import { registrarAuditoria } from "@/lib/audit";
 import { fechaBogota } from "@/lib/tiempo";
 import { diaComoFecha, filtroVigencia } from "@/lib/animales/vigencia";
-import { parseNumero, esRecintoExterno, planearCambioCelda, unidadMasUsada, valorPorCabezaDia, type CambioCelda } from "@/lib/animales/dietas";
-import { aBase, factorBase } from "@/lib/animales/unidades";
+import { parseNumero, esRecintoExterno, planearCambioCelda, valorPorCabezaDia, type CambioCelda } from "@/lib/animales/dietas";
+import { aBase, factorBase, unidadConsumo } from "@/lib/animales/unidades";
+import { franjasValidas } from "@/lib/animales/auto-alimentacion";
 
 interface Resultado { ok: boolean; error?: string; aviso?: string }
 
@@ -23,9 +24,14 @@ export interface CeldaCambiada {
   valor: string;
   unidad: string;
   consumo_libre: boolean;
+  /** Turnos de la columna: las raciones NUEVAS de esta celda los heredan. */
+  franjas?: string[];
 }
 
-export async function guardarDietas(e: { categoria_id: string; desde: string; celdas: CeldaCambiada[] }): Promise<Resultado> {
+/** Cambiar solo los turnos de una columna (alimento) en TODAS sus raciones de dieta de la categoría. */
+export interface TurnosColumna { alimento_id: string; franjas: string[] }
+
+export async function guardarDietas(e: { categoria_id: string; desde: string; celdas: CeldaCambiada[]; turnos?: TurnosColumna[] }): Promise<Resultado> {
   const s = await obtenerSesion();
   // Cambiar una dieta es cambiar un maestro: igual que crearRacion, solo supervisor.
   if (!s || !tieneRol(s.rol, "supervisor")) return { ok: false, error: "Necesitas rol de supervisor para cambiar las dietas." };
@@ -33,7 +39,8 @@ export async function guardarDietas(e: { categoria_id: string; desde: string; ce
   const hoy = fechaBogota();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(e.desde)) return { ok: false, error: "Indica desde qué fecha rige la dieta." };
   if (e.desde < hoy) return { ok: false, error: "La dieta nueva no puede regir desde un día pasado." };
-  if (e.celdas.length === 0) return { ok: false, error: "No hay cambios para guardar." };
+  const turnos = e.turnos ?? [];
+  if (e.celdas.length === 0 && turnos.length === 0) return { ok: false, error: "No hay cambios para guardar." };
 
   const animales = await prisma.animal.findMany({
     where: { activo: true, categoria_id: e.categoria_id, estado: { notIn: ["fallecido", "trasladado"] } },
@@ -41,7 +48,7 @@ export async function guardarDietas(e: { categoria_id: string; desde: string; ce
   });
   const permitidos = new Map(animales.filter((a) => !esRecintoExterno(a.recinto?.tipo)).map((a) => [a.id, a]));
 
-  const alimentoIds = [...new Set(e.celdas.map((c) => c.alimento_id))];
+  const alimentoIds = [...new Set([...e.celdas, ...turnos].map((c) => c.alimento_id))];
   const alimentos = new Map((await prisma.alimento.findMany({ where: { id: { in: alimentoIds }, activo: true } })).map((a) => [a.id, a]));
 
   const dueños = { tipo: "dieta" as const, animal_id: { in: [...permitidos.keys()] }, alimento_id: { in: alimentoIds } };
@@ -59,7 +66,7 @@ export async function guardarDietas(e: { categoria_id: string; desde: string; ce
   });
 
   const cerrar: Array<{ id: string; vigente_hasta: string; observaciones?: string }> = [];
-  const crear: Array<{ animal_id: string; alimento_id: string; nuevo: NonNullable<CambioCelda["crear"]> }> = [];
+  const crear: Array<{ animal_id: string; alimento_id: string; franjas: string[]; nuevo: NonNullable<CambioCelda["crear"]> }> = [];
 
   for (const c of e.celdas) {
     const animal = permitidos.get(c.animal_id);
@@ -72,10 +79,9 @@ export async function guardarDietas(e: { categoria_id: string; desde: string; ce
       if (n === null || n < 0) return { ok: false, error: `${animal?.nombre ?? ""} · ${alimento.nombre}: "${c.valor}" no es una cantidad válida.` };
       if (n > 0 && (aBase(n, c.unidad, alimento) ?? 0) <= 0) return { ok: false, error: `${alimento.nombre}: ${c.valor} ${c.unidad} es menos de 1 g; escriba una cantidad mayor.` };
     }
-    // Una columna que ya tiene raciones conserva su unidad: cambiarla reinterpretaría las demás filas.
-    const unidadesPrevias = existentes.filter((r) => r.alimento_id === c.alimento_id).map((r) => r.unidad);
-    if (alimento && unidadesPrevias.length > 0 && c.unidad !== unidadMasUsada(unidadesPrevias, alimento)) {
-      return { ok: false, error: `${alimento.nombre}: la columna ya tiene raciones en ${unidadMasUsada(unidadesPrevias, alimento)}; su unidad no se puede cambiar.` };
+    // La unidad de la columna la fija la regla del negocio (g, o paca para el heno): no se elige.
+    if (alimento && c.unidad !== unidadConsumo(alimento).unidad) {
+      return { ok: false, error: `${alimento.nombre}: se captura en ${unidadConsumo(alimento).unidad}, no en "${c.unidad}".` };
     }
     if (!animal) return { ok: false, error: "Una de las filas ya no está en este cuadro. Recarga la página." };
     if (!alimento) return { ok: false, error: "Uno de los alimentos ya no está activo. Recarga la página." };
@@ -101,12 +107,27 @@ export async function guardarDietas(e: { categoria_id: string; desde: string; ce
     if (plan === null) continue;
     if ("error" in plan) return { ok: false, error: `${animal.nombre} · ${alimento.nombre}: ${plan.error}` };
     cerrar.push(...plan.cerrar);
-    if (plan.crear) crear.push({ animal_id: c.animal_id, alimento_id: c.alimento_id, nuevo: plan.crear });
+    if (plan.crear) crear.push({ animal_id: c.animal_id, alimento_id: c.alimento_id, franjas: franjasValidas(c.franjas), nuevo: plan.crear });
   }
 
-  if (cerrar.length === 0 && crear.length === 0) return { ok: false, error: "No hay cambios para guardar." };
+  // Solo turnos: se actualizan en el lugar (no cambia la cantidad, no necesita vigencia).
+  const paraTurnos = turnos.length === 0 ? [] : await prisma.racion.findMany({
+    where: {
+      activo: true, tipo: "dieta", animal_id: { in: [...permitidos.keys()] }, alimento_id: { in: turnos.map((t) => t.alimento_id) },
+      OR: [{ vigente_hasta: null }, { vigente_hasta: { gte: diaComoFecha(hoy) } }],
+    },
+    select: { id: true, alimento_id: true, franjas: true },
+  });
+  for (const t of turnos) if (!alimentos.has(t.alimento_id)) return { ok: false, error: "Uno de los alimentos ya no está activo. Recarga la página." };
+  const turnosDe = new Map(turnos.map((t) => [t.alimento_id, franjasValidas(t.franjas)]));
+  const cambiosTurnos = paraTurnos.filter((r) => (turnosDe.get(r.alimento_id) ?? []).join() !== r.franjas.join());
+
+  if (cerrar.length === 0 && crear.length === 0 && cambiosTurnos.length === 0) return { ok: false, error: "No hay cambios para guardar." };
 
   await prisma.$transaction(async (tx) => {
+    for (const r of cambiosTurnos) {
+      await tx.racion.update({ where: { id: r.id }, data: { franjas: turnosDe.get(r.alimento_id)!, actualizado_por: s.id } });
+    }
     for (const x of cerrar) {
       await tx.racion.update({
         where: { id: x.id },
@@ -126,6 +147,7 @@ export async function guardarDietas(e: { categoria_id: string; desde: string; ce
           horario: x.nuevo.horario,
           observaciones: x.nuevo.observaciones,
           tipo: "dieta",
+          franjas: x.franjas,
           vigente_desde: diaComoFecha(e.desde),
           creado_por: s.id,
         },
@@ -136,14 +158,19 @@ export async function guardarDietas(e: { categoria_id: string; desde: string; ce
   await registrarAuditoria({
     usuario_id: s.id, entidad: "racion", entidad_id: `dietas ${e.categoria_id}`, accion: "cuadro_dietas",
     datos_antes: {
+      turnos: cambiosTurnos.map((r) => ({ id: r.id, alimento_id: r.alimento_id, franjas: r.franjas })),
       cerradas: cerrar.map((x) => {
         const r = porId.get(x.id)!;
         return { id: x.id, animal_id: r.animal_id, alimento_id: r.alimento_id, cantidad: r.cantidad, unidad: r.unidad, modo: r.modo, frecuencia: r.frecuencia, vigente_hasta_nuevo: x.vigente_hasta };
       }),
     },
-    datos_despues: { desde: e.desde, creadas: crear.map((x) => ({ animal_id: x.animal_id, alimento_id: x.alimento_id, cantidad: x.nuevo.cantidad, unidad: x.nuevo.unidad })) },
+    datos_despues: {
+      desde: e.desde,
+      turnos: cambiosTurnos.map((r) => ({ id: r.id, alimento_id: r.alimento_id, franjas: turnosDe.get(r.alimento_id) })),
+      creadas: crear.map((x) => ({ animal_id: x.animal_id, alimento_id: x.alimento_id, franjas: x.franjas, cantidad: x.nuevo.cantidad, unidad: x.nuevo.unidad })),
+    },
   });
   revalidatePath("/admin/granja/dietas");
   revalidatePath("/admin/animales");
-  return { ok: true, aviso: `${crear.length} ración(es) nuevas desde ${e.desde}; ${cerrar.length} cerrada(s).` };
+  return { ok: true, aviso: `${crear.length} ración(es) nuevas desde ${e.desde}; ${cerrar.length} cerrada(s)${cambiosTurnos.length ? `; turnos cambiados en ${cambiosTurnos.length} ración(es)` : ""}.` };
 }

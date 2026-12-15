@@ -9,10 +9,10 @@
 
 import { prisma } from "@/lib/db";
 import { registrarAuditoria } from "@/lib/audit";
-import { costoCOP, formatearBase } from "./unidades";
+import { costoCOP, textoConsumo } from "./unidades";
 import { cantidadPorEntrega } from "./racion";
 import { registrarEntregaConKardex } from "./alimentacion";
-import { franjasDeCategoria, esConsumoLibre, cantidadPorFranja, type Franja } from "./auto-alimentacion";
+import { franjasEfectivas, esConsumoLibre, cantidadPorFranja, type Franja } from "./auto-alimentacion";
 import { inicioDelDiaOperativo, finDelDiaOperativo, fechaBogota } from "@/lib/tiempo";
 import { filtroVigencia } from "./vigencia";
 
@@ -56,7 +56,7 @@ export async function ejecutarAlimentacionAutomatica(franja: Franja, ahora: Date
       continue;
     }
 
-    const franjas = franjasDeCategoria(nombreCategoria);
+    const franjas = franjasEfectivas(nombreCategoria, r.franjas);
     if (!franjas.includes(franja)) {
       resultado.omitidos.push({ racion_id: r.id, nombre, motivo: `Esta franja no le toca (le tocan ${franjas.join(", ")}).` });
       continue;
@@ -116,7 +116,7 @@ export async function ejecutarAlimentacionAutomatica(franja: Franja, ahora: Date
       datos_despues: { racion_id: r.id, animal_id: r.animal_id, categoria_id: r.categoria_animal_id, franja, cantidad },
     });
 
-    resultado.registrados.push({ racion_id: r.id, nombre, entregado: `${formatearBase(cantidad, r.alimento)} de ${r.alimento.nombre}` });
+    resultado.registrados.push({ racion_id: r.id, nombre, entregado: `${textoConsumo(cantidad, r.alimento)} de ${r.alimento.nombre}` });
   }
 
   return resultado;

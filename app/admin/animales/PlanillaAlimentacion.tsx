@@ -6,9 +6,10 @@
 // Pensada para el celular en la pesebrera: la primera columna queda fija al desplazarse.
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { cargarPlanilla, guardarPlanilla, type FilaPlanilla, type Planilla } from "./actions";
+import { cargarPlanilla, guardarPlanilla, type BloquePlanilla, type FilaPlanilla, type Planilla } from "./actions";
 import { agruparPlanilla, categoriasDelCuadro, filtrarDestinos, redondear2 } from "@/lib/animales/planilla-cuadro";
 import { parseNumero } from "@/lib/animales/dietas";
+import { pluralizarUnidad } from "@/lib/animales/unidades";
 import FueraDeDieta from "./FueraDeDieta";
 
 const input = "rounded-lg border border-ranch-marron/30 px-3 py-2 text-sm";
@@ -17,7 +18,7 @@ const botonSec = "rounded-lg border border-ranch-marron/30 px-3 py-1.5 text-xs f
 const card = "rounded-2xl border-2 border-ranch-marron/15 bg-white";
 const th = "px-1.5 py-1 text-[11px] uppercase text-ranch-marron/60 align-bottom";
 
-const nombreUnidad = (u: string, n: number) => (u === "paca" ? (n === 1 ? "paca" : "pacas") : u);
+const nombreUnidad = pluralizarUnidad;
 const numero = (n: number) => n.toLocaleString("es-CO", { maximumFractionDigits: 2 });
 
 export default function PlanillaAlimentacion({
@@ -30,7 +31,7 @@ export default function PlanillaAlimentacion({
   /** Cambia cuando algo se anula en la bitácora, para recargar. */
   version: number;
   animales: { id: string; nombre: string; categoria: string; cantidad: number }[];
-  alimentos: { id: string; nombre: string; unidad_medida: string; equivalencia_g: number | null; costo_unitario: number | null; activo: boolean }[];
+  alimentos: { id: string; nombre: string; unidad_medida: string; equivalencia_g: number | null; costo_unitario: number | null; activo: boolean; consumo_en_unidad_compra: boolean }[];
   /** Solo un supervisor crea suplementos de varios días o los termina. */
   esSupervisor: boolean;
 }) {
@@ -42,6 +43,10 @@ export default function PlanillaAlimentacion({
   const [valores, setValores] = useState<Record<string, string>>({});
   const [marcadas, setMarcadas] = useState<Record<string, boolean>>({});
   const [notas, setNotas] = useState<Record<string, string>>({});
+  // Bloques (heno): lo real TOTAL, si está marcado y su nota, por turno y bloque.
+  const [valoresB, setValoresB] = useState<Record<string, string>>({});
+  const [marcadasB, setMarcadasB] = useState<Record<string, boolean>>({});
+  const [notasB, setNotasB] = useState<Record<string, string>>({});
   const [empleado, setEmpleado] = useState("");
   const [categoria, setCategoria] = useState("");
   const [busca, setBusca] = useState("");
@@ -55,8 +60,15 @@ export default function PlanillaAlimentacion({
     setPlanilla(p);
     // Lo real arranca igual a lo teórico: si se dio lo que tocaba, basta el chulito.
     const nuevos: Record<string, string> = {};
-    for (const t of p.turnos) for (const x of t.filas) nuevos[`${t.franja}|${x.racion_id}`] = x.sugerido;
+    const nuevosB: Record<string, string> = {};
+    for (const t of p.turnos) {
+      for (const x of t.filas) nuevos[`${t.franja}|${x.racion_id}`] = x.sugerido;
+      for (const b of t.bloques) nuevosB[`${t.franja}|${b.clave}`] = b.sugerido;
+    }
     setValores(nuevos);
+    setValoresB(nuevosB);
+    setMarcadasB({});
+    setNotasB({});
     setMarcadas({});
     setNotas({});
     setErrorLocal(null);
@@ -68,7 +80,10 @@ export default function PlanillaAlimentacion({
 
   const turno = planilla?.turnos.find((t) => t.franja === franja) ?? null;
   const cuadro = useMemo(() => agruparPlanilla(turno?.filas ?? []), [turno]);
-  const categorias = useMemo(() => categoriasDelCuadro(cuadro.destinos), [cuadro]);
+  const categorias = useMemo(() => [...new Set([...categoriasDelCuadro(cuadro.destinos), ...(turno?.bloques ?? []).map((b) => b.categoria)])].sort((a, b) => a.localeCompare(b, "es")), [cuadro, turno]);
+  const bloques = useMemo(() => (turno?.bloques ?? []).filter((b) => !categoria || b.categoria === categoria), [turno, categoria]);
+  const bloquesPend = bloques.filter((b) => b.pendientes > 0);
+  const todosBloquesPend = (turno?.bloques ?? []).filter((b) => b.pendientes > 0);
   const visibles = useMemo(() => filtrarDestinos(cuadro.destinos, { categoria, busca }), [cuadro, categoria, busca]);
   // Solo las columnas de los alimentos que comen las filas que se ven, con su total teórico.
   const columnas = useMemo(() => cuadro.columnas
@@ -81,6 +96,7 @@ export default function PlanillaAlimentacion({
     })
     .filter((c): c is NonNullable<typeof c> => c !== null), [cuadro, visibles]);
 
+  const kb = (b: BloquePlanilla) => `${franja}|${b.clave}`;
   const k = (racionId: string) => `${franja}|${racionId}`;
   const kd = (destinoKey: string) => `${franja}|${destinoKey}`;
   const pendientesDe = (celdas: FilaPlanilla[][]) => celdas.flat().filter((x) => !x.registrado);
@@ -92,6 +108,13 @@ export default function PlanillaAlimentacion({
   const marcadasLista = todasConPendiente.filter((d) => marcadas[kd(d.key)]);
   const entregas = marcadasLista.reduce((t, d) => t + pendientesDe(celdasDe(d)).length, 0);
 
+  const bloquesMarcados = todosBloquesPend.filter((b) => marcadasB[kb(b)]);
+  const marcarBloques = (v: boolean) =>
+    setMarcadasB((prev) => {
+      const n = { ...prev };
+      for (const b of bloquesPend) n[kb(b)] = v;
+      return n;
+    });
   const marcarVisibles = (v: boolean) =>
     setMarcadas((prev) => {
       const n = { ...prev };
@@ -113,6 +136,16 @@ export default function PlanillaAlimentacion({
   };
 
   async function guardar() {
+    const bloquesEnvio: { categoria: string; alimento_id: string; cantidad: string; nota: string | null }[] = [];
+    for (const b of bloquesMarcados) {
+      const v = valoresB[kb(b)] ?? "";
+      if (parseNumero(v) === null) {
+        setErrorLocal(`${b.alimento} · ${b.categoria}: escriba la cantidad real total (0 si no se dio nada).`);
+        return;
+      }
+      const nota = notasB[kb(b)]?.trim() || null;
+      bloquesEnvio.push({ categoria: b.categoria, alimento_id: b.alimento_id, cantidad: v, nota: nota && v.trim() !== b.sugerido ? nota : null });
+    }
     const filas: { racion_id: string; cantidad: string; nota: string | null }[] = [];
     for (const d of marcadasLista) {
       const nota = notas[kd(d.key)]?.trim() || null;
@@ -127,8 +160,8 @@ export default function PlanillaAlimentacion({
     }
     setErrorLocal(null);
     const ok = await correr(
-      () => guardarPlanilla({ fecha, franja, empleado_id: empleado || null, filas }),
-      `Turno guardado: ${marcadasLista.length} fila(s), ${filas.length} entrega(s).`,
+      () => guardarPlanilla({ fecha, franja, empleado_id: empleado || null, filas, bloques: bloquesEnvio }),
+      `Turno guardado: ${marcadasLista.length + bloquesEnvio.length} fila(s), ${filas.length} entrega(s) y ${bloquesEnvio.length} bloque(s).`,
     );
     if (ok) await recargar(fecha);
   }
@@ -157,7 +190,7 @@ export default function PlanillaAlimentacion({
 
       <div className="mb-3 flex flex-wrap gap-2">
         {planilla?.turnos.map((t) => {
-          const hechas = t.filas.filter((x) => x.registrado).length;
+          const hechas = t.filas.filter((x) => x.registrado).length + t.bloques.filter((b) => b.pendientes === 0).length;
           const activo = t.franja === franja;
           return (
             <button
@@ -165,7 +198,7 @@ export default function PlanillaAlimentacion({
               onClick={() => setFranja(t.franja)}
               className={`rounded-full px-4 py-1.5 text-sm font-semibold ${activo ? "bg-ranch-marron text-ranch-crema" : "border border-ranch-marron/30 text-ranch-marron"}`}
             >
-              {t.etiqueta} <span className={`ml-1 text-xs ${activo ? "text-ranch-crema/80" : "text-ranch-marron/50"}`}>{hechas}/{t.filas.length}</span>
+              {t.etiqueta} <span className={`ml-1 text-xs ${activo ? "text-ranch-crema/80" : "text-ranch-marron/50"}`}>{hechas}/{t.filas.length + t.bloques.length}</span>
             </button>
           );
         })}
@@ -180,11 +213,58 @@ export default function PlanillaAlimentacion({
               {categorias.map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
             <input className={`${input} w-44`} placeholder="Buscar por nombre…" value={busca} onChange={(e) => setBusca(e.target.value)} />
-            <button className={botonSec} disabled={conPendiente.length === 0} onClick={() => marcarVisibles(true)}>Marcar todo ({conPendiente.length})</button>
-            <button className={botonSec} disabled={conPendiente.length === 0} onClick={() => marcarVisibles(false)}>Quitar marcas</button>
+            <button className={botonSec} disabled={conPendiente.length + bloquesPend.length === 0} onClick={() => { marcarVisibles(true); marcarBloques(true); }}>Marcar todo ({conPendiente.length + bloquesPend.length})</button>
+            <button className={botonSec} disabled={conPendiente.length + bloquesPend.length === 0} onClick={() => { marcarVisibles(false); marcarBloques(false); }}>Quitar marcas</button>
             <span className="text-xs text-ranch-marron/50">{visibles.length} de {cuadro.destinos.length} filas</span>
           </div>
 
+          {bloques.length > 0 && (
+            <div className="mb-2 overflow-hidden rounded-xl border-2 border-ranch-marron/20 bg-ranch-crema/40">
+              {bloques.map((b) => {
+                const marcado = !!marcadasB[kb(b)];
+                const v = valoresB[kb(b)] ?? "";
+                const distinto = v.trim() !== b.sugerido;
+                return (
+                  <div key={b.clave} className={`flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-ranch-marron/10 px-3 py-2 last:border-b-0 ${marcado ? "bg-ranch-crema" : ""}`}>
+                    {b.registrado
+                      ? <span className="w-4 text-center text-ranch-verde">✔</span>
+                      : <input type="checkbox" aria-label={`Confirmar ${b.alimento} ${b.categoria}`} checked={marcado} onChange={(e) => setMarcadasB((p) => ({ ...p, [kb(b)]: e.target.checked }))} />}
+                    <span className="text-sm font-bold text-ranch-marron">{b.alimento} · {b.categoria} <span className="text-xs font-normal text-ranch-marron/60">({b.animales} {b.animales === 1 ? "animal" : "animales"})</span></span>
+                    {b.registrado ? (
+                      <span className="text-sm font-semibold text-ranch-marron">
+                        {b.registrado.realTexto}
+                        <span className={`ml-1 rounded-full px-1.5 py-0.5 text-[10px] ${b.registrado.estado === "realizada" ? "bg-ranch-verde/15 text-ranch-verde" : b.registrado.estado === "parcial" ? "bg-amber-100 text-amber-700" : "bg-red-100 text-red-700"}`}>{b.registrado.estado}</span>
+                      </span>
+                    ) : (
+                      <>
+                        <span className="text-xs text-ranch-marron/70">
+                          teórico: {b.sinInventario ? <span className="font-semibold text-red-600">sin inventario</span> : <strong>{b.teoricoTexto}</strong>}
+                          {b.pendientes < b.animales && ` (${b.pendientes} pendientes)`}
+                        </span>
+                        <span className="flex items-center gap-1">
+                          <input
+                            className={`w-20 rounded border px-1.5 py-1 text-right text-sm ${b.sinInventario ? "border-red-300 bg-red-50 text-red-700" : b.faltaEnBodega ? "border-red-400 text-red-700" : distinto ? "border-amber-400 bg-amber-50" : "border-ranch-marron/30"}`}
+                            inputMode="decimal" aria-label={`Real total de ${b.alimento} ${b.categoria}`}
+                            title={b.sinInventario ? `Sin inventario de ${b.alimento}` : b.faltaEnBodega ? "No alcanza en bodega" : undefined}
+                            value={v}
+                            onChange={(e) => { setValoresB((p) => ({ ...p, [kb(b)]: e.target.value })); setMarcadasB((p) => ({ ...p, [kb(b)]: true })); }}
+                          />
+                          <span className="text-xs text-ranch-marron/60">{nombreUnidad(b.unidad, parseNumero(v) ?? 0)}</span>
+                        </span>
+                        {b.bodegaTexto !== null && <span className="text-[11px] text-ranch-marron/50">bodega: {b.bodegaTexto}</span>}
+                        {marcado && (
+                          <input
+                            className="w-44 rounded border border-ranch-marron/20 px-1.5 py-1 text-xs" placeholder="Nota (si cambió algo)"
+                            value={notasB[kb(b)] ?? ""} onChange={(e) => setNotasB((p) => ({ ...p, [kb(b)]: e.target.value }))}
+                          />
+                        )}
+                      </>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
           {columnas.some((c) => c.sinInventario) && (
             <p className="mb-2 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">
               <strong>No hay inventario de {columnas.filter((c) => c.sinInventario).map((c) => c.alimento).join(", ")}</strong>: no se le puede dar, por eso sale en 0.
@@ -304,13 +384,13 @@ export default function PlanillaAlimentacion({
 
       {errorLocal && <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{errorLocal}</p>}
 
-      {turno && todasConPendiente.length === 0 && (
+      {turno && todasConPendiente.length + todosBloquesPend.length === 0 && (
         <p className="mt-3 text-sm font-semibold text-ranch-verde">Este turno ya quedó registrado completo.</p>
       )}
-      {turno && todasConPendiente.length > 0 && (
+      {turno && todasConPendiente.length + todosBloquesPend.length > 0 && (
         <div className="mt-3 flex flex-wrap items-center gap-3">
-          <button className={boton} disabled={busy || marcadasLista.length === 0} onClick={guardar}>
-            Guardar {marcadasLista.length} de {todasConPendiente.length} filas
+          <button className={boton} disabled={busy || marcadasLista.length + bloquesMarcados.length === 0} onClick={guardar}>
+            Guardar {marcadasLista.length + bloquesMarcados.length} de {todasConPendiente.length + todosBloquesPend.length} filas
           </button>
           {entregas > 0 && <span className="text-xs text-ranch-marron/60">{entregas} entrega(s)</span>}
           <span className="text-xs text-ranch-marron/50">Si no se dio nada, escriba 0. Lo guardado descuenta de bodega. Borde rojo: no alcanza en bodega.</span>

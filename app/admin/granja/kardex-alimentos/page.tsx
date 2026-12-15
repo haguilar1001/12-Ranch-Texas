@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { obtenerSesion, tieneRol, puedeOperarGranja } from "@/lib/auth/sesion";
 import { fechaBogota } from "@/lib/tiempo";
 import { rangoDe } from "@/app/admin/reportes/periodo";
+import { baseporUnidadCompra } from "@/lib/animales/unidades";
 import { kardexAlimento, type LineaKardex } from "@/lib/animales/kardex";
 import KardexVista from "@/components/kardex/KardexVista";
 
@@ -21,7 +22,7 @@ export default async function KardexAlimentosPage({ searchParams }: { searchPara
   const todos = sp.todos === "1";
 
   const [alimentos, previos, delPeriodo, usuarios] = await Promise.all([
-    prisma.alimento.findMany({ where: { activo: true }, orderBy: { nombre: "asc" }, select: { id: true, nombre: true, unidad_medida: true, equivalencia_g: true } }),
+    prisma.alimento.findMany({ where: { activo: true }, orderBy: { nombre: "asc" }, select: { id: true, nombre: true, unidad_medida: true, equivalencia_g: true, costo_unitario: true } }),
     // Antes del período solo hace falta para la existencia inicial.
     prisma.movimientoAlimento.findMany({
       where: { fecha: { lt: periodo.inicio } },
@@ -88,7 +89,8 @@ export default async function KardexAlimentosPage({ searchParams }: { searchPara
       sel={sel}
       qs={qs}
       // En la unidad de compra (bultos, pacas…), con los kg debajo: una ración suele ser una fracción pequeña.
-      items={filas.map(({ a, k }) => ({ id: a.id, nombre: a.nombre, unidad: a.unidad_medida, k, factor: a.equivalencia_g, conKg: !!a.equivalencia_g }))}
+      items={filas.map(({ a, k }) => ({ id: a.id, nombre: a.nombre, unidad: a.unidad_medida, k, factor: baseporUnidadCompra(a), conKg: baseporUnidadCompra(a) !== null && baseporUnidadCompra(a) !== 1000 }))}
+      decResumen={2}
       movimiento={movimiento}
       detalle={detalle}
       pie={<>

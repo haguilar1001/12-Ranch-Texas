@@ -6,7 +6,7 @@ import { inicioDelDiaOperativo, fechaBogota } from "./tiempo";
 import { alertasEquipos } from "./equipos/mantenimiento";
 import { consumoBaseDiario } from "./animales/racion";
 import { filtroVigencia } from "./animales/vigencia";
-import { formatearBase } from "./animales/unidades";
+import { textoCompra } from "./animales/unidades";
 import { estadoStock } from "./granja/insumos";
 import { egresosEntre } from "./egresos/egresos";
 import { facturasPorPagar } from "./cxp/cxp-bd";
@@ -134,7 +134,7 @@ export async function tableroGranja() {
   }
   const autonomia = alimentos
     .filter((a) => (consumo.get(a.id) ?? 0) > 0)
-    .map((a) => ({ nombre: a.nombre, existencia: formatearBase(a.existencia_base ?? 0, a), dias: Math.max(0, Math.floor((a.existencia_base ?? 0) / consumo.get(a.id)!)) }))
+    .map((a) => ({ nombre: a.nombre, existencia: textoCompra(a.existencia_base ?? 0, a), dias: Math.max(0, Math.floor((a.existencia_base ?? 0) / consumo.get(a.id)!)) }))
     .sort((a, b) => a.dias - b.dias)
     .slice(0, 8);
 

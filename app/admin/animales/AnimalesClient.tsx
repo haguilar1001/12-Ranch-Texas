@@ -25,6 +25,7 @@ import { precioConIva } from "@/lib/facturas/factura";
 import MenuAcciones from "@/components/MenuAcciones";
 import PlanillaAlimentacion from "./PlanillaAlimentacion";
 import { fechaAMD } from "@/lib/tiempo";
+import { unidadConsumo } from "@/lib/animales/unidades";
 
 /** Minúsculas y sin tildes, para que "pekin" encuentre "PEKÍN". */
 const sinTildes = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
@@ -50,13 +51,15 @@ export interface AlimentoVista {
   equivalencia_g: number | null; existencia_base: number | null; existenciaTexto: string | null;
   valorExistencia: number | null; consumoDiarioTexto: string | null; costoDiario: number | null;
   autonomiaDias: number | null; convertible: boolean; activo: boolean;
+  consumo_en_unidad_compra: boolean; existenciaPeso: string | null; consumoDiarioPeso: string | null;
 }
 
 export interface RacionVista {
   id: string; destino: string; esGrupo: boolean; destino_id: string; alimento_id: string; alimento: string;
   cantidad: number; unidad: string; modo: string; frecuencia: string; horario: string | null;
   observaciones: string | null; activo: boolean; cabezas: number; resumen: string;
-  tipo: string; vigencia: string | null;
+  tipo: string; vigencia: string | null; cantidadConsumo: string; unidadConsumo: string;
+  franjas: string[]; turnosTexto: string | null;
   diarioTexto: string | null; sugerido: { cantidad: string; unidad: string } | null;
   costoDiario: number | null; costoMensual: number | null;
 }
@@ -134,6 +137,23 @@ const PESTANAS: { id: Pestana; label: string }[] = [
 ];
 
 const UNIDADES = ["g", "kg", "lb", "ml", "litro", "bulto", "unidad"];
+
+/** Turnos de una ración: vacío = los de su categoría (equinos 7, 12 y 4; el resto 7 y 4). */
+function SelectorTurnos({ valor, onChange }: { valor: string[]; onChange: (f: string[]) => void }) {
+  return (
+    <span className="flex flex-wrap items-center gap-2 text-xs text-ranch-marron">
+      <span className="font-semibold text-ranch-marron/60">Turnos:</span>
+      {([["07:00", "7 a. m."], ["12:00", "12 m."], ["16:00", "4 p. m."]] as const).map(([f, etiqueta]) => (
+        <label key={f} className="flex items-center gap-1">
+          <input type="checkbox" checked={valor.includes(f)} onChange={(e) => onChange(e.target.checked ? [...valor, f].sort() : valor.filter((x) => x !== f))} />{etiqueta}
+        </label>
+      ))}
+      <span className="text-[10px] text-ranch-marron/45">{valor.length === 0 ? "(vacío: los de la categoría)" : ""}</span>
+    </span>
+  );
+}
+/** La unidad en que se escribe una ración: gramos, o la de compra para lo que se consume así (heno). */
+const unidadDeAlimento = (a: AlimentoVista | undefined) => (a ? unidadConsumo(a).unidad : "g");
 const ESTADO_COLOR: Record<string, string> = {
   activo: "bg-ranch-verde/15 text-ranch-verde",
   enfermo: "bg-amber-100 text-amber-700",
@@ -147,6 +167,62 @@ const boton = "rounded-lg bg-ranch-marron px-4 py-2 text-sm font-semibold text-r
 const botonSec = "rounded-lg border border-ranch-marron/30 px-3 py-1.5 text-xs font-semibold text-ranch-marron hover:bg-ranch-crema/60";
 const card = "rounded-2xl border-2 border-ranch-marron/15 bg-white";
 const th = "px-3 py-2 text-xs uppercase text-ranch-marron/60";
+
+// ------------------------------------------------------------------ filtro del inventario
+
+interface FiltroInventario { buscar: string; categoria: string; recinto: string; verCero: boolean }
+const FILTRO_VACIO: FiltroInventario = { buscar: "", categoria: "", recinto: "", verCero: false };
+
+/** Filtro por cualquier campo: cada palabra debe aparecer en algún dato del grupo. */
+function filtrarAnimales(animales: AnimalVista[], f: FiltroInventario): AnimalVista[] {
+  const palabras = sinTildes(f.buscar).split(/\s+/).filter(Boolean);
+  return animales.filter((a) => {
+    if (!f.verCero && a.cantidad === 0) return false;
+    if (f.categoria && a.categoria_id !== f.categoria) return false;
+    if (f.recinto && (f.recinto === "-" ? a.recinto_id !== null : a.recinto_id !== f.recinto)) return false;
+    if (palabras.length === 0) return true;
+    const texto = sinTildes([
+      a.nombre, a.codigo, a.categoria, a.recinto, a.ubicacion, a.especie, a.raza, a.sexo, a.estado, a.observaciones, String(a.cantidad),
+    ].filter(Boolean).join(" "));
+    return palabras.every((x) => texto.includes(x));
+  });
+}
+
+const hayFiltro = (f: FiltroInventario) => f.buscar.trim() !== "" || !!f.categoria || !!f.recinto;
+
+/**
+ * Las tarjetas de arriba según el filtro del inventario. El costo de las raciones de un
+ * grupo/animal entra completo; el de las raciones de toda una categoría entra en proporción
+ * a las cabezas que se ven de esa categoría.
+ */
+function kpisFiltrados(animales: AnimalVista[], raciones: RacionVista[], visibles: AnimalVista[]) {
+  const ids = new Set(visibles.map((a) => a.id));
+  const cabezasCat = new Map<string, number>();
+  const visiblesCat = new Map<string, number>();
+  for (const a of animales) cabezasCat.set(a.categoria_id, (cabezasCat.get(a.categoria_id) ?? 0) + a.cantidad);
+  for (const a of visibles) visiblesCat.set(a.categoria_id, (visiblesCat.get(a.categoria_id) ?? 0) + a.cantidad);
+  let costoDiario = 0;
+  let costoMensual = 0;
+  for (const r of raciones) {
+    if (!r.activo) continue;
+    let peso = 0;
+    if (r.esGrupo) peso = ids.has(r.destino_id) ? 1 : 0;
+    else {
+      const total = cabezasCat.get(r.destino_id) ?? 0;
+      peso = total > 0 ? (visiblesCat.get(r.destino_id) ?? 0) / total : 0;
+    }
+    costoDiario += (r.costoDiario ?? 0) * peso;
+    costoMensual += (r.costoMensual ?? 0) * peso;
+  }
+  return {
+    cabezas: visibles.reduce((t, a) => t + a.cantidad, 0),
+    grupos: visibles.length,
+    recintos: new Set(visibles.map((a) => a.recinto_id).filter(Boolean)).size,
+    sinUbicacion: visibles.filter((a) => !a.recinto_id).length,
+    costoDiario: Math.round(costoDiario),
+    costoMensual: Math.round(costoMensual),
+  };
+}
 
 // ------------------------------------------------------------------ componente
 
@@ -163,6 +239,13 @@ export default function AnimalesClient(p: Props) {
   const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [novedadPara, setNovedadPara] = useState("");
+  // El filtro del inventario vive aquí para que las tarjetas de arriba lo sigan.
+  const [filtro, setFiltro] = useState<FiltroInventario>(FILTRO_VACIO);
+  const filtrando = hayFiltro(filtro);
+  const tarjetas = useMemo(
+    () => (filtrando ? kpisFiltrados(p.animales, p.raciones, filtrarAnimales(p.animales, filtro)) : p.kpis),
+    [filtrando, filtro, p.animales, p.raciones, p.kpis],
+  );
 
   async function correr(fn: () => Promise<{ ok: boolean; error?: string; aviso?: string }>, exito: string) {
     setBusy(true);
@@ -182,13 +265,18 @@ export default function AnimalesClient(p: Props) {
         <p className="text-sm text-ranch-marron/60">Inventario, ubicación, dieta y bitácora de alimentación</p>
       </div>
 
+      {filtrando && (
+        <p className="mb-1 text-xs font-semibold text-ranch-marron/60">
+          Tarjetas filtradas por el inventario · <button className="underline" onClick={() => setFiltro(FILTRO_VACIO)}>ver todo</button>
+        </p>
+      )}
       <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
-        <Kpi label="Cabezas" valor={p.kpis.cabezas.toLocaleString("es-CO")} />
-        <Kpi label="Grupos" valor={formatearMiles(p.kpis.grupos)} />
-        <Kpi label="Recintos" valor={formatearMiles(p.kpis.recintos)} />
-        <Kpi label="Sin ubicar" valor={formatearMiles(p.kpis.sinUbicacion)} alerta={p.kpis.sinUbicacion > 0} />
-        <Kpi label="Alimento / día" valor={formatearCOP(p.kpis.costoDiario)} />
-        <Kpi label="Alimento / mes" valor={formatearCOP(p.kpis.costoMensual)} />
+        <Kpi label="Cabezas" valor={tarjetas.cabezas.toLocaleString("es-CO")} />
+        <Kpi label="Grupos" valor={formatearMiles(tarjetas.grupos)} />
+        <Kpi label="Recintos" valor={formatearMiles(tarjetas.recintos)} />
+        <Kpi label="Sin ubicar" valor={formatearMiles(tarjetas.sinUbicacion)} alerta={tarjetas.sinUbicacion > 0} />
+        <Kpi label="Alimento / día" valor={formatearCOP(tarjetas.costoDiario)} />
+        <Kpi label="Alimento / mes" valor={formatearCOP(tarjetas.costoMensual)} />
       </div>
 
       <nav className="mb-4 flex flex-wrap gap-2">
@@ -209,7 +297,7 @@ export default function AnimalesClient(p: Props) {
 
       {tab === "inventario" && (
         <Inventario
-          {...comun} animales={p.animales} categorias={p.categorias} recintos={p.recintos}
+          {...comun} animales={p.animales} categorias={p.categorias} recintos={p.recintos} filtro={filtro} setFiltro={setFiltro}
           irANovedad={(id) => { setNovedadPara(id); setMsg(null); setTab("novedades"); }}
         />
       )}
@@ -237,34 +325,27 @@ interface Comun {
 
 // ------------------------------------------------------------------ INVENTARIO
 
-function Inventario({ busy, correr, animales, categorias, recintos, irANovedad }: Comun & { animales: AnimalVista[]; categorias: { id: string; nombre: string }[]; recintos: RecintoVista[]; irANovedad: (id: string) => void }) {
+function Inventario({ busy, correr, animales, categorias, recintos, irANovedad, filtro, setFiltro }: Comun & {
+  animales: AnimalVista[]; categorias: { id: string; nombre: string }[]; recintos: RecintoVista[]; irANovedad: (id: string) => void;
+  filtro: FiltroInventario; setFiltro: (f: FiltroInventario) => void;
+}) {
   const vacio = { nombre: "", categoria_id: "", recinto_id: "", cantidad: "1", origen: "saldo_inicial", especie: "", observaciones: "" };
   const [nuevo, setNuevo] = useState(vacio);
   const [abierto, setAbierto] = useState(false);
   const [traslado, setTraslado] = useState<{ id: string; recinto_id: string; motivo: string; cantidad: string } | null>(null);
   const [edicion, setEdicion] = useState<{ id: string; nombre: string; estado: string } | null>(null);
   const [historial, setHistorial] = useState<string | null>(null);
-  const [buscar, setBuscar] = useState("");
-  const [categoria, setCategoria] = useState("");
-  const [recinto, setRecinto] = useState("");
-  const [verCero, setVerCero] = useState(false);
+  const { buscar, categoria, recinto, verCero } = filtro;
+  const setBuscar = (v: string) => setFiltro({ ...filtro, buscar: v });
+  const setCategoria = (v: string) => setFiltro({ ...filtro, categoria: v });
+  const setRecinto = (v: string) => setFiltro({ ...filtro, recinto: v });
+  const setVerCero = (v: boolean) => setFiltro({ ...filtro, verCero: v });
   const activos = recintos.filter((r) => r.activo);
 
-  // Filtro por cualquier campo: cada palabra debe aparecer en algún dato del grupo.
-  const palabras = sinTildes(buscar).split(/\s+/).filter(Boolean);
-  const visibles = animales.filter((a) => {
-    if (!verCero && a.cantidad === 0) return false;
-    if (categoria && a.categoria_id !== categoria) return false;
-    if (recinto && (recinto === "-" ? a.recinto_id !== null : a.recinto_id !== recinto)) return false;
-    if (palabras.length === 0) return true;
-    const texto = sinTildes([
-      a.nombre, a.codigo, a.categoria, a.recinto, a.ubicacion, a.especie, a.raza, a.sexo, a.estado, a.observaciones, String(a.cantidad),
-    ].filter(Boolean).join(" "));
-    return palabras.every((p) => texto.includes(p));
-  });
+  const visibles = filtrarAnimales(animales, filtro);
   const enCero = animales.filter((a) => a.cantidad === 0).length;
   const cabezasVisibles = visibles.reduce((t, a) => t + a.cantidad, 0);
-  const filtrando = palabras.length > 0 || !!categoria || !!recinto;
+  const filtrando = hayFiltro(filtro);
 
   return (
     <>
@@ -297,7 +378,7 @@ function Inventario({ busy, correr, animales, categorias, recintos, irANovedad }
           </label>
         )}
         {filtrando && (
-          <button className={botonSec} onClick={() => { setBuscar(""); setCategoria(""); setRecinto(""); }}>Limpiar</button>
+          <button className={botonSec} onClick={() => setFiltro({ ...FILTRO_VACIO, verCero })}>Limpiar</button>
         )}
       </div>
 
@@ -830,9 +911,9 @@ function Ubicacion({ busy, correr, esSupervisor, recintos, animales }: Comun & {
 // ------------------------------------------------------------------ ALIMENTOS
 
 function Alimentos({ busy, correr, esSupervisor, alimentos }: Comun & { alimentos: AlimentoVista[] }) {
-  const [nuevo, setNuevo] = useState({ nombre: "", tipo: "", unidad_medida: "bulto", costo_unitario: "", equivalencia_g: "" });
+  const [nuevo, setNuevo] = useState({ nombre: "", tipo: "", unidad_medida: "bulto", costo_unitario: "", equivalencia_g: "", consumo_en_unidad_compra: false });
   const [creando, setCreando] = useState(false);
-  const [edicion, setEdicion] = useState<{ id: string; nombre: string; tipo: string; unidad_medida: string; costo_unitario: string; equivalencia_g: string } | null>(null);
+  const [edicion, setEdicion] = useState<{ id: string; nombre: string; tipo: string; unidad_medida: string; costo_unitario: string; equivalencia_g: string; consumo_en_unidad_compra: boolean } | null>(null);
   const [mov, setMov] = useState<{ id: string; tipo: string; cantidad: string; unidad: string; motivo: string; costo: string } | null>(null);
   const sinEquivalencia = alimentos.filter((a) => a.activo && !a.convertible);
 
@@ -854,6 +935,10 @@ function Alimentos({ busy, correr, esSupervisor, alimentos }: Comun & { alimento
           <input className={input} placeholder="Unidad de compra (bulto, kg…)" value={nuevo.unidad_medida} onChange={(e) => setNuevo({ ...nuevo, unidad_medida: e.target.value })} />
           <input className={input} placeholder="Costo por unidad (COP)" inputMode="numeric" value={nuevo.costo_unitario} onChange={(e) => setNuevo({ ...nuevo, costo_unitario: e.target.value })} />
           <input className={input} placeholder="Equivalencia en gramos (40000)" inputMode="numeric" value={nuevo.equivalencia_g} onChange={(e) => setNuevo({ ...nuevo, equivalencia_g: e.target.value })} />
+          <label className="flex items-center gap-2 text-sm text-ranch-marron sm:col-span-3">
+            <input type="checkbox" checked={nuevo.consumo_en_unidad_compra} onChange={(e) => setNuevo({ ...nuevo, consumo_en_unidad_compra: e.target.checked })} />
+            Se consume en la unidad de compra (p. ej. heno por paca){nuevo.consumo_en_unidad_compra && !nuevo.equivalencia_g.trim() ? " — falta la equivalencia" : ""}
+          </label>
         </div>
         <div className="mt-3 flex gap-2">
           <button
@@ -861,7 +946,7 @@ function Alimentos({ busy, correr, esSupervisor, alimentos }: Comun & { alimento
             onClick={async () => {
               const ok = await correr(() => crearAlimento(nuevo), "Alimento creado.");
               if (ok) {
-                setNuevo({ nombre: "", tipo: "", unidad_medida: "bulto", costo_unitario: "", equivalencia_g: "" });
+                setNuevo({ nombre: "", tipo: "", unidad_medida: "bulto", costo_unitario: "", equivalencia_g: "", consumo_en_unidad_compra: false });
                 setCreando(false);
               }
             }}
@@ -917,8 +1002,8 @@ function FilaAlimento({
 }: {
   a: AlimentoVista; busy: boolean; correr: Comun["correr"]; esSupervisor: boolean;
   editando: boolean;
-  edicion: { id: string; nombre: string; tipo: string; unidad_medida: string; costo_unitario: string; equivalencia_g: string } | null;
-  setEdicion: (v: { id: string; nombre: string; tipo: string; unidad_medida: string; costo_unitario: string; equivalencia_g: string } | null) => void;
+  edicion: { id: string; nombre: string; tipo: string; unidad_medida: string; costo_unitario: string; equivalencia_g: string; consumo_en_unidad_compra: boolean } | null;
+  setEdicion: (v: { id: string; nombre: string; tipo: string; unidad_medida: string; costo_unitario: string; equivalencia_g: string; consumo_en_unidad_compra: boolean } | null) => void;
   moviendo: boolean;
   mov: { id: string; tipo: string; cantidad: string; unidad: string; motivo: string; costo: string } | null;
   setMov: (v: { id: string; tipo: string; cantidad: string; unidad: string; motivo: string; costo: string } | null) => void;
@@ -933,7 +1018,14 @@ function FilaAlimento({
         </td>
         <td className="px-3 py-2 text-ranch-marron/70">
           {editando && edicion ? <input className={`${input} w-24`} value={edicion.unidad_medida} onChange={(e) => setEdicion({ ...edicion, unidad_medida: e.target.value })} /> : (
-            <>{a.unidad_medida}{a.equivalencia_g && <span className="block text-xs text-ranch-marron/45">{(a.equivalencia_g / 1000).toLocaleString("es-CO")} kg</span>}</>
+            <>{a.unidad_medida}{a.equivalencia_g && <span className="block text-xs text-ranch-marron/45">{(a.equivalencia_g / 1000).toLocaleString("es-CO")} kg</span>}
+              <span className="block text-[11px] text-ranch-marron/45">se consume en {a.consumo_en_unidad_compra ? a.unidad_medida : "gramos"}</span></>
+          )}
+          {editando && edicion && (
+            <label className="mt-1 flex items-center gap-1 text-[11px]">
+              <input type="checkbox" checked={edicion.consumo_en_unidad_compra} onChange={(e) => setEdicion({ ...edicion, consumo_en_unidad_compra: e.target.checked })} />
+              se consume en la unidad de compra
+            </label>
           )}
         </td>
         <td className="px-3 py-2 text-right text-ranch-marron/70">
@@ -945,12 +1037,14 @@ function FilaAlimento({
           ) : (
             <>
               {a.existenciaTexto ?? "—"}
+              {a.existenciaPeso && <span className="block text-[11px] text-ranch-marron/45">{a.existenciaPeso}</span>}
               {a.valorExistencia !== null && <span className="block text-xs text-ranch-marron/45">{formatearCOP(a.valorExistencia)}</span>}
             </>
           )}
         </td>
         <td className="px-3 py-2 text-right text-ranch-marron/70">
           {a.consumoDiarioTexto ?? "—"}
+          {a.consumoDiarioPeso && <span className="block text-[11px] text-ranch-marron/45">{a.consumoDiarioPeso}</span>}
           {a.costoDiario !== null && <span className="block text-xs text-ranch-marron/45">{formatearCOP(a.costoDiario)}/día</span>}
         </td>
         <td className={`px-3 py-2 text-right font-semibold ${a.autonomiaDias !== null && a.autonomiaDias < 7 ? "text-red-600" : "text-ranch-marron/70"}`}>
@@ -965,7 +1059,7 @@ function FilaAlimento({
               </>
             ) : (
               <>
-                {esSupervisor && <button className={botonSec} onClick={() => setEdicion({ id: a.id, nombre: a.nombre, tipo: a.tipo ?? "", unidad_medida: a.unidad_medida, costo_unitario: a.costo_unitario === null ? "" : String(a.costo_unitario), equivalencia_g: a.equivalencia_g === null ? "" : String(a.equivalencia_g) })}>Editar</button>}
+                {esSupervisor && <button className={botonSec} onClick={() => setEdicion({ id: a.id, nombre: a.nombre, tipo: a.tipo ?? "", unidad_medida: a.unidad_medida, costo_unitario: a.costo_unitario === null ? "" : String(a.costo_unitario), equivalencia_g: a.equivalencia_g === null ? "" : String(a.equivalencia_g), consumo_en_unidad_compra: a.consumo_en_unidad_compra })}>Editar</button>}
                 <button className={botonSec} onClick={() => setMov(moviendo ? null : { id: a.id, tipo: "entrada", cantidad: "", unidad: a.unidad_medida, motivo: "", costo: "" })}>Movimiento</button>
                 {esSupervisor && <button className={botonSec} disabled={busy} onClick={() => correr(() => cambiarEstadoAlimento(a.id, !a.activo), a.activo ? "Alimento desactivado." : "Alimento activado.")}>{a.activo ? "Desactivar" : "Activar"}</button>}
               </>
@@ -1422,9 +1516,9 @@ function FilaCompra({
 function Dieta({
   busy, correr, esSupervisor, raciones, animales, categorias, alimentos,
 }: Comun & { raciones: RacionVista[]; animales: AnimalVista[]; categorias: { id: string; nombre: string }[]; alimentos: AlimentoVista[] }) {
-  const [nueva, setNueva] = useState({ destino: "animal" as "animal" | "categoria", destino_id: "", alimento_id: "", cantidad: "", unidad: "kg", modo: "grupal", frecuencia: "diaria", horario: "", observaciones: "" });
+  const [nueva, setNueva] = useState({ destino: "animal" as "animal" | "categoria", destino_id: "", alimento_id: "", cantidad: "", unidad: "g", modo: "grupal", frecuencia: "diaria", horario: "", observaciones: "", franjas: [] as string[] });
   const [abierto, setAbierto] = useState(false);
-  const [edicion, setEdicion] = useState<{ id: string; cantidad: string; unidad: string; modo: string; frecuencia: string; horario: string } | null>(null);
+  const [edicion, setEdicion] = useState<{ id: string; cantidad: string; unidad: string; modo: string; frecuencia: string; horario: string; franjas: string[] } | null>(null);
   const activos = alimentos.filter((a) => a.activo);
 
   return (
@@ -1455,10 +1549,8 @@ function Dieta({
               {activos.map((a) => <option key={a.id} value={a.id}>{a.nombre}</option>)}
             </select>
 
-            <input className={input} placeholder="Cantidad (p. ej. 800)" inputMode="decimal" value={nueva.cantidad} onChange={(e) => setNueva({ ...nueva, cantidad: e.target.value })} />
-            <select className={input} value={nueva.unidad} onChange={(e) => setNueva({ ...nueva, unidad: e.target.value })}>
-              {UNIDADES.map((u) => <option key={u} value={u}>{u}</option>)}
-            </select>
+            <input className={input} placeholder="Cantidad en g (heno: pacas)" inputMode="decimal" value={nueva.cantidad} onChange={(e) => setNueva({ ...nueva, cantidad: e.target.value })} />
+            <span className="flex items-center rounded-lg border border-ranch-marron/20 bg-white px-3 text-sm text-ranch-marron/70">{unidadDeAlimento(activos.find((a) => a.id === nueva.alimento_id))}</span>
             <select className={input} value={nueva.modo} onChange={(e) => setNueva({ ...nueva, modo: e.target.value })}>
               <option value="grupal">Grupal — total para el lote</option>
               <option value="individual">Individual — por cabeza</option>
@@ -1470,6 +1562,7 @@ function Dieta({
             <input className={input} placeholder="Horario (6:00 a.m. y 4:00 p.m.)" value={nueva.horario} onChange={(e) => setNueva({ ...nueva, horario: e.target.value })} />
             <input className={input} placeholder="Observaciones" value={nueva.observaciones} onChange={(e) => setNueva({ ...nueva, observaciones: e.target.value })} />
           </div>
+          <div className="mt-3"><SelectorTurnos valor={nueva.franjas} onChange={(f) => setNueva({ ...nueva, franjas: f })} /></div>
           <p className="mt-2 text-xs text-ranch-marron/55">
             <strong>Individual</strong> multiplica la cantidad por las cabezas del grupo (800 g × 10 perros = 8 kg/día).
             <strong> Grupal</strong> es el total que se sirve, sin importar cuántos sean.
@@ -1515,16 +1608,15 @@ function Dieta({
                     {editando && edicion ? (
                       <span className="flex gap-1">
                         <input className={`${input} w-20`} inputMode="decimal" value={edicion.cantidad} onChange={(e) => setEdicion({ ...edicion, cantidad: e.target.value })} />
-                        <select className={input} value={edicion.unidad} onChange={(e) => setEdicion({ ...edicion, unidad: e.target.value })}>
-                          {UNIDADES.map((u) => <option key={u} value={u}>{u}</option>)}
-                        </select>
+                        <span className="self-center text-xs text-ranch-marron/60">{r.unidadConsumo}</span>
+                        <SelectorTurnos valor={edicion.franjas} onChange={(f) => setEdicion({ ...edicion, franjas: f })} />
                         <select className={input} value={edicion.frecuencia} onChange={(e) => setEdicion({ ...edicion, frecuencia: e.target.value })}>
                           {["diaria", "semanal", "quincenal", "mensual"].map((f) => <option key={f} value={f}>{f}</option>)}
                         </select>
                       </span>
                     ) : (
                       <>
-                        {r.cantidad.toLocaleString("es-CO")} {r.unidad} · {r.frecuencia}
+                        {r.cantidadConsumo} {r.unidadConsumo} · {r.frecuencia}{r.turnosTexto && <span className="ml-1 rounded-full bg-ranch-marron/10 px-2 py-0.5 text-[10px] font-semibold text-ranch-marron">{r.turnosTexto}</span>}
                         {r.horario && <span className="block text-xs text-ranch-marron/45">{r.horario}</span>}
                       </>
                     )}
@@ -1551,13 +1643,13 @@ function Dieta({
                     <div className="flex flex-wrap justify-end gap-1">
                       {editando && edicion ? (
                         <>
-                          <button className={botonSec} disabled={busy} onClick={async () => { if (await correr(() => editarRacion(r.id, edicion), "Ración actualizada.")) setEdicion(null); }}>Guardar</button>
+                          <button className={botonSec} disabled={busy} onClick={async () => { if (await correr(() => editarRacion(r.id, { ...edicion, cantidad: edicion.cantidad === r.cantidadConsumo ? undefined : edicion.cantidad }), "Ración actualizada.")) setEdicion(null); }}>Guardar</button>
                           <button className={botonSec} onClick={() => setEdicion(null)}>Cancelar</button>
                         </>
                       ) : (
                         esSupervisor && (
                         <>
-                          <button className={botonSec} onClick={() => setEdicion({ id: r.id, cantidad: String(r.cantidad), unidad: r.unidad, modo: r.modo, frecuencia: r.frecuencia, horario: r.horario ?? "" })}>Editar</button>
+                          <button className={botonSec} onClick={() => setEdicion({ id: r.id, cantidad: r.cantidadConsumo, unidad: r.unidadConsumo, modo: r.modo, frecuencia: r.frecuencia, horario: r.horario ?? "", franjas: r.franjas })}>Editar</button>
                           <button className={botonSec} disabled={busy} onClick={() => correr(() => cambiarEstadoRacion(r.id, !r.activo), r.activo ? "Ración desactivada." : "Ración activada.")}>{r.activo ? "Desactivar" : "Activar"}</button>
                         </>
                         )

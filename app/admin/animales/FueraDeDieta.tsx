@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { cargarSuplementos, registrarFueraDeDieta, terminarSuplemento, type SuplementoVista } from "./actions";
 import { MOTIVOS_EXTRA } from "@/lib/animales/fuera-dieta";
-import { unidadesDeColumna, unidadInicialColumna } from "@/lib/animales/dietas";
+import { unidadInicialColumna } from "@/lib/animales/dietas";
 import { sumarDias } from "@/lib/animales/vigencia";
 
 const input = "rounded-lg border border-ranch-marron/30 px-3 py-2 text-sm";
@@ -16,9 +16,9 @@ const botonSec = "rounded-lg border border-ranch-marron/30 px-3 py-1.5 text-xs f
 const th = "px-3 py-2 text-xs uppercase text-ranch-marron/60";
 
 interface AnimalOpcion { id: string; nombre: string; categoria: string; cantidad: number }
-interface AlimentoOpcion { id: string; nombre: string; unidad_medida: string; equivalencia_g: number | null; costo_unitario: number | null; activo: boolean }
+interface AlimentoOpcion { id: string; nombre: string; unidad_medida: string; equivalencia_g: number | null; costo_unitario: number | null; activo: boolean; consumo_en_unidad_compra: boolean }
 
-const VACIO = { animal_id: "", alimento_id: "", cantidad: "", unidad: "kg", motivo_extra: "", ordenado_por: "", nota: "", duracion: "una_vez" as "una_vez" | "varios_dias", hasta: "" };
+const VACIO = { animal_id: "", alimento_id: "", cantidad: "", unidad: "g", motivo_extra: "", ordenado_por: "", nota: "", duracion: "una_vez" as "una_vez" | "varios_dias", hasta: "" };
 
 export default function FueraDeDieta({
   hoy, busy, correr, animales, alimentos, version, esSupervisor, onCambio,
@@ -42,18 +42,19 @@ export default function FueraDeDieta({
 
   const activos = alimentos.filter((a) => a.activo);
   const alimento = activos.find((a) => a.id === f.alimento_id) ?? null;
-  const unidades = alimento ? unidadesDeColumna(alimento) : ["kg", "g"];
+  // La unidad no se elige: gramos (o paca para el heno), la de consumo.
+  const unidadFija = alimento ? unidadInicialColumna(alimento) : "g";
   const grupos = [...new Set(animales.map((a) => a.categoria))].sort((a, b) => a.localeCompare(b, "es"));
 
   function elegirAlimento(id: string) {
     const a = activos.find((x) => x.id === id);
-    setF({ ...f, alimento_id: id, unidad: a ? unidadInicialColumna(a) : "kg" });
+    setF({ ...f, alimento_id: id, unidad: a ? unidadInicialColumna(a) : "g" });
   }
 
   async function guardar() {
     const ok = await correr(
       () => registrarFueraDeDieta({
-        animal_id: f.animal_id, alimento_id: f.alimento_id, cantidad: f.cantidad, unidad: f.unidad,
+        animal_id: f.animal_id, alimento_id: f.alimento_id, cantidad: f.cantidad, unidad: unidadFija,
         motivo_extra: f.motivo_extra, ordenado_por: f.ordenado_por, nota: f.nota,
         duracion: f.duracion, hasta: f.duracion === "varios_dias" ? f.hasta : null,
       }),
@@ -101,9 +102,7 @@ export default function FueraDeDieta({
                 placeholder={f.duracion === "una_vez" ? "Cantidad entregada" : "Cantidad por día"}
                 value={f.cantidad} onChange={(e) => setF({ ...f, cantidad: e.target.value })}
               />
-              <select className={input} value={f.unidad} onChange={(e) => setF({ ...f, unidad: e.target.value })}>
-                {unidades.map((u) => <option key={u} value={u}>{u}</option>)}
-              </select>
+              <span className="flex items-center rounded-lg border border-ranch-marron/20 bg-white px-3 text-sm text-ranch-marron/70">{unidadFija}</span>
             </div>
 
             <select className={input} value={f.motivo_extra} onChange={(e) => setF({ ...f, motivo_extra: e.target.value })}>

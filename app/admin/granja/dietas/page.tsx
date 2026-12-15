@@ -2,14 +2,22 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { obtenerSesion, tieneRol, puedeOperarGranja } from "@/lib/auth/sesion";
 import { fechaBogota } from "@/lib/tiempo";
-import { esConsumoLibre } from "@/lib/animales/auto-alimentacion";
+import { esConsumoLibre, franjasValidas } from "@/lib/animales/auto-alimentacion";
 import { filtroVigencia, mananaBogota } from "@/lib/animales/vigencia";
-import {
-  esRecintoExterno, textoCelda, unidadesDeColumna, unidadInicialColumna, unidadMasUsada, valorPorCabezaDia,
-} from "@/lib/animales/dietas";
+import { decimalesColumna, esRecintoExterno, textoCelda, unidadInicialColumna, valorPorCabezaDia } from "@/lib/animales/dietas";
 import DietasClient, { type ColumnaVista, type CeldaVista } from "./DietasClient";
 
 export const dynamic = "force-dynamic";
+
+/** Los turnos que más se repiten entre las raciones de una columna (vacío = los de la categoría). */
+function turnosMasUsados(sets: string[][]): string[] {
+  const cuenta = new Map<string, { n: number; set: string[] }>();
+  for (const s of sets) {
+    const k = s.join(",");
+    cuenta.set(k, { n: (cuenta.get(k)?.n ?? 0) + 1, set: s });
+  }
+  return [...cuenta.values()].sort((a, b) => b.n - a.n)[0]?.set ?? [];
+}
 
 const orden = (a: string, b: string) => a.localeCompare(b, "es", { numeric: true, sensitivity: "base" });
 
@@ -67,8 +75,9 @@ export default async function DietasPage({ searchParams }: { searchParams: Promi
       return {
         alimento_id: id,
         nombre: al.nombre,
-        unidad: unidadMasUsada(rs.map((r) => r.unidad), al),
+        unidad: unidadInicialColumna(al), // fija por la regla del negocio (g; paca para el heno)
         consumoLibre: rs.some((r) => esConsumoLibre(r.horario)),
+        franjas: turnosMasUsados(rs.map((r) => franjasValidas(r.franjas))),
       };
     })
     .sort((a, b) => orden(a.nombre, b.nombre));
@@ -93,6 +102,14 @@ export default async function DietasPage({ searchParams }: { searchParams: Promi
     };
   }
 
+  // Se redondea a los decimales de la unidad (g: 0; paca: 2): así lo que se ve es lo que se compara.
+  for (const [llave, c] of Object.entries(celdas)) {
+    const al = alimentoDe.get(llave.split("|")[1])!;
+    const d = 10 ** decimalesColumna(al);
+    c.valor = Math.round(c.valor * d) / d;
+    c.texto = textoCelda(c.valor);
+  }
+
   return (
     <DietasClient
       key={`${categoria.id}|${desde}`}
@@ -105,8 +122,8 @@ export default async function DietasPage({ searchParams }: { searchParams: Promi
       columnas={columnas}
       celdas={celdas}
       alimentos={alimentos.map((a) => {
-        const al = { unidad_medida: a.unidad_medida, equivalencia_g: a.equivalencia_g, costo_unitario: a.costo_unitario };
-        return { id: a.id, nombre: a.nombre, ...al, unidades: unidadesDeColumna(al), unidadInicial: unidadInicialColumna(al) };
+        const al = { unidad_medida: a.unidad_medida, equivalencia_g: a.equivalencia_g, costo_unitario: a.costo_unitario, consumo_en_unidad_compra: a.consumo_en_unidad_compra };
+        return { id: a.id, nombre: a.nombre, ...al, unidadInicial: unidadInicialColumna(al) };
       })}
       avisos={{ externos, deCategoria }}
     />

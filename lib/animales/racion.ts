@@ -6,7 +6,7 @@
 // Y `frecuencia` dice a qué período corresponde esa cantidad (diaria, semanal, mensual...).
 // Todo se devuelve en unidad BASE (g/ml/unidad) para poder sumar entre alimentos.
 
-import { aBase, costoCOP, type AlimentoUnidad } from "./unidades";
+import { aBase, costoCOP, textoConsumo, type AlimentoUnidad } from "./unidades";
 
 export type ModoRacion = "individual" | "grupal";
 export type FrecuenciaRacion = "diaria" | "semanal" | "quincenal" | "mensual";
@@ -118,8 +118,13 @@ export function sugerenciaDeEntrega(
   return { cantidad: String(base), unidad: liquido ? "ml" : "g" };
 }
 
-/** Texto corto para la UI: "800 g por cabeza · diaria" / "5 kg al lote · diaria". */
-export function describirRacion(racion: RacionCalculo): string {
+/**
+ * Texto corto para la UI: "800 g por cabeza · diaria" / "5.000 g al lote · diaria". Con el
+ * alimento, la cantidad sale en su unidad de consumo (g, o paca para el heno).
+ */
+export function describirRacion(racion: RacionCalculo, alimento?: AlimentoUnidad): string {
   const destino = racion.modo === "individual" ? "por cabeza" : "al lote";
-  return `${racion.cantidad.toLocaleString("es-CO")} ${racion.unidad} ${destino} · ${racion.frecuencia}`;
+  const base = alimento ? aBase(racion.cantidad, racion.unidad, alimento) : null;
+  const cantidad = alimento && base !== null ? textoConsumo(base, alimento) : `${racion.cantidad.toLocaleString("es-CO")} ${racion.unidad}`;
+  return `${cantidad} ${destino} · ${racion.frecuencia}`;
 }

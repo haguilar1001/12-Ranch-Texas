@@ -23,6 +23,30 @@ export function franjasDeCategoria(nombreCategoria: string): readonly Franja[] {
   return nombreCategoria.trim().toUpperCase() === NOMBRE_CATEGORIA_EQUINOS ? FRANJAS_EQUINOS : FRANJAS_DEFAULT;
 }
 
+/** Etiqueta corta de cada turno. */
+export const ETIQUETA_TURNO: Record<Franja, string> = { "07:00": "7 a. m.", "12:00": "12 m.", "16:00": "4 p. m." };
+
+/** Solo los turnos que existen, sin repetir y en orden del día ("07:00" < "12:00" < "16:00"). */
+export function franjasValidas(franjas: readonly string[] | null | undefined): Franja[] {
+  return TODAS_LAS_FRANJAS.filter((f) => (franjas ?? []).includes(f));
+}
+
+/**
+ * Los turnos de UNA ración: los suyos si los tiene (p. ej. el heno de equinos, solo 16:00) y,
+ * si no, los de su categoría. La cantidad del día se reparte entre estos.
+ */
+export function franjasEfectivas(nombreCategoria: string, franjas: readonly string[] | null | undefined): readonly Franja[] {
+  const propias = franjasValidas(franjas);
+  return propias.length > 0 ? propias : franjasDeCategoria(nombreCategoria);
+}
+
+/** "solo 4 p. m." / "7 a. m. y 4 p. m." para el resumen; null si usa los de la categoría. */
+export function textoTurnos(franjas: readonly string[] | null | undefined): string | null {
+  const v = franjasValidas(franjas);
+  if (v.length === 0) return null;
+  return v.length === 1 ? `solo ${ETIQUETA_TURNO[v[0]]}` : v.map((f) => ETIQUETA_TURNO[f]).join(" y ");
+}
+
 /** true si el texto de `horario` marca la ración como de acceso libre (no se reparte por franja). */
 export function esConsumoLibre(horario: string | null | undefined): boolean {
   return (horario ?? "").trim().toUpperCase() === MARCA_CONSUMO_LIBRE;

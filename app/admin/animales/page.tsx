@@ -1,10 +1,11 @@
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { obtenerSesion, tieneRol, puedeOperarGranja } from "@/lib/auth/sesion";
-import { formatearBase, costoCOP, type AlimentoUnidad } from "@/lib/animales/unidades";
+import { aBase, textoCompra, textoConsumo, textoPeso, unidadConsumo, costoCOP, type AlimentoUnidad } from "@/lib/animales/unidades";
 import { consumoBaseDiario, costoDiario, costoMensual, describirRacion, sugerenciaDeEntrega } from "@/lib/animales/racion";
 import { diasDeAutonomia } from "@/lib/animales/existencia";
 import { inicioDelDiaOperativo, formatearFechaHoraCortaBogota, fechaBogota, fechaAMD } from "@/lib/tiempo";
+import { textoTurnos } from "@/lib/animales/auto-alimentacion";
 import { racionVigenteEn, diaComoFecha } from "@/lib/animales/vigencia";
 import { etiquetaMotivoExtra } from "@/lib/animales/fuera-dieta";
 import { resumirPorTipo, ETIQUETA_ANIMAL, type TipoMovAnimal } from "@/lib/inventario/kardex";
@@ -84,10 +85,11 @@ export default async function AnimalesPage({ searchParams }: { searchParams: Pro
     cabezasPorCategoria.set(a.categoria_id, (cabezasPorCategoria.get(a.categoria_id) ?? 0) + a.cantidad);
   }
 
-  const unidadDe = (a: { unidad_medida: string; equivalencia_g: number | null; costo_unitario: number | null }): AlimentoUnidad => ({
+  const unidadDe = (a: { unidad_medida: string; equivalencia_g: number | null; costo_unitario: number | null; consumo_en_unidad_compra: boolean }): AlimentoUnidad => ({
     unidad_medida: a.unidad_medida,
     equivalencia_g: a.equivalencia_g,
     costo_unitario: a.costo_unitario,
+    consumo_en_unidad_compra: a.consumo_en_unidad_compra,
   });
 
   // ---- Raciones con su cálculo (aquí vive la regla individual vs. grupal).
@@ -122,8 +124,13 @@ export default async function AnimalesPage({ searchParams }: { searchParams: Pro
         ? [etiquetaMotivoExtra(r.motivo_extra), r.ordenado_por ? `ordenó ${r.ordenado_por}` : null, r.vigente_hasta ? `hasta ${fechaAMD(r.vigente_hasta)}` : null].filter(Boolean).join(" · ")
         : null,
       cabezas,
-      resumen: describirRacion(calc),
-      diarioTexto: diario === null ? null : formatearBase(diario, al),
+      resumen: [describirRacion(calc, al), textoTurnos(r.franjas)].filter(Boolean).join(" · "),
+      franjas: r.franjas,
+      turnosTexto: textoTurnos(r.franjas),
+      diarioTexto: diario === null ? null : textoConsumo(diario, al),
+      // Para editar: la cantidad en la unidad de consumo (g, o paca para el heno).
+      cantidadConsumo: ((aBase(r.cantidad, r.unidad, al) ?? r.cantidad) / unidadConsumo(al).base).toLocaleString("es-CO", { maximumFractionDigits: unidadConsumo(al).decimales, useGrouping: false }),
+      unidadConsumo: unidadConsumo(al).unidad,
       sugerido: sugerenciaDeEntrega(calc, cabezas, al),
       costoDiario: costoDiario(calc, cabezas, al),
       costoMensual: costoMensual(calc, cabezas, al),
@@ -142,9 +149,12 @@ export default async function AnimalesPage({ searchParams }: { searchParams: Pro
       costo_unitario: a.costo_unitario,
       equivalencia_g: a.equivalencia_g,
       existencia_base: a.existencia_base,
-      existenciaTexto: a.existencia_base === null ? null : formatearBase(a.existencia_base, al),
+      consumo_en_unidad_compra: a.consumo_en_unidad_compra,
+      existenciaTexto: a.existencia_base === null ? null : textoCompra(a.existencia_base, al),
+      existenciaPeso: a.existencia_base === null ? null : textoPeso(a.existencia_base, al),
+      consumoDiarioPeso: consumo > 0 ? textoPeso(consumo, al) : null,
       valorExistencia: a.existencia_base === null ? null : costoCOP(a.existencia_base, al),
-      consumoDiarioTexto: consumo > 0 ? formatearBase(consumo, al) : null,
+      consumoDiarioTexto: consumo > 0 ? textoCompra(consumo, al) : null,
       costoDiario: consumo > 0 ? costoCOP(consumo, al) : null,
       autonomiaDias: diasDeAutonomia(a.existencia_base, consumo),
       convertible: a.equivalencia_g !== null || ["kg", "g", "litro", "l", "ml", "unidad"].includes(a.unidad_medida.toLowerCase()),
@@ -204,8 +214,8 @@ export default async function AnimalesPage({ searchParams }: { searchParams: Pro
       destino: b.animal?.nombre ?? b.categoria?.nombre ?? "—",
       recinto: b.recinto?.nombre ?? null,
       alimento: b.alimento.nombre,
-      entregadaTexto: formatearBase(b.cantidad_entregada, al),
-      planeadaTexto: b.cantidad_planeada === null ? null : formatearBase(b.cantidad_planeada, al),
+      entregadaTexto: textoConsumo(b.cantidad_entregada, al),
+      planeadaTexto: b.cantidad_planeada === null ? null : textoConsumo(b.cantidad_planeada, al),
       cumple: b.cantidad_planeada === null ? null : b.cantidad_entregada >= b.cantidad_planeada,
       costo: b.costo,
       estado: b.estado,
@@ -233,7 +243,7 @@ export default async function AnimalesPage({ searchParams }: { searchParams: Pro
     estadoGasto: c.gasto?.estado ?? null,
     lineas: c.detalle.map((d) => ({
       alimento: d.alimento.nombre,
-      cantidadTexto: formatearBase(d.cantidad_base, { ...unidadDe(d.alimento), unidad_medida: d.unidad }),
+      cantidadTexto: textoCompra(d.cantidad_base, unidadDe(d.alimento)),
       precio_unitario: d.precio_unitario,
       unidad: d.unidad,
       subtotal: d.subtotal,
