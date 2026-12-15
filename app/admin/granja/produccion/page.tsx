@@ -31,7 +31,9 @@ export default async function ProduccionPage({ searchParams }: { searchParams: P
       select: { fecha: true, valor: true, producto: { select: { nombre: true } } },
     }),
     prisma.gasto.findMany({
-      where: { estado: { not: "anulado" }, fecha_gasto: { gte: new Date(`${anio}-01-01T00:00:00-05:00`), lt: new Date(`${anio + 1}-01-01T00:00:00-05:00`) }, rubro: { padre: { nombre: "GRANJA" } } },
+      where: { estado: { not: "anulado" }, fecha_gasto: { gte: new Date(`${anio}-01-01T00:00:00-05:00`), lt: new Date(`${anio + 1}-01-01T00:00:00-05:00`) }, rubro: { padre: { nombre: "GRANJA" }, NOT: { nombre: { equals: "ALIMENTO DE ANIMALES", mode: "insensitive" } } } },
+      // El alimento de los animales del parque no es costo de la producción (huevos, queso):
+      // se ve en el Reporte de gastos y en el presupuesto.
       orderBy: { fecha_gasto: "desc" },
       select: { id: true, fecha_gasto: true, total: true, descripcion: true, rubro: { select: { nombre: true } } },
     }),
