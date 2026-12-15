@@ -60,31 +60,31 @@ export default async function ActividadPage({ searchParams }: { searchParams: Pr
 
       <h2 className="mb-2 font-bold text-ranch-marron">Los que más la usan</h2>
       <div className={`${card} mb-5 overflow-x-auto`}>
-        <table className="w-full text-sm">
+        <table className="w-full text-xs uppercase leading-tight whitespace-nowrap">
           <thead>
             <tr className="border-b border-ranch-marron/15 text-left text-xs uppercase text-ranch-marron/50">
-              <th className="px-3 py-2">#</th><th className="px-3 py-2">Usuario</th><th className="px-3 py-2">Perfil</th><th className="px-3 py-2 text-right">Registros</th><th className="px-3 py-2 text-right">Cambios</th>
-              <th className="px-3 py-2 text-right">Días activo</th><th className="px-3 py-2">En qué la usa</th><th className="px-3 py-2">Último ingreso</th><th className="px-3 py-2 text-right">Días sin usar</th>
+              <th className="px-3 py-1">#</th><th className="px-3 py-1">Usuario</th><th className="px-3 py-1">Perfil</th><th className="px-3 py-1 text-right">Registros</th><th className="px-3 py-1 text-right">Cambios</th>
+              <th className="px-3 py-1 text-right">Días activo</th><th className="px-3 py-1">En qué la usa</th><th className="px-3 py-1">Último ingreso</th><th className="px-3 py-1 text-right">Días sin usar</th>
             </tr>
           </thead>
           <tbody>
-            {!personas.length && <tr><td colSpan={9} className="px-3 py-6 text-center text-ranch-marron/50">Nadie registró nada en el período.</td></tr>}
+            {!personas.length && <tr><td colSpan={9} className="px-3 py-6 text-center text-ranch-marron/50 normal-case">Nadie registró nada en el período.</td></tr>}
             {personas.map((u, i) => (
               <tr key={u.id} className="border-b border-ranch-marron/10 align-top">
-                <td className="px-3 py-2 font-bold text-ranch-marron/60">{i + 1}</td>
-                <td className="whitespace-nowrap px-3 py-2">
+                <td className="px-3 py-0.5 font-bold text-ranch-marron/60">{i + 1}</td>
+                <td className="whitespace-nowrap px-3 py-0.5">
                   <Link href={`/admin/actividad/trazabilidad?usuario=${u.id}`} className="font-bold text-ranch-marron hover:underline">{u.nombre}</Link>
                 </td>
-                <td className="whitespace-nowrap px-3 py-2 text-xs uppercase">
+                <td className="whitespace-nowrap px-3 py-0.5 text-xs uppercase">
                   {perfilDe.get(u.id) ?? "—"}
-                  <span className="block normal-case text-ranch-marron/50">nivel {u.rol}</span>
+                  <span className="ml-2 normal-case text-ranch-marron/50">nivel {u.rol}</span>
                 </td>
-                <td className="px-3 py-2 text-right tabular-nums font-semibold">{formatearMiles(u.registros)}</td>
-                <td className="px-3 py-2 text-right tabular-nums">{formatearMiles(u.cambios)}</td>
-                <td className="px-3 py-2 text-right tabular-nums">{u.diasActivos}</td>
-                <td className="px-3 py-2 text-xs text-ranch-marron/70">{u.porModulo.slice(0, 3).map((m) => `${m.modulo} (${formatearMiles(m.n)})`).join(" · ") || "Solo cambios"}</td>
-                <td className="whitespace-nowrap px-3 py-2 text-xs tabular-nums">{fecha(u.ultimoIngreso)}</td>
-                <td className={`px-3 py-2 text-right text-xs ${colorDias(sinUsar.get(u.id) ?? null)}`}>{textoDias(sinUsar.get(u.id) ?? null)}</td>
+                <td className="px-3 py-0.5 text-right tabular-nums font-semibold">{formatearMiles(u.registros)}</td>
+                <td className="px-3 py-0.5 text-right tabular-nums">{formatearMiles(u.cambios)}</td>
+                <td className="px-3 py-0.5 text-right tabular-nums">{u.diasActivos}</td>
+                <td className="px-3 py-0.5 text-xs text-ranch-marron/70">{u.porModulo.slice(0, 3).map((m) => `${m.modulo} (${formatearMiles(m.n)})`).join(" · ") || "Solo cambios"}</td>
+                <td className="whitespace-nowrap px-3 py-0.5 text-xs tabular-nums">{fecha(u.ultimoIngreso)}</td>
+                <td className={`px-3 py-0.5 text-right text-xs ${colorDias(sinUsar.get(u.id) ?? null)}`}>{textoDias(sinUsar.get(u.id) ?? null)}</td>
               </tr>
             ))}
           </tbody>

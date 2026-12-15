@@ -58,12 +58,12 @@ export default function ConfigClient({ admin, hoy, params, areas, cargos }: {
             <button onClick={() => setEditando(null)} className="rounded-lg border px-3 py-1.5 text-sm">Cancelar</button>
           </div>
         )}
-        <table className="w-full text-sm">
+        <table className="w-full text-xs uppercase leading-tight whitespace-nowrap">
           <thead><tr className="text-left text-xs uppercase text-ranch-marron/50"><th className="py-1">Cargo</th><th className="text-right">Ordinario</th><th className="text-right">Domingo / festivo</th><th>Vigente desde</th><th></th></tr></thead>
           <tbody>
             {cargos.map((c) => (
               <tr key={c.id} className={`border-t border-ranch-marron/10 ${c.activo ? "" : "text-ranch-marron/40"}`}>
-                <td className="py-1">{c.nombre}{!c.activo && " (inactivo)"}{c.proxima && <span className="block text-xs text-ranch-verde">Desde {c.proxima.vigenteDesde}: {formatearCOP(c.proxima.ordinario)} / {formatearCOP(c.proxima.domingoFestivo)}</span>}</td>
+                <td className="py-0.5">{c.nombre}{!c.activo && " (inactivo)"}{c.proxima && <span className="ml-2 text-xs text-ranch-verde">Desde {c.proxima.vigenteDesde}: {formatearCOP(c.proxima.ordinario)} / {formatearCOP(c.proxima.domingoFestivo)}</span>}</td>
                 <td className="text-right">{c.vigente ? formatearCOP(c.vigente.ordinario) : "—"}</td>
                 <td className="text-right">{c.vigente ? formatearCOP(c.vigente.domingoFestivo) : "—"}</td>
                 <td className="text-xs">{c.vigente?.vigenteDesde ?? "—"}{c.historial > 1 && <span className="text-ranch-marron/50"> · {c.historial} tarifas</span>}</td>

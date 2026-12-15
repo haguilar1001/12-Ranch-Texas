@@ -14,7 +14,7 @@ import InputNumero from "@/components/InputNumero";
 const input = "rounded-lg border border-ranch-marron/30 px-3 py-2 text-sm";
 const boton = "rounded-lg bg-ranch-marron px-4 py-2 text-sm font-semibold text-ranch-crema disabled:opacity-50";
 const botonSec = "rounded-lg border border-ranch-marron/30 px-3 py-1.5 text-xs font-semibold text-ranch-marron hover:bg-ranch-crema/60";
-const th = "px-3 py-2 text-xs uppercase text-ranch-marron/60";
+const th = "px-3 py-1 text-xs uppercase text-ranch-marron/60";
 
 interface AnimalOpcion { id: string; nombre: string; categoria: string; cantidad: number }
 interface AlimentoOpcion { id: string; nombre: string; unidad_medida: string; equivalencia_g: number | null; costo_unitario: number | null; activo: boolean; consumo_en_unidad_compra: boolean }
@@ -145,7 +145,7 @@ export default function FueraDeDieta({
         <details className="mt-3 rounded-xl border border-amber-300 bg-white" open>
           <summary className="cursor-pointer px-3 py-2 text-sm font-semibold text-ranch-marron">Suplementos activos ({suplementos.length})</summary>
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
+            <table className="w-full text-left text-xs uppercase leading-tight whitespace-nowrap">
               <thead className="bg-ranch-crema/60">
                 <tr>
                   <th className={th}>Animal / grupo</th>
@@ -160,13 +160,13 @@ export default function FueraDeDieta({
               <tbody>
                 {suplementos.map((s) => (
                   <tr key={s.id} className="border-t border-ranch-marron/10" title={s.observaciones ?? undefined}>
-                    <td className="px-3 py-2 font-semibold text-ranch-marron">{s.destino}</td>
-                    <td className="px-3 py-2 text-ranch-marron/70">{s.alimento}</td>
-                    <td className="px-3 py-2 text-right text-ranch-marron/70">{s.cantidadTexto}</td>
-                    <td className="px-3 py-2 text-ranch-marron/70">{s.motivo}</td>
-                    <td className="px-3 py-2 text-ranch-marron/70">{s.ordenado_por ?? "—"}</td>
-                    <td className="px-3 py-2 text-ranch-marron/70">{s.hasta}</td>
-                    <td className="px-3 py-2 text-right">{esSupervisor && <button className={botonSec} disabled={busy} onClick={() => terminar(s)}>Terminar hoy</button>}</td>
+                    <td className="px-3 py-0.5 font-semibold text-ranch-marron">{s.destino}</td>
+                    <td className="px-3 py-0.5 text-ranch-marron/70">{s.alimento}</td>
+                    <td className="px-3 py-0.5 text-right text-ranch-marron/70">{s.cantidadTexto}</td>
+                    <td className="px-3 py-0.5 text-ranch-marron/70">{s.motivo}</td>
+                    <td className="px-3 py-0.5 text-ranch-marron/70">{s.ordenado_por ?? "—"}</td>
+                    <td className="px-3 py-0.5 text-ranch-marron/70">{s.hasta}</td>
+                    <td className="px-3 py-0.5 text-right">{esSupervisor && <button className={botonSec} disabled={busy} onClick={() => terminar(s)}>Terminar hoy</button>}</td>
                   </tr>
                 ))}
               </tbody>

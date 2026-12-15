@@ -64,13 +64,13 @@ export default function SubirCatalogo({ tipo, titulo }: { tipo: string; titulo: 
           {(r.errores?.length ?? 0) > 0 && (
             <div className="max-h-72 overflow-y-auto rounded-lg border border-red-200">
               <p className="bg-red-50 px-3 py-1.5 font-semibold text-red-700">{r.errores!.length} fila(s) con error: corrígelas en el Excel y vuelve a subirlo.</p>
-              <table className="w-full">
+              <table className="w-full uppercase leading-tight whitespace-nowrap">
                 <thead className="sticky top-0 bg-red-50"><tr><th className={th}>Fila</th><th className={th}>Qué corregir</th></tr></thead>
                 <tbody>
                   {r.errores!.map((e) => (
                     <tr key={e.fila} className="border-t border-red-100 align-top">
-                      <td className="px-3 py-1 font-semibold text-red-700">{e.fila}</td>
-                      <td className="px-3 py-1 text-red-700">{e.errores.join(" ")}</td>
+                      <td className="px-3 py-0.5 font-semibold text-red-700">{e.fila}</td>
+                      <td className="px-3 py-0.5 text-red-700">{e.errores.join(" ")}</td>
                     </tr>
                   ))}
                 </tbody>

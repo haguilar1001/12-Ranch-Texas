@@ -207,35 +207,35 @@ export default function ProduccionClient(p: Props) {
           </select>
         </div>
         <div className={`${card} overflow-x-auto`}>
-          <table className="w-full text-sm tabular-nums">
+          <table className="w-full text-xs tabular-nums uppercase leading-tight whitespace-nowrap">
             <thead>
               <tr className="border-b border-ranch-marron/15 text-xs uppercase text-ranch-marron/50">
-                <th className="px-3 py-2 text-left">Mes</th>
-                {productosConsolidado.map((n) => <th key={n} className="px-3 py-2 text-right">{n}</th>)}
-                <th className="px-3 py-2 text-right">Ingresos</th><th className="px-3 py-2 text-right">Extras</th><th className="px-3 py-2 text-right">Otros</th>
-                <th className="px-3 py-2 text-right">Egresos</th><th className="px-3 py-2 text-right">Neto</th>
+                <th className="px-3 py-1 text-left">Mes</th>
+                {productosConsolidado.map((n) => <th key={n} className="px-3 py-1 text-right">{n}</th>)}
+                <th className="px-3 py-1 text-right">Ingresos</th><th className="px-3 py-1 text-right">Extras</th><th className="px-3 py-1 text-right">Otros</th>
+                <th className="px-3 py-1 text-right">Egresos</th><th className="px-3 py-1 text-right">Neto</th>
               </tr>
             </thead>
             <tbody>
               {p.consolidado.map((m) => (
                 <tr key={m.mes} className={`border-b border-ranch-marron/10 ${m.totalIngresos || m.totalEgresos ? "" : "text-ranch-marron/30"}`}>
-                  <td className="px-3 py-1.5">{MESES[m.mes - 1]}</td>
-                  {productosConsolidado.map((n) => <td key={n} className="px-3 py-1.5 text-right">{m.ingresos[n] ? formatearCOP(m.ingresos[n]) : "—"}</td>)}
-                  <td className="px-3 py-1.5 text-right font-semibold">{formatearCOP(m.totalIngresos)}</td>
-                  <td className="px-3 py-1.5 text-right">{m.extras ? formatearCOP(m.extras) : "—"}</td>
-                  <td className="px-3 py-1.5 text-right">{m.otros ? formatearCOP(m.otros) : "—"}</td>
-                  <td className="px-3 py-1.5 text-right">{formatearCOP(m.totalEgresos)}</td>
-                  <td className={`px-3 py-1.5 text-right font-bold ${m.neto < 0 ? "text-red-700" : ""}`}>{formatearCOP(m.neto)}</td>
+                  <td className="px-3 py-0.5">{MESES[m.mes - 1]}</td>
+                  {productosConsolidado.map((n) => <td key={n} className="px-3 py-0.5 text-right">{m.ingresos[n] ? formatearCOP(m.ingresos[n]) : "—"}</td>)}
+                  <td className="px-3 py-0.5 text-right font-semibold">{formatearCOP(m.totalIngresos)}</td>
+                  <td className="px-3 py-0.5 text-right">{m.extras ? formatearCOP(m.extras) : "—"}</td>
+                  <td className="px-3 py-0.5 text-right">{m.otros ? formatearCOP(m.otros) : "—"}</td>
+                  <td className="px-3 py-0.5 text-right">{formatearCOP(m.totalEgresos)}</td>
+                  <td className={`px-3 py-0.5 text-right font-bold ${m.neto < 0 ? "text-red-700" : ""}`}>{formatearCOP(m.neto)}</td>
                 </tr>
               ))}
               <tr className="bg-ranch-crema/50 font-bold">
-                <td className="px-3 py-2">Total</td>
-                {productosConsolidado.map((n) => <td key={n} className="px-3 py-2 text-right">{formatearCOP(total((m) => m.ingresos[n] ?? 0))}</td>)}
-                <td className="px-3 py-2 text-right">{formatearCOP(total((m) => m.totalIngresos))}</td>
-                <td className="px-3 py-2 text-right">{formatearCOP(total((m) => m.extras))}</td>
-                <td className="px-3 py-2 text-right">{formatearCOP(total((m) => m.otros))}</td>
-                <td className="px-3 py-2 text-right">{formatearCOP(total((m) => m.totalEgresos))}</td>
-                <td className="px-3 py-2 text-right">{formatearCOP(total((m) => m.neto))}</td>
+                <td className="px-3 py-0.5">Total</td>
+                {productosConsolidado.map((n) => <td key={n} className="px-3 py-0.5 text-right">{formatearCOP(total((m) => m.ingresos[n] ?? 0))}</td>)}
+                <td className="px-3 py-0.5 text-right">{formatearCOP(total((m) => m.totalIngresos))}</td>
+                <td className="px-3 py-0.5 text-right">{formatearCOP(total((m) => m.extras))}</td>
+                <td className="px-3 py-0.5 text-right">{formatearCOP(total((m) => m.otros))}</td>
+                <td className="px-3 py-0.5 text-right">{formatearCOP(total((m) => m.totalEgresos))}</td>
+                <td className="px-3 py-0.5 text-right">{formatearCOP(total((m) => m.neto))}</td>
               </tr>
             </tbody>
           </table>
@@ -246,23 +246,23 @@ export default function ProduccionClient(p: Props) {
         <section className="lg:col-span-2">
           <h2 className="mb-2 font-bold text-ranch-marron">Movimientos recientes</h2>
           <div className={`${card} max-h-[32rem] overflow-y-auto`}>
-            <table className="w-full text-sm">
+            <table className="w-full text-xs uppercase leading-tight whitespace-nowrap">
               <tbody>
-                {!p.movimientos.length && <tr><td className="px-3 py-6 text-center text-ranch-marron/50">Todavía no hay movimientos.</td></tr>}
+                {!p.movimientos.length && <tr><td className="px-3 py-6 text-center text-ranch-marron/50 normal-case">Todavía no hay movimientos.</td></tr>}
                 {p.movimientos.map((m) => {
                   const ef = EFECTO_PRODUCTO[m.tipo];
                   return (
                     <tr key={m.id} className={`border-b border-ranch-marron/10 align-top ${m.anulado ? "text-ranch-marron/40 line-through" : ""}`}>
-                      <td className="whitespace-nowrap px-3 py-1.5 text-xs">{fechaCorta(m.fecha)}</td>
-                      <td className="px-3 py-1.5"><b>{m.producto}</b> <span className="text-xs">{ETIQUETA_MOV_PRODUCTO[m.tipo]}</span>
-                        {m.detalle && <span className="block text-xs text-ranch-marron/60">{m.detalle}</span>}
-                        {m.anulado && m.motivo_anulacion && <span className="block text-xs">Anulado: {m.motivo_anulacion}</span>}
+                      <td className="whitespace-nowrap px-3 py-0.5 text-xs">{fechaCorta(m.fecha)}</td>
+                      <td className="px-3 py-0.5"><b>{m.producto}</b> <span className="text-xs">{ETIQUETA_MOV_PRODUCTO[m.tipo]}</span>
+                        {m.detalle && <span className="ml-2 inline-block max-w-[260px] truncate align-bottom text-xs text-ranch-marron/60" title={m.detalle ?? undefined}>{m.detalle}</span>}
+                        {m.anulado && m.motivo_anulacion && <span className="ml-2 text-xs">Anulado: {m.motivo_anulacion}</span>}
                       </td>
-                      <td className={`whitespace-nowrap px-3 py-1.5 text-right tabular-nums ${ef === "entrada" ? "text-green-700" : ef === "salida" ? "text-red-700" : ""}`}>
+                      <td className={`whitespace-nowrap px-3 py-0.5 text-right tabular-nums ${ef === "entrada" ? "text-green-700" : ef === "salida" ? "text-red-700" : ""}`}>
                         {ef === "entrada" ? "+" : ef === "salida" ? "−" : "= "}{formatearCantidad(m.cantidad, m.unidad)}
-                        {m.valor ? <span className="block text-xs text-ranch-marron">{formatearCOP(m.valor)}</span> : null}
+                        {m.valor ? <span className="ml-2 text-xs text-ranch-marron">{formatearCOP(m.valor)}</span> : null}
                       </td>
-                      <td className="whitespace-nowrap px-3 py-1.5 text-right">
+                      <td className="whitespace-nowrap px-3 py-0.5 text-right">
                         {p.esSupervisor && !m.anulado && <Anular id={m.id} tipo="mov" anulando={anulando} setAnulando={setAnulando} busy={busy}
                           onAnular={async (motivo) => { if (await correr(() => anularMovProducto(m.id, motivo), m.tipo === "venta" ? "Venta anulada (también en ventas fuera de taquilla)." : "Anulado.")) setAnulando(null); }} />}
                       </td>

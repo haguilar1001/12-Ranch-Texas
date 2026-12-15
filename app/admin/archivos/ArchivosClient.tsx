@@ -114,21 +114,21 @@ export default function ArchivosClient({ tipos, archivos, todos }: { tipos: Tipo
                 <p className="text-sm text-ranch-marron/40">Aún no se ha cargado ninguno.</p>
               ) : (
                 <div className="overflow-x-auto">
-                  <table className="w-full text-sm">
+                  <table className="w-full text-xs uppercase leading-tight whitespace-nowrap">
                     <thead><tr className="text-left text-xs text-ranch-marron/50"><th className="py-1">Periodo</th><th>Archivo</th><th>Qué cargó</th><th>Cargó</th><th>Estado</th><th></th></tr></thead>
                     <tbody>
                       {lista.map((a) => (
                         <tr key={a.id} className={`border-t border-ranch-marron/10 align-top ${a.estado !== "procesado" ? "text-ranch-marron/40" : ""}`}>
-                          <td className="whitespace-nowrap py-1.5 pr-2 font-medium">{periodo(a)}</td>
+                          <td className="whitespace-nowrap py-0.5 pr-2 font-medium">{periodo(a)}</td>
                           <td className="pr-2"><a href={`/admin/archivos/${a.id}/descargar`} className="underline" title="Descargar el original">{a.nombre}</a> <span className="text-xs text-ranch-marron/40">{kb(a.tamano)}</span></td>
                           <td className="pr-2">
                             {describir(a.tipo, a.resumen)}
                             {Array.isArray(a.resumen.avisos) && (a.resumen.avisos as string[]).length > 0 && (
                               <details className="text-xs text-amber-800"><summary>{(a.resumen.avisos as string[]).length} aviso(s)</summary><ul className="list-disc pl-4">{(a.resumen.avisos as string[]).map((x) => <li key={x}>{x}</li>)}</ul></details>
                             )}
-                            {a.motivo && <span className="block text-xs">Motivo: {a.motivo}</span>}
+                            {a.motivo && <span className="ml-2 text-xs">Motivo: {a.motivo}</span>}
                           </td>
-                          <td className="whitespace-nowrap pr-2 text-xs">{a.cargadoPor}<br />{fechaHoraAMD(a.cargado)}</td>
+                          <td className="whitespace-nowrap pr-2 text-xs">{a.cargadoPor} · {fechaHoraAMD(a.cargado)}</td>
                           <td className="whitespace-nowrap pr-2">{ESTADO[a.estado] ?? a.estado}</td>
                           <td className="text-right">
                             {a.estado === "procesado" && (anulando?.id === a.id ? (

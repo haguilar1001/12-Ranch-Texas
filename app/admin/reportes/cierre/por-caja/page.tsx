@@ -62,13 +62,13 @@ export default async function CierrePorCajaPage({
           <p className="py-10 text-center text-ranch-marron/50">Ese día no hubo ventas.</p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-sm">
+            <table className="w-full border-collapse text-xs uppercase leading-tight whitespace-nowrap">
               <thead>
                 <tr className="bg-ranch-crema">
-                  <th rowSpan={2} className="whitespace-nowrap border border-ranch-marron/25 px-3 py-2 text-left font-bold uppercase text-ranch-marron">
+                  <th rowSpan={2} className="whitespace-nowrap border border-ranch-marron/25 px-3 py-1 text-left font-bold uppercase text-ranch-marron">
                     Concepto
                   </th>
-                  <th rowSpan={2} className="whitespace-nowrap border border-ranch-marron/25 px-2 py-2 text-right font-bold uppercase text-ranch-marron">
+                  <th rowSpan={2} className="whitespace-nowrap border border-ranch-marron/25 px-2 py-1 text-right font-bold uppercase text-ranch-marron">
                     Vr Unit
                   </th>
                   {m.cajas.map((c) => (

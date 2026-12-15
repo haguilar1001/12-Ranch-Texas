@@ -86,7 +86,7 @@ const input = "rounded-lg border border-ranch-marron/30 px-3 py-2 text-sm";
 const boton = "rounded-lg bg-ranch-marron px-4 py-2 text-sm font-semibold text-ranch-crema disabled:opacity-50";
 const botonSec = "rounded-lg border border-ranch-marron/30 px-3 py-1.5 text-xs font-semibold text-ranch-marron hover:bg-ranch-crema/60 disabled:opacity-50";
 const card = "rounded-2xl border-2 border-ranch-marron/15 bg-white";
-const th = "px-3 py-2 text-xs uppercase text-ranch-marron/60";
+const th = "px-3 py-1 text-xs uppercase text-ranch-marron/60";
 const etiquetaEstado = (e: string) => e.replace(/_/g, " ");
 
 type Correr = (fn: () => Promise<{ ok: boolean; error?: string; aviso?: string }>, exito: string) => Promise<boolean>;
@@ -263,7 +263,7 @@ function Inventario({
       )}
 
       <div className={`overflow-x-auto ${card}`}>
-        <table className="w-full text-left text-sm">
+        <table className="w-full text-left text-xs uppercase leading-tight whitespace-nowrap">
           <thead className="bg-ranch-crema/60">
             <tr>
               <th className={th}>Código</th>
@@ -285,7 +285,7 @@ function Inventario({
               />
             ))}
             {visibles.length === 0 && (
-              <tr><td colSpan={8} className="px-3 py-6 text-center text-ranch-marron/50">No hay equipos con ese filtro.</td></tr>
+              <tr><td colSpan={8} className="px-3 py-6 text-center text-ranch-marron/50 normal-case">No hay equipos con ese filtro.</td></tr>
             )}
           </tbody>
         </table>
@@ -348,14 +348,14 @@ export function CargaExcel({ onListo }: { onListo: () => void }) {
           {r.avisos?.map((a) => <p key={a} className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">{a}</p>)}
 
           {(r.porGrupo?.length ?? 0) > 0 && (
-            <table className="text-sm">
+            <table className="text-xs uppercase leading-tight whitespace-nowrap">
               <thead><tr><th className={th}>Grupo</th><th className={`${th} text-right`}>Equipos</th><th className={`${th} text-right`}>Unidades</th></tr></thead>
               <tbody>
                 {r.porGrupo!.map((g) => (
                   <tr key={g.grupo} className="border-t border-ranch-marron/10">
-                    <td className="px-3 py-1 text-ranch-marron">{g.grupo}</td>
-                    <td className="px-3 py-1 text-right">{formatearMiles(g.equipos)}</td>
-                    <td className="px-3 py-1 text-right">{formatearMiles(g.unidades)}</td>
+                    <td className="px-3 py-0.5 text-ranch-marron">{g.grupo}</td>
+                    <td className="px-3 py-0.5 text-right">{formatearMiles(g.equipos)}</td>
+                    <td className="px-3 py-0.5 text-right">{formatearMiles(g.unidades)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -364,13 +364,13 @@ export function CargaExcel({ onListo }: { onListo: () => void }) {
 
           {(r.errores?.length ?? 0) > 0 && (
             <div className="max-h-72 overflow-y-auto rounded-lg border border-red-200">
-              <table className="w-full text-sm">
+              <table className="w-full text-xs uppercase leading-tight whitespace-nowrap">
                 <thead className="sticky top-0 bg-red-50"><tr><th className={th}>Fila</th><th className={th}>Qué corregir</th></tr></thead>
                 <tbody>
                   {r.errores!.map((e) => (
                     <tr key={e.fila} className="border-t border-red-100 align-top">
-                      <td className="px-3 py-1 font-semibold text-red-700">{e.fila}</td>
-                      <td className="px-3 py-1 text-red-700">{e.errores.join(" ")}</td>
+                      <td className="px-3 py-0.5 font-semibold text-red-700">{e.fila}</td>
+                      <td className="px-3 py-0.5 text-red-700">{e.errores.join(" ")}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -497,21 +497,21 @@ function FilaEquipo({
   return (
     <>
       <tr className={`border-t border-ranch-marron/10 align-top ${e.cantidad === 0 ? "opacity-50" : ""}`}>
-        <td className="px-3 py-2 font-mono text-xs text-ranch-marron/70">{e.codigo ?? "—"}</td>
-        <td className="px-3 py-2 font-semibold text-ranch-marron">
+        <td className="px-3 py-0.5 font-mono text-xs text-ranch-marron/70">{e.codigo ?? "—"}</td>
+        <td className="px-3 py-0.5 font-semibold text-ranch-marron">
           <a href={`/admin/equipos/${e.id}`} className="hover:underline" title="Hoja de vida">{e.nombre}</a>
           {e.fotos > 0 && <a href={`/admin/equipos/${e.id}`} title="Ver fotos" className="ml-1.5 whitespace-nowrap text-xs font-normal text-ranch-marron/60">📷 {e.fotos}</a>}
-          <span className="block text-xs font-normal text-ranch-marron/50">
+          <span className="ml-2 text-xs font-normal text-ranch-marron/50">
             {[e.serie && `Serie ${e.serie}`, e.responsable && `A cargo: ${e.responsable}`, garantiaVigente && `Garantía hasta ${e.garantia_hasta}`].filter(Boolean).join(" · ")}
           </span>
         </td>
-        <td className="px-3 py-2 text-ranch-marron/70">{e.grupo}</td>
-        <td className="px-3 py-2 text-ranch-marron/70">{[e.marca, e.referencia ?? e.modelo].filter(Boolean).join(" · ") || "—"}</td>
-        <td className="px-3 py-2 text-right font-bold text-ranch-marron">{formatearMiles(e.cantidad)}</td>
-        <td className="px-3 py-2 text-ranch-marron/70">
-          {e.area ?? "—"}{e.ubicacion && <span className="block text-xs text-ranch-marron/45">{e.ubicacion}</span>}
+        <td className="px-3 py-0.5 text-ranch-marron/70">{e.grupo}</td>
+        <td className="px-3 py-0.5 text-ranch-marron/70">{[e.marca, e.referencia ?? e.modelo].filter(Boolean).join(" · ") || "—"}</td>
+        <td className="px-3 py-0.5 text-right font-bold text-ranch-marron">{formatearMiles(e.cantidad)}</td>
+        <td className="px-3 py-0.5 text-ranch-marron/70">
+          {e.area ?? "—"}{e.ubicacion && <span className="ml-2 text-xs text-ranch-marron/45">{e.ubicacion}</span>}
         </td>
-        <td className="px-3 py-2">
+        <td className="px-3 py-0.5">
           {e.cantidad > 0 && e.estado !== "dado_de_baja" ? (
             <select
               className={`rounded-full px-2 py-0.5 text-xs font-semibold ${ESTADO_EQUIPO[e.estado] ?? ""}`}
@@ -524,7 +524,7 @@ function FilaEquipo({
             <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${ESTADO_EQUIPO.dado_de_baja}`}>dado de baja</span>
           )}
         </td>
-        <td className="px-3 py-2">
+        <td className="px-3 py-0.5">
           <div className="flex justify-end">
             <MenuAcciones
               opciones={[
@@ -708,7 +708,7 @@ function Novedades({
         </select>
       </div>
       <div className={`overflow-x-auto ${card}`}>
-        <table className="w-full text-left text-sm">
+        <table className="w-full text-left text-xs uppercase leading-tight whitespace-nowrap">
           <thead className="bg-ranch-crema/60">
             <tr>
               <th className={th}>Fecha</th><th className={th}>Equipo</th><th className={th}>Novedad</th>
@@ -721,20 +721,20 @@ function Novedades({
               const signo = ef === "entrada" ? "+" : ef === "salida" ? "−" : ef === "ajuste" ? "=" : "↔";
               return (
                 <tr key={m.id} className={`border-t border-ranch-marron/10 align-top ${m.anulado ? "opacity-50" : ""}`}>
-                  <td className="whitespace-nowrap px-3 py-2 text-ranch-marron/70">{fechaAMD(m.fecha)}</td>
-                  <td className="px-3 py-2 font-semibold text-ranch-marron">{m.equipo}{m.codigo && <span className="block font-mono text-xs font-normal text-ranch-marron/50">{m.codigo}</span>}</td>
-                  <td className="px-3 py-2 text-ranch-marron/80">
+                  <td className="whitespace-nowrap px-3 py-0.5 text-ranch-marron/70">{fechaAMD(m.fecha)}</td>
+                  <td className="px-3 py-0.5 font-semibold text-ranch-marron">{m.equipo}{m.codigo && <span className="ml-2 font-mono text-xs font-normal text-ranch-marron/50">{m.codigo}</span>}</td>
+                  <td className="px-3 py-0.5 text-ranch-marron/80">
                     {m.etiqueta}
                     {m.anulado && <span className="ml-1 rounded-full bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-700">anulada</span>}
                   </td>
-                  <td className={`px-3 py-2 text-right font-bold ${ef === "salida" ? "text-red-600" : ef === "entrada" ? "text-ranch-verde" : "text-ranch-marron"}`}>{signo}{formatearMiles(m.cantidad)}</td>
-                  <td className="px-3 py-2 text-xs text-ranch-marron/70">
+                  <td className={`px-3 py-0.5 text-right font-bold ${ef === "salida" ? "text-red-600" : ef === "entrada" ? "text-ranch-verde" : "text-ranch-marron"}`}>{signo}{formatearMiles(m.cantidad)}</td>
+                  <td className="px-3 py-0.5 text-xs text-ranch-marron/70">
                     {[(m.origen || m.destino) ? `${m.origen ?? "—"} → ${m.destino ?? "—"}` : null, m.motivo, m.tercero, m.valor ? formatearCOP(m.valor) : null].filter(Boolean).join(" · ") || "—"}
-                    {m.anulado && m.motivo_anulacion && <span className="block text-red-700">Anulada: {m.motivo_anulacion}</span>}
+                    {m.anulado && m.motivo_anulacion && <span className="ml-2 text-red-700">Anulada: {m.motivo_anulacion}</span>}
                   </td>
-                  <td className="px-3 py-2 text-right">
+                  <td className="px-3 py-0.5 text-right">
                     {esAdmin && m.anulable && (anulando?.id === m.id ? (
-                      <div className="flex flex-wrap justify-end gap-1">
+                      <div className="flex flex-nowrap justify-end gap-1">
                         <input className={`${input} w-40`} placeholder="Motivo" value={anulando.motivo} onChange={(e) => setAnulando({ ...anulando, motivo: e.target.value })} />
                         <button className={botonSec} disabled={busy} onClick={async () => { if (await correr(() => anularNovedadEquipo(m.id, anulando.motivo), "Novedad anulada; las unidades se recalcularon.")) setAnulando(null); }}>Confirmar</button>
                         <button className={botonSec} onClick={() => setAnulando(null)}>No</button>
@@ -746,7 +746,7 @@ function Novedades({
                 </tr>
               );
             })}
-            {visibles.length === 0 && <tr><td colSpan={6} className="px-3 py-6 text-center text-ranch-marron/50">Sin novedades registradas.</td></tr>}
+            {visibles.length === 0 && <tr><td colSpan={6} className="px-3 py-6 text-center text-ranch-marron/50 normal-case">Sin novedades registradas.</td></tr>}
           </tbody>
         </table>
       </div>
@@ -772,7 +772,7 @@ function Grupos({ grupos, busy, correr }: { grupos: Props["grupos"]; busy: boole
       </section>
 
       <div className={`overflow-x-auto ${card}`}>
-        <table className="w-full text-left text-sm">
+        <table className="w-full text-left text-xs uppercase leading-tight whitespace-nowrap">
           <thead className="bg-ranch-crema/60">
             <tr><th className={th}>Grupo</th><th className={th}>Descripción</th><th className={`${th} text-center`}>Equipos</th><th className={th}></th></tr>
           </thead>
@@ -781,14 +781,14 @@ function Grupos({ grupos, busy, correr }: { grupos: Props["grupos"]; busy: boole
               const editando = edicion?.id === g.id;
               return (
                 <tr key={g.id} className={`border-t border-ranch-marron/10 ${g.activo ? "" : "opacity-50"}`}>
-                  <td className="px-3 py-2 font-semibold text-ranch-marron">
+                  <td className="px-3 py-0.5 font-semibold text-ranch-marron">
                     {editando ? <input className={input} value={edicion.nombre} onChange={(e) => setEdicion({ ...edicion, nombre: e.target.value })} /> : g.nombre}
                   </td>
-                  <td className="px-3 py-2 text-ranch-marron/70">
+                  <td className="px-3 py-0.5 text-ranch-marron/70">
                     {editando ? <input className={`${input} w-full`} value={edicion.descripcion} onChange={(e) => setEdicion({ ...edicion, descripcion: e.target.value })} /> : g.descripcion ?? "—"}
                   </td>
-                  <td className="px-3 py-2 text-center text-ranch-marron/70">{g.equipos || "—"}</td>
-                  <td className="px-3 py-2">
+                  <td className="px-3 py-0.5 text-center text-ranch-marron/70">{g.equipos || "—"}</td>
+                  <td className="px-3 py-0.5">
                     <div className="flex justify-end gap-1">
                       {editando ? (
                         <>
@@ -806,7 +806,7 @@ function Grupos({ grupos, busy, correr }: { grupos: Props["grupos"]; busy: boole
                 </tr>
               );
             })}
-            {grupos.length === 0 && <tr><td colSpan={4} className="px-3 py-6 text-center text-ranch-marron/50">Todavía no hay grupos.</td></tr>}
+            {grupos.length === 0 && <tr><td colSpan={4} className="px-3 py-6 text-center text-ranch-marron/50 normal-case">Todavía no hay grupos.</td></tr>}
           </tbody>
         </table>
       </div>

@@ -95,7 +95,7 @@ export default async function CuadreDiaPage({ searchParams }: { searchParams: Pr
           <section className="mt-4 rounded-xl border-2 border-ranch-marron/20 bg-white p-4">
             <h2 className="mb-2 text-sm font-bold text-ranch-marron">Detalle por turno ({c.turnos})</h2>
             <div className="overflow-x-auto">
-              <table className="w-full text-sm">
+              <table className="w-full text-xs uppercase leading-tight whitespace-nowrap">
                 <thead>
                   <tr className="text-left text-ranch-marron/60">
                     <th className="py-1">Caja</th><th>Cajero</th><th>Estado</th>
@@ -105,7 +105,7 @@ export default async function CuadreDiaPage({ searchParams }: { searchParams: Pr
                 <tbody>
                   {c.detalle.map((d) => (
                     <tr key={d.turnoId} className="border-t border-ranch-marron/10">
-                      <td className="py-2">{d.caja}</td>
+                      <td className="py-0.5">{d.caja}</td>
                       <td className="text-ranch-marron/70">{d.usuario}</td>
                       <td>
                         <span className={`rounded px-2 py-0.5 text-xs font-semibold ${d.estado === "cerrado" ? "bg-ranch-verde/15 text-ranch-verde" : "bg-amber-100 text-amber-800"}`}>

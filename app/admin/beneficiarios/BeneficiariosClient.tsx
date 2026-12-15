@@ -73,7 +73,7 @@ export default function BeneficiariosClient({ beneficiarios }: { beneficiarios: 
 
       <section className="rounded-2xl border-2 border-ranch-marron/20 bg-white p-4">
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="w-full text-xs uppercase leading-tight whitespace-nowrap">
             <thead>
               <tr className="text-left text-xs uppercase text-ranch-marron/50">
                 <th className="py-1">Nombre</th>
@@ -87,19 +87,19 @@ export default function BeneficiariosClient({ beneficiarios }: { beneficiarios: 
                 const ed = edicion?.id === b.id ? edicion : null;
                 return (
                   <tr key={b.id} className={`border-t border-ranch-marron/10 ${b.activo ? "" : "opacity-50"}`}>
-                    <td className="py-2 pr-2">
+                    <td className="py-0.5 pr-2">
                       {ed ? (
                         <input value={ed.nombre} onChange={(e) => setEdicion({ ...ed, nombre: e.target.value })} className="w-full min-w-[12rem] rounded border border-ranch-marron/30 px-2 py-1" />
                       ) : <span className="font-semibold text-ranch-marron">{b.nombre}</span>}
                     </td>
-                    <td className="py-2 pr-2 text-ranch-marron/70">
+                    <td className="py-0.5 pr-2 text-ranch-marron/70">
                       {ed ? (
                         <input value={ed.documento} onChange={(e) => setEdicion({ ...ed, documento: e.target.value })} className="w-36 rounded border border-ranch-marron/30 px-2 py-1" />
                       ) : (b.documento ?? <span className="text-xs text-ranch-marron/40">—</span>)}
                     </td>
-                    <td className="py-2 text-right text-xs text-ranch-marron/50">{b.usos || "—"}</td>
-                    <td className="py-2">
-                      <div className="flex flex-wrap justify-end gap-1">
+                    <td className="py-0.5 text-right text-xs text-ranch-marron/50">{b.usos || "—"}</td>
+                    <td className="py-0.5">
+                      <div className="flex flex-nowrap justify-end gap-1">
                         {ed ? (
                           <>
                             <button
@@ -131,7 +131,7 @@ export default function BeneficiariosClient({ beneficiarios }: { beneficiarios: 
                 );
               })}
               {beneficiarios.length === 0 && (
-                <tr><td colSpan={4} className="py-6 text-center text-ranch-marron/50">Todavía no hay beneficiarios. Agrega el primero arriba.</td></tr>
+                <tr><td colSpan={4} className="py-6 text-center text-ranch-marron/50 normal-case">Todavía no hay beneficiarios. Agrega el primero arriba.</td></tr>
               )}
             </tbody>
           </table>

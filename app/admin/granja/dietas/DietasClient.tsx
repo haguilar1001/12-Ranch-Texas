@@ -23,7 +23,7 @@ interface ColumnaEstado extends ColumnaVista { nueva?: boolean }
 const input = "rounded-lg border border-ranch-marron/30 px-3 py-2 text-sm";
 const boton = "rounded-lg bg-ranch-marron px-4 py-2 text-sm font-semibold text-ranch-crema disabled:opacity-50";
 const botonSec = "rounded-lg border border-ranch-marron/30 px-3 py-1.5 text-xs font-semibold text-ranch-marron hover:bg-ranch-crema/60 disabled:opacity-40";
-const th = "px-2 py-2 text-xs uppercase text-ranch-marron/60 align-bottom";
+const th = "px-2 py-1 text-xs uppercase text-ranch-marron/60 align-bottom";
 
 export default function DietasClient({
   puedeEditar, hoy, desde, categorias, categoriaId, filas, columnas: columnasIniciales, celdas, alimentos, avisos,
@@ -197,7 +197,7 @@ export default function DietasClient({
       )}
 
       <div className="max-h-[70vh] overflow-auto rounded-xl border border-ranch-marron/10 bg-white">
-        <table className="min-w-max border-separate border-spacing-0 text-left text-sm">
+        <table className="min-w-max border-separate border-spacing-0 text-left text-xs uppercase leading-tight whitespace-nowrap">
           <thead>
             <tr>
               <th className={`${th} sticky left-0 top-0 z-30 min-w-[10rem] border-r border-ranch-marron/10 bg-ranch-crema`}>
@@ -257,7 +257,7 @@ export default function DietasClient({
           <tbody>
             {filas.map((f) => (
               <tr key={f.id} className={sel.has(f.id) ? "bg-ranch-crema/50" : ""}>
-                <td className={`sticky left-0 z-10 min-w-[10rem] border-r border-t border-ranch-marron/10 px-2 py-1.5 ${sel.has(f.id) ? "bg-ranch-crema" : "bg-white"}`}>
+                <td className={`sticky left-0 z-10 min-w-[10rem] border-r border-t border-ranch-marron/10 px-2 py-0.5 ${sel.has(f.id) ? "bg-ranch-crema" : "bg-white"}`}>
                   <label className="flex items-center gap-2">
                     {puedeEditar && <input type="checkbox" aria-label={`Seleccionar ${f.nombre}`} checked={sel.has(f.id)} onChange={() => alternarSel(f.id)} />}
                     <span className="font-semibold text-ranch-marron">{f.nombre}</span>
@@ -271,7 +271,7 @@ export default function DietasClient({
                   const leido = leer(v);
                   const cambio = cambiadas.lista.some((x) => x.animal_id === f.id && x.alimento_id === c.alimento_id);
                   return (
-                    <td key={c.alimento_id} className={`border-t border-ranch-marron/10 px-1.5 py-1 text-center ${v.trim() === "" && !puedeEditar ? "bg-gray-100" : ""}`}>
+                    <td key={c.alimento_id} className={`border-t border-ranch-marron/10 px-1.5 py-0.5 text-center ${v.trim() === "" && !puedeEditar ? "bg-gray-100" : ""}`}>
                       {puedeEditar ? (
                         <InputNumero
                           decimales={3}
@@ -292,9 +292,9 @@ export default function DietasClient({
           </tbody>
           <tfoot>
             <tr>
-              <td className="sticky bottom-0 left-0 z-20 border-r border-t border-ranch-marron/10 bg-ranch-crema px-2 py-2 text-xs font-bold uppercase text-ranch-marron/70">
+              <td className="sticky bottom-0 left-0 z-20 border-r border-t border-ranch-marron/10 bg-ranch-crema px-2 py-0.5 text-xs font-bold uppercase text-ranch-marron/70">
                 Consumo diario
-                <span className="block text-[10px] font-normal normal-case">en unidad de compra, por día</span>
+                <span className="ml-2 text-[10px] font-normal normal-case">en unidad de compra, por día</span>
               </td>
               {columnas.map((c) => {
                 const a = alimentoDe(c.alimento_id);
@@ -302,10 +302,10 @@ export default function DietasClient({
                 const ahora = totalColumnaBase(filas.map((f) => ({ cabezas: f.cabezas, valor: valores[llave(f.id, c.alimento_id)] ?? "" })), c.unidad, a);
                 const antes = totalColumnaBase(filas.map((f) => ({ cabezas: f.cabezas, valor: inicial[llave(f.id, c.alimento_id)] ?? "" })), c.unidad, a);
                 return (
-                  <td key={c.alimento_id} className="sticky bottom-0 z-10 border-t border-ranch-marron/10 bg-ranch-crema px-1.5 py-2 text-center text-xs font-semibold text-ranch-marron">
+                  <td key={c.alimento_id} className="sticky bottom-0 z-10 border-t border-ranch-marron/10 bg-ranch-crema px-1.5 py-0.5 text-center text-xs font-semibold text-ranch-marron">
                     {ahora > 0 ? textoCompra(ahora, a) : "—"}
-                    {ahora > 0 && <span className="block text-[10px] font-normal text-ranch-marron/50">{textoPeso(ahora, a)}</span>}
-                    {ahora !== antes && <span className="block text-[10px] font-normal text-ranch-marron/55">antes: {antes > 0 ? textoCompra(antes, a) : "—"}</span>}
+                    {ahora > 0 && <span className="ml-2 text-[10px] font-normal text-ranch-marron/50">{textoPeso(ahora, a)}</span>}
+                    {ahora !== antes && <span className="ml-2 text-[10px] font-normal text-ranch-marron/55">antes: {antes > 0 ? textoCompra(antes, a) : "—"}</span>}
                   </td>
                 );
               })}

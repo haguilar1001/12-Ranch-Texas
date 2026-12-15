@@ -275,7 +275,7 @@ export default function PlanillaAlimentacion({
             </p>
           )}
           <div className="max-h-[70vh] overflow-auto rounded-xl border border-ranch-marron/10">
-            <table className="min-w-max border-separate border-spacing-0 text-left text-sm">
+            <table className="min-w-max border-separate border-spacing-0 text-left text-xs uppercase leading-tight whitespace-nowrap">
               <thead>
                 <tr className="bg-ranch-crema">
                   <th className={`${th} sticky left-0 top-0 z-30 min-w-[8rem] border-r border-ranch-marron/10 bg-ranch-crema`}>
@@ -345,7 +345,7 @@ export default function PlanillaAlimentacion({
                               const distinto = v.trim() !== x.sugerido;
                               return (
                                 <div key={x.racion_id} className={marca} title={titulo}>
-                                  {x.suplemento && <span className="block text-[8px] font-bold uppercase leading-none text-amber-700">+ extra</span>}
+                                  {x.suplemento && <span className="ml-2 text-[8px] font-bold uppercase leading-none text-amber-700">+ extra</span>}
                                   <InputNumero
                                     decimales={2}
                                     className={`w-16 rounded border px-1 py-0.5 text-right text-sm ${x.sinInventario ? "border-red-300 bg-red-50 text-red-700" : x.faltaEnBodega ? "border-red-400 text-red-700" : distinto ? "border-amber-400 bg-amber-50" : "border-ranch-marron/30"}`}
@@ -369,11 +369,11 @@ export default function PlanillaAlimentacion({
               </tbody>
               <tfoot>
                 <tr className="bg-ranch-crema">
-                  <td className="sticky bottom-0 left-0 z-20 border-r border-t border-ranch-marron/10 bg-ranch-crema px-1.5 py-1 text-[11px] font-bold uppercase text-ranch-marron/70">Se va a dar</td>
+                  <td className="sticky bottom-0 left-0 z-20 border-r border-t border-ranch-marron/10 bg-ranch-crema px-1.5 py-0.5 text-[11px] font-bold uppercase text-ranch-marron/70">Se va a dar</td>
                   {columnas.map((c) => {
                     const t = totalMarcado(c.alimento_id);
                     return (
-                      <td key={c.alimento_id} className="sticky bottom-0 z-10 border-t border-ranch-marron/10 bg-ranch-crema px-1 py-1 text-center text-[11px] font-semibold text-ranch-marron">
+                      <td key={c.alimento_id} className="sticky bottom-0 z-10 border-t border-ranch-marron/10 bg-ranch-crema px-1 py-0.5 text-center text-[11px] font-semibold text-ranch-marron">
                         {t > 0 ? `${numero(t)} ${nombreUnidad(c.unidad, t)}` : "—"}
                       </td>
                     );

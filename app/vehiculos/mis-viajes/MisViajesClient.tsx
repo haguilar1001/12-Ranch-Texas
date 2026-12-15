@@ -52,13 +52,13 @@ export default function MisViajesClient({
         {resumenPorDia.length === 0 ? (
           <p className="text-sm text-ranch-marron/50">Sin viajes cerrados todavía.</p>
         ) : (
-          <table className="w-full text-sm">
+          <table className="w-full text-xs uppercase leading-tight whitespace-nowrap">
             <tbody>
               {resumenPorDia.map((r) => (
                 <tr key={r.fecha} className="border-t border-ranch-marron/10">
-                  <td className="py-1.5 capitalize text-ranch-marron">{r.fecha}</td>
-                  <td className="py-1.5 text-right text-ranch-marron/60">{r.viajes} {r.viajes === 1 ? "viaje" : "viajes"}</td>
-                  <td className="py-1.5 text-right font-semibold text-ranch-marron">{r.km} km</td>
+                  <td className="py-0.5 capitalize text-ranch-marron">{r.fecha}</td>
+                  <td className="py-0.5 text-right text-ranch-marron/60">{r.viajes} {r.viajes === 1 ? "viaje" : "viajes"}</td>
+                  <td className="py-0.5 text-right font-semibold text-ranch-marron">{r.km} km</td>
                 </tr>
               ))}
             </tbody>
@@ -69,15 +69,15 @@ export default function MisViajesClient({
       <section className="rounded-2xl border-2 border-ranch-marron/20 bg-white p-4">
         <h2 className="mb-3 font-bold text-ranch-marron">Últimos cerrados</h2>
         {completados.length === 0 && <p className="text-sm text-ranch-marron/50">Aún no has cerrado ningún viaje.</p>}
-        <table className="w-full text-sm">
+        <table className="w-full text-xs uppercase leading-tight whitespace-nowrap">
           <tbody>
             {completados.map((c) => (
               <tr key={c.id} className="border-t border-ranch-marron/10">
-                <td className="py-1.5">
+                <td className="py-0.5">
                   <Link href={`/vehiculos/reporte/${c.id}`} className="hover:underline">{c.solicitante} — {c.vehiculo}</Link>
                 </td>
-                <td className="py-1.5 text-right text-ranch-marron/60">{c.km !== null ? `${c.km} km` : "—"}</td>
-                <td className="py-1.5 text-right text-xs text-ranch-marron/45">{c.cerrado}</td>
+                <td className="py-0.5 text-right text-ranch-marron/60">{c.km !== null ? `${c.km} km` : "—"}</td>
+                <td className="py-0.5 text-right text-xs text-ranch-marron/45">{c.cerrado}</td>
               </tr>
             ))}
           </tbody>

@@ -87,12 +87,12 @@ export default async function PresupuestoPage({ searchParams }: { searchParams: 
         <h2 className="mb-1 font-bold text-ranch-marron">Ejecución por grupo</h2>
         <p className="mb-3 text-xs text-ranch-marron/60">Real de los meses con estado de resultados contra el presupuesto de esos mismos meses. Verde = por debajo de lo presupuestado.</p>
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="w-full text-xs uppercase leading-tight whitespace-nowrap">
             <thead><tr className="text-left text-xs text-ranch-marron/60"><th className="py-1">Grupo</th><th className="text-right">Mensual</th><th className="text-right">Presupuesto periodo</th><th className="text-right">Real periodo</th><th className="text-right">Diferencia</th><th className="w-40 pl-3">Ejecución</th></tr></thead>
             <tbody>
               {grupos.map((g) => (
                 <tr key={g.grupo} className="border-t border-ranch-marron/10">
-                  <td className="py-1.5">{g.grupo}</td>
+                  <td className="py-0.5">{g.grupo}</td>
                   <td className="text-right tabular-nums">{g.mensual ? formatearCOP(g.mensual) : "—"}</td>
                   <td className="text-right tabular-nums text-ranch-marron/60">{g.periodo ? formatearCOP(g.periodo) : "—"}</td>
                   <td className="text-right tabular-nums">{meses ? formatearCOP(g.real) : "—"}</td>
@@ -112,14 +112,14 @@ export default async function PresupuestoPage({ searchParams }: { searchParams: 
         </div>
         <p className="mb-3 text-xs text-ranch-marron/60">Cada cuenta del presupuesto se compara con una cuenta del estado de resultados. Si una equivalencia no te parece, dímelo y la ajusto.</p>
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="w-full text-xs uppercase leading-tight whitespace-nowrap">
             <thead><tr className="text-left text-xs text-ranch-marron/60"><th className="py-1">Cuenta del presupuesto</th><th>Se compara con</th><th>Grupo</th><th className="text-right">Mensual</th><th className="text-right">Anual</th></tr></thead>
             <tbody>
               {lineas.map((l) => {
                 const eq = cuentaComparable(l.cuenta);
                 return (
                   <tr key={l.id} className="border-t border-ranch-marron/10">
-                    <td className="py-1.5">{l.cuenta}</td>
+                    <td className="py-0.5">{l.cuenta}</td>
                     <td className={eq === normalizarCuenta(l.cuenta) ? "text-ranch-marron/40" : "text-ranch-marron/80"}>{eq === normalizarCuenta(l.cuenta) ? "la misma" : eq}</td>
                     <td className="text-ranch-marron/60">{grupoGasto(l.cuenta)}</td>
                     <td className="text-right tabular-nums">{formatearCOP(l.valor)}</td>

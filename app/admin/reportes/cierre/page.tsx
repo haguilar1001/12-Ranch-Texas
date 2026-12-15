@@ -18,7 +18,7 @@ function Fila({
 }: {
   concepto: string; cantidad: number | null; unitario: number | null; total: number | null; fuerte?: boolean;
 }) {
-  const celda = `border border-ranch-marron/25 px-3 py-1.5 ${fuerte ? "font-bold text-ranch-marron" : "text-ranch-marron/85"}`;
+  const celda = `border border-ranch-marron/25 px-3 py-0.5 ${fuerte ? "font-bold text-ranch-marron" : "text-ranch-marron/85"}`;
   return (
     <tr className={fuerte ? "bg-ranch-crema/70" : ""}>
       <td className={`${celda} uppercase`}>{concepto}</td>
@@ -68,13 +68,13 @@ export default async function CierreDiaPage({
           </p>
         </header>
 
-        <table className="w-full border-collapse text-sm">
+        <table className="w-full border-collapse text-xs uppercase leading-tight whitespace-nowrap">
           <thead>
             <tr className="bg-ranch-crema">
-              <th className="border border-ranch-marron/25 px-3 py-1.5 text-left font-bold uppercase text-ranch-marron">Concepto</th>
-              <th className="border border-ranch-marron/25 px-3 py-1.5 text-right font-bold uppercase text-ranch-marron">Cant</th>
-              <th className="border border-ranch-marron/25 px-3 py-1.5 text-right font-bold uppercase text-ranch-marron">Vr Unit</th>
-              <th className="border border-ranch-marron/25 px-3 py-1.5 text-right font-bold uppercase text-ranch-marron">Vr Total</th>
+              <th className="border border-ranch-marron/25 px-3 py-1 text-left font-bold uppercase text-ranch-marron">Concepto</th>
+              <th className="border border-ranch-marron/25 px-3 py-1 text-right font-bold uppercase text-ranch-marron">Cant</th>
+              <th className="border border-ranch-marron/25 px-3 py-1 text-right font-bold uppercase text-ranch-marron">Vr Unit</th>
+              <th className="border border-ranch-marron/25 px-3 py-1 text-right font-bold uppercase text-ranch-marron">Vr Total</th>
             </tr>
           </thead>
           <tbody>
@@ -85,7 +85,7 @@ export default async function CierreDiaPage({
               <Fila key={f.concepto} concepto={f.concepto} cantidad={f.cantidad} unitario={0} total={0} />
             ))}
             {!hayMovimiento && (
-              <tr><td colSpan={4} className="border border-ranch-marron/25 px-3 py-6 text-center text-ranch-marron/50">Ese día no hubo ventas.</td></tr>
+              <tr><td colSpan={4} className="border border-ranch-marron/25 px-3 py-6 text-center text-ranch-marron/50 normal-case">Ese día no hubo ventas.</td></tr>
             )}
 
             <Fila concepto="Total venta día" cantidad={r.totalCantidad} unitario={null} total={r.totalVenta} fuerte />
@@ -110,26 +110,26 @@ export default async function CierreDiaPage({
 
         {/* Agrupación por tipo de manilla */}
         <h2 className="mb-2 mt-6 font-bold uppercase text-ranch-marron">Manillas por tipo</h2>
-        <table className="w-full border-collapse text-sm sm:w-2/3">
+        <table className="w-full border-collapse text-xs sm:w-2/3 uppercase leading-tight whitespace-nowrap">
           <thead>
             <tr className="bg-ranch-crema">
-              <th className="border border-ranch-marron/25 px-3 py-1.5 text-left font-bold uppercase text-ranch-marron">Clase</th>
-              <th className="border border-ranch-marron/25 px-3 py-1.5 text-right font-bold uppercase text-ranch-marron">Manillas</th>
-              <th className="border border-ranch-marron/25 px-3 py-1.5 text-right font-bold uppercase text-ranch-marron">Personas</th>
+              <th className="border border-ranch-marron/25 px-3 py-1 text-left font-bold uppercase text-ranch-marron">Clase</th>
+              <th className="border border-ranch-marron/25 px-3 py-1 text-right font-bold uppercase text-ranch-marron">Manillas</th>
+              <th className="border border-ranch-marron/25 px-3 py-1 text-right font-bold uppercase text-ranch-marron">Personas</th>
             </tr>
           </thead>
           <tbody>
             {r.porManilla.map((g) => (
               <tr key={g.tipo}>
-                <td className="border border-ranch-marron/25 px-3 py-1.5 uppercase text-ranch-marron/85">{g.tipo}</td>
-                <td className="border border-ranch-marron/25 px-3 py-1.5 text-right tabular-nums">{formatearNumero(g.manillas, { max: 3 })}</td>
-                <td className="border border-ranch-marron/25 px-3 py-1.5 text-right tabular-nums text-ranch-marron/60">{formatearNumero(g.asistentes, { max: 3 })}</td>
+                <td className="border border-ranch-marron/25 px-3 py-0.5 uppercase text-ranch-marron/85">{g.tipo}</td>
+                <td className="border border-ranch-marron/25 px-3 py-0.5 text-right tabular-nums">{formatearNumero(g.manillas, { max: 3 })}</td>
+                <td className="border border-ranch-marron/25 px-3 py-0.5 text-right tabular-nums text-ranch-marron/60">{formatearNumero(g.asistentes, { max: 3 })}</td>
               </tr>
             ))}
             <tr className="bg-ranch-crema/70 font-bold text-ranch-marron">
-              <td className="border border-ranch-marron/25 px-3 py-1.5 uppercase">Total</td>
-              <td className="border border-ranch-marron/25 px-3 py-1.5 text-right tabular-nums">{formatearNumero(r.totalManillas, { max: 3 })}</td>
-              <td className="border border-ranch-marron/25 px-3 py-1.5 text-right tabular-nums">{formatearNumero(r.totalCantidad, { max: 3 })}</td>
+              <td className="border border-ranch-marron/25 px-3 py-0.5 uppercase">Total</td>
+              <td className="border border-ranch-marron/25 px-3 py-0.5 text-right tabular-nums">{formatearNumero(r.totalManillas, { max: 3 })}</td>
+              <td className="border border-ranch-marron/25 px-3 py-0.5 text-right tabular-nums">{formatearNumero(r.totalCantidad, { max: 3 })}</td>
             </tr>
           </tbody>
         </table>
@@ -144,37 +144,37 @@ export default async function CierreDiaPage({
         {r.descuentos.length > 0 && (
           <>
             <h2 className="mb-2 mt-6 font-bold uppercase text-ranch-marron">Descuentos autorizados</h2>
-            <table className="w-full border-collapse text-sm">
+            <table className="w-full border-collapse text-xs uppercase leading-tight whitespace-nowrap">
               <thead>
                 <tr className="bg-ranch-crema">
-                  <th className="border border-ranch-marron/25 px-3 py-1.5 text-left font-bold uppercase text-ranch-marron">Concepto</th>
-                  <th className="border border-ranch-marron/25 px-3 py-1.5 text-left font-bold uppercase text-ranch-marron">Motivo</th>
-                  <th className="border border-ranch-marron/25 px-3 py-1.5 text-left font-bold uppercase text-ranch-marron">Autoriza</th>
-                  <th className="border border-ranch-marron/25 px-3 py-1.5 text-right font-bold uppercase text-ranch-marron">Pers.</th>
-                  <th className="border border-ranch-marron/25 px-3 py-1.5 text-right font-bold uppercase text-ranch-marron">Lista</th>
-                  <th className="border border-ranch-marron/25 px-3 py-1.5 text-right font-bold uppercase text-ranch-marron">Cobrado</th>
-                  <th className="border border-ranch-marron/25 px-3 py-1.5 text-right font-bold uppercase text-ranch-marron">No cobrado</th>
+                  <th className="border border-ranch-marron/25 px-3 py-1 text-left font-bold uppercase text-ranch-marron">Concepto</th>
+                  <th className="border border-ranch-marron/25 px-3 py-1 text-left font-bold uppercase text-ranch-marron">Motivo</th>
+                  <th className="border border-ranch-marron/25 px-3 py-1 text-left font-bold uppercase text-ranch-marron">Autoriza</th>
+                  <th className="border border-ranch-marron/25 px-3 py-1 text-right font-bold uppercase text-ranch-marron">Pers.</th>
+                  <th className="border border-ranch-marron/25 px-3 py-1 text-right font-bold uppercase text-ranch-marron">Lista</th>
+                  <th className="border border-ranch-marron/25 px-3 py-1 text-right font-bold uppercase text-ranch-marron">Cobrado</th>
+                  <th className="border border-ranch-marron/25 px-3 py-1 text-right font-bold uppercase text-ranch-marron">No cobrado</th>
                 </tr>
               </thead>
               <tbody>
                 {r.descuentos.map((d, i) => (
                   <tr key={i}>
-                    <td className="border border-ranch-marron/25 px-3 py-1.5 text-ranch-marron/85">{d.concepto}</td>
-                    <td className="border border-ranch-marron/25 px-3 py-1.5 text-ranch-marron/85">{d.motivo}</td>
-                    <td className="border border-ranch-marron/25 px-3 py-1.5 text-ranch-marron/70">{d.autoriza}</td>
-                    <td className="border border-ranch-marron/25 px-3 py-1.5 text-right tabular-nums">{d.personas}</td>
-                    <td className="border border-ranch-marron/25 px-3 py-1.5 text-right tabular-nums text-ranch-marron/60">{formatearCOP(d.valorLista)}</td>
-                    <td className="border border-ranch-marron/25 px-3 py-1.5 text-right tabular-nums">{formatearCOP(d.valorCobrado)}</td>
-                    <td className="border border-ranch-marron/25 px-3 py-1.5 text-right tabular-nums">{formatearCOP(d.noCobrado)}</td>
+                    <td className="border border-ranch-marron/25 px-3 py-0.5 text-ranch-marron/85">{d.concepto}</td>
+                    <td className="border border-ranch-marron/25 px-3 py-0.5 text-ranch-marron/85">{d.motivo}</td>
+                    <td className="border border-ranch-marron/25 px-3 py-0.5 text-ranch-marron/70">{d.autoriza}</td>
+                    <td className="border border-ranch-marron/25 px-3 py-0.5 text-right tabular-nums">{d.personas}</td>
+                    <td className="border border-ranch-marron/25 px-3 py-0.5 text-right tabular-nums text-ranch-marron/60">{formatearCOP(d.valorLista)}</td>
+                    <td className="border border-ranch-marron/25 px-3 py-0.5 text-right tabular-nums">{formatearCOP(d.valorCobrado)}</td>
+                    <td className="border border-ranch-marron/25 px-3 py-0.5 text-right tabular-nums">{formatearCOP(d.noCobrado)}</td>
                   </tr>
                 ))}
                 <tr className="bg-ranch-crema/70 font-bold text-ranch-marron">
                   <td className="border border-ranch-marron/25 px-3 py-1.5 uppercase" colSpan={3}>Total</td>
-                  <td className="border border-ranch-marron/25 px-3 py-1.5 text-right tabular-nums">
+                  <td className="border border-ranch-marron/25 px-3 py-0.5 text-right tabular-nums">
                     {r.descuentos.reduce((a, d) => a + d.personas, 0)}
                   </td>
                   <td className="border border-ranch-marron/25 px-3 py-1.5" colSpan={2}></td>
-                  <td className="border border-ranch-marron/25 px-3 py-1.5 text-right tabular-nums">{formatearCOP(r.descuentoTotal)}</td>
+                  <td className="border border-ranch-marron/25 px-3 py-0.5 text-right tabular-nums">{formatearCOP(r.descuentoTotal)}</td>
                 </tr>
               </tbody>
             </table>
@@ -185,28 +185,28 @@ export default async function CierreDiaPage({
         <div className="mt-6 grid gap-6 sm:grid-cols-2">
           <div>
             <h2 className="mb-2 font-bold uppercase text-ranch-marron">Recaudo del día</h2>
-            <table className="w-full border-collapse text-sm">
+            <table className="w-full border-collapse text-xs uppercase leading-tight whitespace-nowrap">
               <tbody>
                 {r.porMedioPago.map((m) => (
                   <tr key={m.medio}>
-                    <td className="border border-ranch-marron/25 px-3 py-1.5 text-ranch-marron/85">{m.medio}</td>
-                    <td className="border border-ranch-marron/25 px-3 py-1.5 text-right tabular-nums">{formatearCOP(m.monto)}</td>
+                    <td className="border border-ranch-marron/25 px-3 py-0.5 text-ranch-marron/85">{m.medio}</td>
+                    <td className="border border-ranch-marron/25 px-3 py-0.5 text-right tabular-nums">{formatearCOP(m.monto)}</td>
                   </tr>
                 ))}
                 {r.porMedioPago.length === 0 && (
-                  <tr><td className="border border-ranch-marron/25 px-3 py-1.5 text-ranch-marron/50">Sin recaudo.</td></tr>
+                  <tr><td className="border border-ranch-marron/25 px-3 py-0.5 text-ranch-marron/50">Sin recaudo.</td></tr>
                 )}
               </tbody>
             </table>
             {r.yaRecaudado.length > 0 && (
               <>
                 <h2 className="mb-2 mt-4 font-bold uppercase text-ranch-marron">Ya estaba en banco</h2>
-                <table className="w-full border-collapse text-sm">
+                <table className="w-full border-collapse text-xs uppercase leading-tight whitespace-nowrap">
                   <tbody>
                     {r.yaRecaudado.map((m) => (
                       <tr key={m.medio}>
-                        <td className="border border-ranch-marron/25 px-3 py-1.5 text-ranch-marron/85">{m.medio}</td>
-                        <td className="border border-ranch-marron/25 px-3 py-1.5 text-right tabular-nums">{formatearCOP(m.monto)}</td>
+                        <td className="border border-ranch-marron/25 px-3 py-0.5 text-ranch-marron/85">{m.medio}</td>
+                        <td className="border border-ranch-marron/25 px-3 py-0.5 text-right tabular-nums">{formatearCOP(m.monto)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -221,18 +221,18 @@ export default async function CierreDiaPage({
 
           <div>
             <h2 className="mb-2 font-bold uppercase text-ranch-marron">Turnos del día</h2>
-            <table className="w-full border-collapse text-sm">
+            <table className="w-full border-collapse text-xs uppercase leading-tight whitespace-nowrap">
               <thead>
                 <tr className="bg-ranch-crema">
-                  <th className="border border-ranch-marron/25 px-3 py-1.5 text-left font-bold uppercase text-ranch-marron">Caja</th>
-                  <th className="border border-ranch-marron/25 px-3 py-1.5 text-right font-bold uppercase text-ranch-marron">Ventas</th>
-                  <th className="border border-ranch-marron/25 px-3 py-1.5 text-right font-bold uppercase text-ranch-marron">Recaudado</th>
+                  <th className="border border-ranch-marron/25 px-3 py-1 text-left font-bold uppercase text-ranch-marron">Caja</th>
+                  <th className="border border-ranch-marron/25 px-3 py-1 text-right font-bold uppercase text-ranch-marron">Ventas</th>
+                  <th className="border border-ranch-marron/25 px-3 py-1 text-right font-bold uppercase text-ranch-marron">Recaudado</th>
                 </tr>
               </thead>
               <tbody>
                 {r.turnos.map((t, i) => (
                   <tr key={i}>
-                    <td className="border border-ranch-marron/25 px-3 py-1.5">
+                    <td className="border border-ranch-marron/25 px-3 py-0.5">
                       <span className="font-semibold uppercase text-ranch-marron">{t.caja}</span>
                       {/* Un turno sin cerrar avisa que esa cifra todavía puede moverse:
                           este informe se firma, y firmar un parcial sin saberlo es peor
@@ -242,23 +242,23 @@ export default async function CierreDiaPage({
                           {t.estado}
                         </span>
                       )}
-                      <span className="block text-xs uppercase text-ranch-marron/50">{t.cajero}</span>
+                      <span className="ml-2 text-xs uppercase text-ranch-marron/50">{t.cajero}</span>
                     </td>
-                    <td className="border border-ranch-marron/25 px-3 py-1.5 text-right tabular-nums text-ranch-marron/70">
+                    <td className="border border-ranch-marron/25 px-3 py-0.5 text-right tabular-nums text-ranch-marron/70">
                       {formatearNumero(t.ventas, { max: 3 })}
                     </td>
-                    <td className="whitespace-nowrap border border-ranch-marron/25 px-3 py-1.5 text-right font-semibold tabular-nums text-ranch-marron">
+                    <td className="whitespace-nowrap border border-ranch-marron/25 px-3 py-0.5 text-right font-semibold tabular-nums text-ranch-marron">
                       {formatearCOP(t.recaudado)}
                     </td>
                   </tr>
                 ))}
                 {r.turnos.length > 0 && (
                   <tr className="bg-ranch-crema/70 font-bold text-ranch-marron">
-                    <td className="border border-ranch-marron/25 px-3 py-1.5 uppercase">Total</td>
-                    <td className="border border-ranch-marron/25 px-3 py-1.5 text-right tabular-nums">
+                    <td className="border border-ranch-marron/25 px-3 py-0.5 uppercase">Total</td>
+                    <td className="border border-ranch-marron/25 px-3 py-0.5 text-right tabular-nums">
                       {formatearNumero(r.turnos.reduce((a, t) => a + t.ventas, 0))}
                     </td>
-                    <td className="whitespace-nowrap border border-ranch-marron/25 px-3 py-1.5 text-right tabular-nums">
+                    <td className="whitespace-nowrap border border-ranch-marron/25 px-3 py-0.5 text-right tabular-nums">
                       {formatearCOP(r.turnos.reduce((a, t) => a + t.recaudado, 0))}
                     </td>
                   </tr>

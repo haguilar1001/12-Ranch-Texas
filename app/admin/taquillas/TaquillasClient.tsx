@@ -85,7 +85,7 @@ export default function TaquillasClient({ taquillas }: { taquillas: Taquilla[] }
 
       <section className="rounded-2xl border-2 border-ranch-marron/20 bg-white p-4">
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="w-full text-xs uppercase leading-tight whitespace-nowrap">
             <thead>
               <tr className="text-left text-xs uppercase text-ranch-marron/50">
                 <th className="py-1">Taquilla</th>
@@ -100,29 +100,29 @@ export default function TaquillasClient({ taquillas }: { taquillas: Taquilla[] }
                 const ed = edicion?.id === t.id ? edicion : null;
                 return (
                   <tr key={t.id} className={`border-t border-ranch-marron/10 ${t.activo ? "" : "opacity-50"}`}>
-                    <td className="py-2 pr-2">
+                    <td className="py-0.5 pr-2">
                       {ed ? (
                         <input value={ed.nombre} onChange={(e) => setEdicion({ ...ed, nombre: e.target.value })} className="w-full min-w-[12rem] rounded border border-ranch-marron/30 px-2 py-1" />
                       ) : (
                         <>
                           <span className="font-semibold text-ranch-marron">🏛️ {t.nombre}</span>
-                          {t.abiertaPor && <span className="block text-[11px] text-ranch-verde">Abierta por {t.abiertaPor}</span>}
+                          {t.abiertaPor && <span className="ml-2 text-[11px] text-ranch-verde">Abierta por {t.abiertaPor}</span>}
                         </>
                       )}
                     </td>
-                    <td className="py-2 pr-2 text-ranch-marron/70">
+                    <td className="py-0.5 pr-2 text-ranch-marron/70">
                       {ed ? (
                         <input value={ed.ubicacion} onChange={(e) => setEdicion({ ...ed, ubicacion: e.target.value })} className="w-full min-w-[10rem] rounded border border-ranch-marron/30 px-2 py-1" />
                       ) : (t.ubicacion ?? <span className="text-xs text-ranch-marron/40">—</span>)}
                     </td>
-                    <td className="py-2 text-center">
+                    <td className="py-0.5 text-center">
                       {ed ? (
                         <input type="checkbox" className="h-4 w-4" checked={ed.es_prueba} onChange={(e) => setEdicion({ ...ed, es_prueba: e.target.checked })} />
                       ) : t.es_prueba ? <span className="text-xs font-semibold text-ranch-dorado">🧪 Sí</span> : <span className="text-xs text-ranch-marron/40">No</span>}
                     </td>
-                    <td className="py-2 text-right text-xs text-ranch-marron/50">{t.turnos || "—"}</td>
-                    <td className="py-2">
-                      <div className="flex flex-wrap justify-end gap-1">
+                    <td className="py-0.5 text-right text-xs text-ranch-marron/50">{t.turnos || "—"}</td>
+                    <td className="py-0.5">
+                      <div className="flex flex-nowrap justify-end gap-1">
                         {ed ? (
                           <>
                             <button

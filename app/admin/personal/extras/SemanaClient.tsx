@@ -133,7 +133,7 @@ export default function SemanaClient({ hoy, lunes, dias, calc, liquidacion, sinL
             <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar persona…" className="sin-mayusculas w-56 rounded border px-2 py-1 text-sm" />
             <span className="ml-auto text-xs text-ranch-marron/50">Valores en miles de pesos</span>
           </div>
-          <table className="w-full text-sm">
+          <table className="w-full text-xs uppercase leading-tight whitespace-nowrap">
             <thead>
               <tr className="text-xs uppercase text-ranch-marron/50">
                 <th className="py-1 text-left">Persona</th>
@@ -148,17 +148,17 @@ export default function SemanaClient({ hoy, lunes, dias, calc, liquidacion, sinL
             <tbody>
               {filas.map((f) => (
                 <tr key={f.empleadoId} className="border-t border-ranch-marron/10">
-                  <td className="py-1">{f.nombre}<span className="block text-[11px] text-ranch-marron/50">{f.area ?? "—"} · {f.cargos.join(", ")}</span></td>
+                  <td className="py-0.5">{f.nombre}<span className="ml-2 text-[11px] text-ranch-marron/50">{f.area ?? "—"} · {f.cargos.join(", ")}</span></td>
                   {dias.map((d) => <td key={d.fecha} className="px-1 text-right tabular-nums">{miles(f.dias[d.fecha] ?? 0)}</td>)}
                   <td className="px-1 text-right font-bold tabular-nums">{formatearCOP(f.total)}</td>
                 </tr>
               ))}
-              {!filas.length && <tr><td colSpan={9} className="py-3 text-ranch-marron/40">Sin jornadas.</td></tr>}
+              {!filas.length && <tr><td colSpan={9} className="py-3 text-ranch-marron/40 normal-case">Sin jornadas.</td></tr>}
             </tbody>
             {calc.filas.length > 0 && (
               <tfoot>
                 <tr className="border-t-2 border-ranch-marron/30 font-bold">
-                  <td className="py-1">Total por día</td>
+                  <td className="py-0.5">Total por día</td>
                   {dias.map((d) => <td key={d.fecha} className="px-1 text-right tabular-nums">{miles(calc.porDia[d.fecha] ?? 0)}</td>)}
                   <td className="px-1 text-right tabular-nums">{formatearCOP(calc.total)}</td>
                 </tr>
@@ -168,10 +168,10 @@ export default function SemanaClient({ hoy, lunes, dias, calc, liquidacion, sinL
         </div>
         <div className="rounded-2xl border-2 border-ranch-marron/15 bg-white p-3">
           <h2 className="mb-2 font-bold text-ranch-marron">Por área</h2>
-          <table className="w-full text-sm">
+          <table className="w-full text-xs uppercase leading-tight whitespace-nowrap">
             <tbody>
               {calc.porArea.map((a) => (
-                <tr key={a.area} className="border-t border-ranch-marron/10"><td className="py-1">{a.area}<span className="block text-xs text-ranch-marron/50">{a.personas} persona(s)</span></td><td className="text-right font-semibold">{formatearCOP(a.total)}</td></tr>
+                <tr key={a.area} className="border-t border-ranch-marron/10"><td className="py-0.5">{a.area}<span className="ml-2 text-xs text-ranch-marron/50">{a.personas} persona(s)</span></td><td className="text-right font-semibold">{formatearCOP(a.total)}</td></tr>
               ))}
             </tbody>
           </table>

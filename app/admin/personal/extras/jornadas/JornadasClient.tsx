@@ -145,12 +145,12 @@ export default function JornadasClient({ hoy, fecha, festivo, tipo, cerrada, jor
           <h2 className="font-bold text-ranch-marron">{jornadas.length} jornada(s) · {formatearCOP(total)}</h2>
           <span className="flex flex-wrap gap-1 text-xs">{porCargo.map(([c, a]) => <span key={c} className="rounded bg-ranch-crema px-2 py-0.5">{c} {a.n}</span>)}</span>
         </div>
-        <table className="w-full text-sm">
+        <table className="w-full text-xs uppercase leading-tight whitespace-nowrap">
           <thead><tr className="text-left text-xs uppercase text-ranch-marron/50"><th className="py-1">Persona</th><th>Cargo</th><th>Área</th><th className="text-right">Valor</th><th></th></tr></thead>
           <tbody>
             {jornadas.map((j) => (
               <tr key={j.id} className="border-t border-ranch-marron/10">
-                <td className="py-1">{j.nombre}{j.observacion && <span className="block text-xs text-ranch-marron/50">{j.observacion}</span>}</td>
+                <td className="py-0.5">{j.nombre}{j.observacion && <span className="ml-2 inline-block max-w-[260px] truncate align-bottom text-xs text-ranch-marron/50" title={j.observacion ?? undefined}>{j.observacion}</span>}</td>
                 <td>{j.cargo}</td><td className="text-xs">{j.area ?? "—"}</td>
                 <td className="text-right font-semibold">{formatearCOP(j.valor)}</td>
                 <td className="text-right">
@@ -164,7 +164,7 @@ export default function JornadasClient({ hoy, fecha, festivo, tipo, cerrada, jor
                 </td>
               </tr>
             ))}
-            {!jornadas.length && <tr><td colSpan={5} className="py-3 text-ranch-marron/40">Nadie registrado este día.</td></tr>}
+            {!jornadas.length && <tr><td colSpan={5} className="py-3 text-ranch-marron/40 normal-case">Nadie registrado este día.</td></tr>}
           </tbody>
         </table>
       </section>

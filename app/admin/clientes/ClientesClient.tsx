@@ -59,7 +59,7 @@ export default function ClientesClient({ clientes }: { clientes: Cliente[] }) {
     <>
       {msg && <p className={`mb-3 rounded-lg px-3 py-2 text-sm ${msg.ok ? "bg-green-50 text-green-700" : "bg-red-50 text-red-700"}`}>{msg.t}</p>}
       <div className="overflow-x-auto">
-        <table className="w-full text-sm">
+        <table className="w-full text-xs uppercase leading-tight whitespace-nowrap">
           <thead>
             <tr className="text-left text-ranch-marron/60">
               <th className="py-1">Nombre</th><th>Celular</th><th>Documento</th><th>Correo</th><th>Empresa</th>
@@ -73,7 +73,7 @@ export default function ClientesClient({ clientes }: { clientes: Cliente[] }) {
                 <tr key={c.id} className={`border-t border-ranch-marron/10 ${!c.activo ? "opacity-50" : ""}`}>
                   {editando ? (
                     <>
-                      <td className="py-1.5"><input value={edit.nombre} onChange={(e) => setEdit({ ...edit, nombre: e.target.value })} className="w-32 rounded border px-1 py-0.5" /></td>
+                      <td className="py-0.5"><input value={edit.nombre} onChange={(e) => setEdit({ ...edit, nombre: e.target.value })} className="w-32 rounded border px-1 py-0.5" /></td>
                       <td><input value={edit.celular} onChange={(e) => setEdit({ ...edit, celular: e.target.value })} inputMode="tel" className="w-24 rounded border px-1 py-0.5" /></td>
                       <td><input value={edit.documento} onChange={(e) => setEdit({ ...edit, documento: e.target.value })} className="w-24 rounded border px-1 py-0.5" /></td>
                       <td><input value={edit.email} onChange={(e) => setEdit({ ...edit, email: e.target.value })} className="w-32 rounded border px-1 py-0.5" /></td>
@@ -90,14 +90,14 @@ export default function ClientesClient({ clientes }: { clientes: Cliente[] }) {
                     </>
                   ) : (
                     <>
-                      <td className="py-1.5 font-medium text-ranch-marron">{c.nombre}</td>
+                      <td className="py-0.5 font-medium text-ranch-marron">{c.nombre}</td>
                       <td className="text-ranch-marron/70">{c.celular}</td>
                       <td className="text-ranch-marron/70">{c.documento ?? "—"}</td>
-                      <td className="text-ranch-marron/70">{c.email ?? "—"}</td>
+                      <td className="normal-case text-ranch-marron/70">{c.email ?? "—"}</td>
                       <td className="text-xs text-ranch-marron/70">
                         {c.razon_social ? (
                           <>
-                            <span className="block font-semibold text-ranch-marron">{c.razon_social}</span>
+                            <span className="ml-2 font-semibold text-ranch-marron">{c.razon_social}</span>
                             <span className="text-ranch-marron/50">NIT {c.nit}</span>
                           </>
                         ) : "—"}

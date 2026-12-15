@@ -58,12 +58,12 @@ export default function RetencionesClient({ admin, anio, uvt, uvtReferencia, con
         {!uvt && <span className="text-xs text-red-700">⚠ Falta la UVT de {anio}{uvtReferencia.valor ? `: se usa la de ${uvtReferencia.anio} (${formatearCOP(uvtReferencia.valor)})` : ""}.</span>}
       </div>
 
-      <table className="mb-3 w-full text-sm">
+      <table className="mb-3 w-full text-xs uppercase leading-tight whitespace-nowrap">
         <thead><tr className="text-left text-xs uppercase text-ranch-marron/50"><th className="py-1">Tipo</th><th>Concepto</th><th className="text-right">Tarifa</th><th className="text-right">Base mínima</th><th></th></tr></thead>
         <tbody>
           {conceptos.map((c) => (
             <tr key={c.id} className={`border-t border-ranch-marron/10 ${c.activo ? "" : "text-ranch-marron/40"}`}>
-              <td className="py-1">{c.tipo === "retefuente" ? "Retefuente" : "ReteICA"}</td>
+              <td className="py-0.5">{c.tipo === "retefuente" ? "Retefuente" : "ReteICA"}</td>
               <td>{c.nombre}{c.tipo === "reteica" && c.tarifaPbs === 0 && <span className="ml-1 text-xs text-red-700">⚠ sin tarifa</span>}</td>
               <td className="text-right">{c.tipo === "reteica" ? `${formatearNumero((c.tarifaPbs / 10), { max: 3 })} x mil` : tarifaTexto(c.tarifaPbs)}</td>
               <td className="text-right">{c.baseMinimaUvt ? `${c.baseMinimaUvt} UVT · ${formatearCOP(c.baseMinimaUvt * uvtVal)}` : "Sin base"}</td>

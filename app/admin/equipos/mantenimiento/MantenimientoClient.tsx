@@ -181,16 +181,16 @@ export default function MantenimientoClient(p: {
           </div>
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="w-full text-xs uppercase leading-tight whitespace-nowrap">
             <thead><tr className="text-left text-xs text-ranch-marron/60"><th className="py-1">Estado</th><th>Equipo</th><th>Qué</th><th>Tipo</th><th>Programado</th><th></th></tr></thead>
             <tbody>
               {lista.map((o) => (
                 <tr key={o.id} className="border-t border-ranch-marron/10">
-                  <td className="py-1.5 pr-2"><span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${o.estado === "en_proceso" ? "bg-blue-100 text-blue-800" : VENC[o.vencimiento]}`}>{o.estado === "en_proceso" ? "En proceso" : VENC_TXT[o.vencimiento]}</span></td>
-                  <td className="pr-2"><Link href={`/admin/equipos/${o.equipoId}`} className="font-medium hover:underline">{o.equipo}{o.codigo ? ` (${o.codigo})` : ""}</Link><span className="block text-xs text-ranch-marron/50">{o.grupo}</span></td>
+                  <td className="py-0.5 pr-2"><span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${o.estado === "en_proceso" ? "bg-blue-100 text-blue-800" : VENC[o.vencimiento]}`}>{o.estado === "en_proceso" ? "En proceso" : VENC_TXT[o.vencimiento]}</span></td>
+                  <td className="pr-2"><Link href={`/admin/equipos/${o.equipoId}`} className="font-medium hover:underline">{o.equipo}{o.codigo ? ` (${o.codigo})` : ""}</Link><span className="ml-2 text-xs text-ranch-marron/50">{o.grupo}</span></td>
                   <td className="pr-2">{o.descripcion}</td>
-                  <td className="pr-2 capitalize">{o.tipo}{o.dePlan ? <span className="block text-xs text-ranch-marron/40">por plan</span> : null}</td>
-                  <td className="whitespace-nowrap pr-2">{o.fecha ? fecha(o.fecha) : ""}{o.horasObjetivo != null && <span className="block text-xs text-ranch-marron/60">a las {o.horasObjetivo} h (lleva {o.horometro ?? 0} h)</span>}</td>
+                  <td className="pr-2 capitalize">{o.tipo}{o.dePlan ? <span className="ml-2 text-xs text-ranch-marron/40">por plan</span> : null}</td>
+                  <td className="whitespace-nowrap pr-2">{o.fecha ? fecha(o.fecha) : ""}{o.horasObjetivo != null && <span className="ml-2 text-xs text-ranch-marron/60">a las {o.horasObjetivo} h (lleva {o.horometro ?? 0} h)</span>}</td>
                   <td className="text-right"><Link href={`/admin/equipos/mantenimiento/${o.id}`} className="rounded-lg border border-ranch-marron/30 px-3 py-1 text-sm font-semibold text-ranch-marron hover:bg-ranch-crema">Abrir</Link></td>
                 </tr>
               ))}
@@ -205,14 +205,14 @@ export default function MantenimientoClient(p: {
         <section className={card}>
           <h2 className="mb-2 font-bold text-ranch-marron">Últimas realizadas</h2>
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="w-full text-xs uppercase leading-tight whitespace-nowrap">
               <thead><tr className="text-left text-xs text-ranch-marron/60"><th className="py-1">Fecha</th><th>Equipo</th><th>Qué</th><th>Quién</th><th className="text-right">Costo</th></tr></thead>
               <tbody>
                 {p.realizadas.map((o) => (
                   <tr key={o.id} className="border-t border-ranch-marron/10">
-                    <td className="whitespace-nowrap py-1.5 pr-2">{fecha(o.fecha)}</td>
+                    <td className="whitespace-nowrap py-0.5 pr-2">{fecha(o.fecha)}</td>
                     <td className="pr-2"><Link href={`/admin/equipos/mantenimiento/${o.id}`} className="hover:underline">{o.equipo}</Link></td>
-                    <td className="pr-2">{o.descripcion}<span className="block text-xs capitalize text-ranch-marron/40">{o.tipo}</span></td>
+                    <td className="pr-2">{o.descripcion}<span className="ml-2 text-xs capitalize text-ranch-marron/40">{o.tipo}</span></td>
                     <td className="pr-2">{o.quien}</td>
                     <td className="text-right tabular-nums">{o.costo ? formatearCOP(o.costo) : "—"}</td>
                   </tr>

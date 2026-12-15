@@ -36,7 +36,7 @@ export default async function FlujoPage({ searchParams }: { searchParams: Promis
     <>
       {filas.map((r) => (
         <tr key={r.concepto} className="border-b border-ranch-marron/10">
-          <td className="whitespace-nowrap py-1 pr-3 pl-3">{r.concepto}</td>
+          <td className="whitespace-nowrap py-0.5 pr-3 pl-3">{r.concepto}</td>
           {r.valores.slice(0, cols).map((v, i) => <td key={i} className="px-2 text-right tabular-nums">{mill(v * signo)}</td>)}
           <td className="px-2 text-right font-semibold tabular-nums">{mill(r.total * signo)}</td>
         </tr>
@@ -45,7 +45,7 @@ export default async function FlujoPage({ searchParams }: { searchParams: Promis
   );
   const Total = ({ l, vals, clase }: { l: string; vals: number[]; clase: string }) => (
     <tr className={clase}>
-      <td className="py-1 pr-3">{l}</td>
+      <td className="py-0.5 pr-3">{l}</td>
       {vals.map((v, i) => <td key={i} className={`px-2 text-right tabular-nums ${v < 0 ? "text-red-700" : ""}`}>{mill(v)}</td>)}
       <td className={`px-2 text-right tabular-nums ${vals.reduce((t, v) => t + v, 0) < 0 ? "text-red-700" : ""}`}>{mill(vals.reduce((t, v) => t + v, 0))}</td>
     </tr>
@@ -82,7 +82,7 @@ export default async function FlujoPage({ searchParams }: { searchParams: Promis
       {f.ventasACredito > 0 && <p className="mb-3 rounded-lg bg-ranch-crema px-3 py-2 text-sm">Además se vendieron {formatearCOP(f.ventasACredito)} a crédito este mes: entran al flujo cuando el cliente pague.</p>}
 
       <section className="mb-6 overflow-x-auto rounded-2xl border-2 border-ranch-marron/15 bg-white p-3">
-        <table className="w-full text-sm">
+        <table className="w-full text-xs uppercase leading-tight whitespace-nowrap">
           <thead><tr className="border-b-2 border-ranch-marron/20 text-xs uppercase text-ranch-marron/50"><th className="py-1 text-left">Millones</th>{f.semanas.map((s) => <th key={s.desde} className="px-2 text-right">{s.label}</th>)}<th className="px-2 text-right">Mes</th></tr></thead>
           <tbody>
             <tr><td colSpan={n + 2} className="pt-2 text-xs font-bold uppercase text-ranch-verde">Entradas</td></tr>
@@ -101,15 +101,15 @@ export default async function FlujoPage({ searchParams }: { searchParams: Promis
       <h2 className="mb-1 text-xl font-black text-ranch-marron">Próximas 8 semanas</h2>
       <p className="mb-3 text-sm text-ranch-marron/60">Lo que nos deben (cartera y arriendos) contra lo que debemos (facturas y extras), por la fecha en que vence o está programado. Lo vencido va en esta semana. No incluye las ventas que todavía no se han hecho.</p>
       <section className="overflow-x-auto rounded-2xl border-2 border-ranch-marron/15 bg-white p-3">
-        <table className="w-full text-sm">
+        <table className="w-full text-xs uppercase leading-tight whitespace-nowrap">
           <thead><tr className="border-b-2 border-ranch-marron/20 text-xs uppercase text-ranch-marron/50"><th className="py-1 text-left">Millones</th>{p.semanas.map((s) => <th key={s.desde} className="px-2 text-right">{s.label}</th>)}<th className="px-2 text-right">Total</th></tr></thead>
           <tbody>
             <tr><td colSpan={np + 2} className="pt-2 text-xs font-bold uppercase text-ranch-verde">Por cobrar</td></tr>
             <Filas filas={p.entradas} cols={np} />
-            {!p.entradas.length && <tr><td colSpan={np + 2} className="py-1 pl-3 text-xs text-ranch-marron/40">Nada por cobrar.</td></tr>}
+            {!p.entradas.length && <tr><td colSpan={np + 2} className="py-1 pl-3 text-xs text-ranch-marron/40 normal-case">Nada por cobrar.</td></tr>}
             <tr><td colSpan={np + 2} className="pt-3 text-xs font-bold uppercase text-red-700">Por pagar</td></tr>
             <Filas filas={p.salidas} cols={np} />
-            {!p.salidas.length && <tr><td colSpan={np + 2} className="py-1 pl-3 text-xs text-ranch-marron/40">Nada por pagar.</td></tr>}
+            {!p.salidas.length && <tr><td colSpan={np + 2} className="py-1 pl-3 text-xs text-ranch-marron/40 normal-case">Nada por pagar.</td></tr>}
             <Total l="Neto comprometido" vals={pNeto} clase="border-t-2 border-ranch-marron/30 bg-ranch-crema font-black" />
             {p.saldoHoy !== null && <Total l="Saldo proyectado (cuentas)" vals={acumulado(p.saldoHoy, pNeto)} clase="text-xs text-ranch-marron/70" />}
           </tbody>

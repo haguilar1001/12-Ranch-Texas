@@ -71,7 +71,7 @@ export default async function ReporteVentasPage({ searchParams }: { searchParams
       <div className="grid gap-4 sm:grid-cols-2">
         <section className="rounded-xl border-2 border-ranch-marron/20 bg-white p-4">
           <h2 className="mb-2 font-bold text-ranch-marron">Por tipo de visitante</h2>
-          <table className="w-full text-sm">
+          <table className="w-full text-xs uppercase leading-tight whitespace-nowrap">
             <thead>
               <tr className="text-xs uppercase text-ranch-marron/45">
                 <th className="pb-1 text-left font-semibold">Tipo</th>
@@ -83,13 +83,13 @@ export default async function ReporteVentasPage({ searchParams }: { searchParams
             <tbody>
               {ind.porTipo.map((t) => (
                 <tr key={t.tipo} className="border-t border-ranch-marron/10">
-                  <td className="py-1">{t.tipo}</td>
-                  <td className="py-1 text-right tabular-nums">{t.cantidad}</td>
-                  <td className="py-1 text-right tabular-nums text-ranch-dorado">{t.cortesias || <span className="text-ranch-marron/25">—</span>}</td>
-                  <td className="py-1 text-right tabular-nums">{formatearCOP(t.total)}</td>
+                  <td className="py-0.5">{t.tipo}</td>
+                  <td className="py-0.5 text-right tabular-nums">{t.cantidad}</td>
+                  <td className="py-0.5 text-right tabular-nums text-ranch-dorado">{t.cortesias || <span className="text-ranch-marron/25">—</span>}</td>
+                  <td className="py-0.5 text-right tabular-nums">{formatearCOP(t.total)}</td>
                 </tr>
               ))}
-              {ind.porTipo.length === 0 && <tr><td className="py-1 text-ranch-marron/40">Sin datos.</td></tr>}
+              {ind.porTipo.length === 0 && <tr><td className="py-0.5 text-ranch-marron/40">Sin datos.</td></tr>}
             </tbody>
           </table>
         </section>
@@ -97,7 +97,7 @@ export default async function ReporteVentasPage({ searchParams }: { searchParams
         <section className="rounded-xl border-2 border-ranch-marron/20 bg-white p-4">
           <h2 className="mb-1 font-bold text-ranch-marron">Cómo entraron</h2>
           <p className="mb-2 text-xs text-ranch-marron/50">Personas por clase de entrada, y lo que se dejó de cobrar en cada una.</p>
-          <table className="w-full text-sm">
+          <table className="w-full text-xs uppercase leading-tight whitespace-nowrap">
             <thead>
               <tr className="text-xs uppercase text-ranch-marron/45">
                 <th className="pb-1 text-left font-semibold">Clase</th>
@@ -108,34 +108,34 @@ export default async function ReporteVentasPage({ searchParams }: { searchParams
             <tbody>
               {ind.porClase.map((c) => (
                 <tr key={c.clase} className="border-t border-ranch-marron/10">
-                  <td className="py-1">{c.clase}</td>
-                  <td className="py-1 text-right font-semibold tabular-nums">{c.personas}</td>
-                  <td className="py-1 text-right tabular-nums">{c.noCobrado > 0 ? formatearCOP(c.noCobrado) : <span className="text-ranch-marron/25">—</span>}</td>
+                  <td className="py-0.5">{c.clase}</td>
+                  <td className="py-0.5 text-right font-semibold tabular-nums">{c.personas}</td>
+                  <td className="py-0.5 text-right tabular-nums">{c.noCobrado > 0 ? formatearCOP(c.noCobrado) : <span className="text-ranch-marron/25">—</span>}</td>
                 </tr>
               ))}
-              {ind.porClase.length === 0 && <tr><td className="py-1 text-ranch-marron/40">Sin datos.</td></tr>}
+              {ind.porClase.length === 0 && <tr><td className="py-0.5 text-ranch-marron/40">Sin datos.</td></tr>}
             </tbody>
           </table>
         </section>
         <section className="rounded-xl border-2 border-ranch-marron/20 bg-white p-4">
           <h2 className="mb-2 font-bold text-ranch-marron">Por medio de pago</h2>
-          <table className="w-full text-sm"><tbody>
-            {ind.porMedio.map((m) => <tr key={m.medio} className="border-t border-ranch-marron/10"><td className="py-1">{m.medio}</td><td className="py-1 text-right">{formatearCOP(m.total)}</td></tr>)}
-            {ind.porMedio.length === 0 && <tr><td className="py-1 text-ranch-marron/40">Sin datos.</td></tr>}
+          <table className="w-full text-xs uppercase leading-tight whitespace-nowrap"><tbody>
+            {ind.porMedio.map((m) => <tr key={m.medio} className="border-t border-ranch-marron/10"><td className="py-0.5">{m.medio}</td><td className="py-0.5 text-right">{formatearCOP(m.total)}</td></tr>)}
+            {ind.porMedio.length === 0 && <tr><td className="py-0.5 text-ranch-marron/40">Sin datos.</td></tr>}
           </tbody></table>
         </section>
         <section className="rounded-xl border-2 border-ranch-marron/20 bg-white p-4">
           <h2 className="mb-2 font-bold text-ranch-marron">Por día de la semana</h2>
-          <table className="w-full text-sm"><tbody>
-            {ind.porDiaSemana.map((d) => <tr key={d.dia} className="border-t border-ranch-marron/10"><td className="py-1 capitalize">{d.dia}</td><td className="py-1 text-right">{formatearCOP(d.total)}</td></tr>)}
-            {ind.porDiaSemana.length === 0 && <tr><td className="py-1 text-ranch-marron/40">Sin datos.</td></tr>}
+          <table className="w-full text-xs uppercase leading-tight whitespace-nowrap"><tbody>
+            {ind.porDiaSemana.map((d) => <tr key={d.dia} className="border-t border-ranch-marron/10"><td className="py-0.5 capitalize">{d.dia}</td><td className="py-0.5 text-right">{formatearCOP(d.total)}</td></tr>)}
+            {ind.porDiaSemana.length === 0 && <tr><td className="py-0.5 text-ranch-marron/40">Sin datos.</td></tr>}
           </tbody></table>
         </section>
         <section className="rounded-xl border-2 border-ranch-marron/20 bg-white p-4">
           <h2 className="mb-2 font-bold text-ranch-marron">Por hora</h2>
-          <table className="w-full text-sm"><tbody>
-            {ind.porHora.map((h) => <tr key={h.hora} className="border-t border-ranch-marron/10"><td className="py-1">{String(h.hora).padStart(2, "0")}:00</td><td className="py-1 text-right">{formatearCOP(h.total)}</td></tr>)}
-            {ind.porHora.length === 0 && <tr><td className="py-1 text-ranch-marron/40">Sin datos.</td></tr>}
+          <table className="w-full text-xs uppercase leading-tight whitespace-nowrap"><tbody>
+            {ind.porHora.map((h) => <tr key={h.hora} className="border-t border-ranch-marron/10"><td className="py-0.5">{String(h.hora).padStart(2, "0")}:00</td><td className="py-0.5 text-right">{formatearCOP(h.total)}</td></tr>)}
+            {ind.porHora.length === 0 && <tr><td className="py-0.5 text-ranch-marron/40">Sin datos.</td></tr>}
           </tbody></table>
         </section>
       </div>

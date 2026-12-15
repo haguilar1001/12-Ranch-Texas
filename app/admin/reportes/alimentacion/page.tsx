@@ -120,7 +120,7 @@ export default async function ReporteAlimentacionPage({ searchParams }: { search
 
       <section className="mb-4 overflow-x-auto rounded-xl border-2 border-ranch-marron/20 bg-white p-4">
         <h2 className="mb-2 font-bold text-ranch-marron">Costo por categoría de animal</h2>
-        <table className="w-full text-sm">
+        <table className="w-full text-xs uppercase leading-tight whitespace-nowrap">
           <thead>
             <tr className="text-left text-ranch-marron/60">
               <th className="py-1">Categoría</th>
@@ -133,7 +133,7 @@ export default async function ReporteAlimentacionPage({ searchParams }: { search
           <tbody>
             {filas.map((f) => (
               <tr key={f.nombre} className="border-t border-ranch-marron/10">
-                <td className="py-1 font-medium text-ranch-marron">{f.nombre}</td>
+                <td className="py-0.5 font-medium text-ranch-marron">{f.nombre}</td>
                 <td className="text-right text-ranch-marron/60">{f.anterior ? formatearCOP(f.anterior) : "—"}</td>
                 <td className="text-right font-semibold text-ranch-marron">{f.actual ? formatearCOP(f.actual) : "—"}</td>
                 <td className={`text-right ${colorVariacion(f.variacion)}`}>{formatearVariacion(f.variacion)}</td>
@@ -145,7 +145,7 @@ export default async function ReporteAlimentacionPage({ searchParams }: { search
           {filas.length > 0 && (
             <tfoot>
               <tr className="border-t-2 border-ranch-marron/20 font-black text-ranch-marron">
-                <td className="py-1">Total</td>
+                <td className="py-0.5">Total</td>
                 <td className="text-right">{formatearCOP(totalAnterior)}</td>
                 <td className="text-right">{formatearCOP(totalActual)}</td>
                 <td className={`text-right ${colorVariacion(variacionTotal)}`}>{formatearVariacion(variacionTotal)}</td>

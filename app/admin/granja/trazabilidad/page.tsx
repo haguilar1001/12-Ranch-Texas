@@ -91,39 +91,39 @@ export default async function TrazabilidadPage({ searchParams }: { searchParams:
 
       <h2 className="mb-2 font-bold text-ranch-marron">Día a día{huevos ? " (en huevos)" : ` (en ${prod.unidad})`}</h2>
       <div className={`${card} mb-5 overflow-x-auto`}>
-        <table className="w-full text-sm tabular-nums">
+        <table className="w-full text-xs tabular-nums uppercase leading-tight whitespace-nowrap">
           <thead>
             <tr className="border-b border-ranch-marron/15 text-xs uppercase text-ranch-marron/50">
-              <th className="px-3 py-2 text-left">Día</th><th className="px-3 py-2 text-right">Inicio</th><th className="px-3 py-2 text-right">+ Producción</th>
-              <th className="px-3 py-2 text-right">− Venta</th><th className="px-3 py-2 text-right">− Donación</th><th className="px-3 py-2 text-right">− Consumo</th>
-              <th className="px-3 py-2 text-right">− Pérdida</th><th className="px-3 py-2 text-right">Conteo ±</th><th className="px-3 py-2 text-right">Saldo</th>
+              <th className="px-3 py-1 text-left">Día</th><th className="px-3 py-1 text-right">Inicio</th><th className="px-3 py-1 text-right">+ Producción</th>
+              <th className="px-3 py-1 text-right">− Venta</th><th className="px-3 py-1 text-right">− Donación</th><th className="px-3 py-1 text-right">− Consumo</th>
+              <th className="px-3 py-1 text-right">− Pérdida</th><th className="px-3 py-1 text-right">Conteo ±</th><th className="px-3 py-1 text-right">Saldo</th>
             </tr>
           </thead>
           <tbody>
-            {!t.dias.length && <tr><td colSpan={9} className="px-3 py-6 text-center text-ranch-marron/50">Sin movimientos en el período.</td></tr>}
+            {!t.dias.length && <tr><td colSpan={9} className="px-3 py-6 text-center text-ranch-marron/50 normal-case">Sin movimientos en el período.</td></tr>}
             {t.dias.map((d) => (
               <tr key={d.fecha} className="border-b border-ranch-marron/10">
-                <td className="px-3 py-1.5">{fechaCorta(d.fecha)}</td>
-                <td className="px-3 py-1.5 text-right text-ranch-marron/60">{cant(d.inicial)}</td>
-                <td className="px-3 py-1.5 text-right text-green-700">{q2(d.produccion)}</td>
-                <td className="px-3 py-1.5 text-right">{q2(d.venta)}</td>
-                <td className="px-3 py-1.5 text-right">{q2(d.donacion)}</td>
-                <td className="px-3 py-1.5 text-right">{q2(d.consumo_interno)}</td>
-                <td className="px-3 py-1.5 text-right">{q2(d.perdida)}</td>
-                <td className={`px-3 py-1.5 text-right ${d.ajuste < 0 ? "font-bold text-red-700" : d.ajuste > 0 ? "text-green-700" : ""}`}>{d.ajuste ? `${d.ajuste > 0 ? "+" : ""}${cant(d.ajuste)}` : "—"}</td>
-                <td className={`px-3 py-1.5 text-right font-bold ${d.final < 0 ? "text-red-700" : ""}`}>{cant(d.final)}</td>
+                <td className="px-3 py-0.5">{fechaCorta(d.fecha)}</td>
+                <td className="px-3 py-0.5 text-right text-ranch-marron/60">{cant(d.inicial)}</td>
+                <td className="px-3 py-0.5 text-right text-green-700">{q2(d.produccion)}</td>
+                <td className="px-3 py-0.5 text-right">{q2(d.venta)}</td>
+                <td className="px-3 py-0.5 text-right">{q2(d.donacion)}</td>
+                <td className="px-3 py-0.5 text-right">{q2(d.consumo_interno)}</td>
+                <td className="px-3 py-0.5 text-right">{q2(d.perdida)}</td>
+                <td className={`px-3 py-0.5 text-right ${d.ajuste < 0 ? "font-bold text-red-700" : d.ajuste > 0 ? "text-green-700" : ""}`}>{d.ajuste ? `${d.ajuste > 0 ? "+" : ""}${cant(d.ajuste)}` : "—"}</td>
+                <td className={`px-3 py-0.5 text-right font-bold ${d.final < 0 ? "text-red-700" : ""}`}>{cant(d.final)}</td>
               </tr>
             ))}
             {t.dias.length > 0 && (
               <tr className="bg-ranch-crema/50 font-bold">
-                <td className="px-3 py-2">Total</td><td className="px-3 py-2 text-right">{cant(t.inicial)}</td>
-                <td className="px-3 py-2 text-right">{q2(t.totales.produccion)}</td>
-                <td className="px-3 py-2 text-right">{q2(t.totales.venta)}</td>
-                <td className="px-3 py-2 text-right">{q2(t.totales.donacion)}</td>
-                <td className="px-3 py-2 text-right">{q2(t.totales.consumo_interno)}</td>
-                <td className="px-3 py-2 text-right">{q2(t.totales.perdida)}</td>
-                <td className="px-3 py-2 text-right">{t.totales.ajuste ? cant(t.totales.ajuste) : "—"}</td>
-                <td className="px-3 py-2 text-right">{cant(t.final)}</td>
+                <td className="px-3 py-0.5">Total</td><td className="px-3 py-0.5 text-right">{cant(t.inicial)}</td>
+                <td className="px-3 py-0.5 text-right">{q2(t.totales.produccion)}</td>
+                <td className="px-3 py-0.5 text-right">{q2(t.totales.venta)}</td>
+                <td className="px-3 py-0.5 text-right">{q2(t.totales.donacion)}</td>
+                <td className="px-3 py-0.5 text-right">{q2(t.totales.consumo_interno)}</td>
+                <td className="px-3 py-0.5 text-right">{q2(t.totales.perdida)}</td>
+                <td className="px-3 py-0.5 text-right">{t.totales.ajuste ? cant(t.totales.ajuste) : "—"}</td>
+                <td className="px-3 py-0.5 text-right">{cant(t.final)}</td>
               </tr>
             )}
           </tbody>

@@ -42,15 +42,15 @@ export default function RevisarClient({ medio, ventas }: { medio: string; ventas
       {msg && <p className={`mb-3 rounded px-3 py-2 text-sm ${msg.ok ? "bg-green-50 text-green-700" : "bg-red-50 text-red-700"}`}>{msg.t}</p>}
 
       <section className="overflow-x-auto rounded-2xl border-2 border-ranch-marron/15 bg-white p-3">
-        <table className="w-full text-sm">
+        <table className="w-full text-xs uppercase leading-tight whitespace-nowrap">
           <thead><tr className="text-left text-xs uppercase text-ranch-marron/50"><th className="py-1">Fecha</th><th>Venta</th><th>Comprador</th><th className="text-right">Personas</th><th className="text-right">Valor</th><th></th></tr></thead>
           <tbody>
             {ventas.map((v) => (
               <Fragment key={v.pagoId}>
                 <tr className="border-t border-ranch-marron/10">
-                  <td className="py-1.5">{fechaAMD(v.fecha)}</td>
+                  <td className="py-0.5">{fechaAMD(v.fecha)}</td>
                   <td>N.° {v.numero}</td>
-                  <td>{v.cliente ?? <span className="text-ranch-marron/40">sin nombre</span>}{v.nit && <span className="block text-xs text-ranch-marron/50">NIT {v.nit}</span>}</td>
+                  <td>{v.cliente ?? <span className="text-ranch-marron/40">sin nombre</span>}{v.nit && <span className="ml-2 text-xs text-ranch-marron/50">NIT {v.nit}</span>}</td>
                   <td className="text-right">{formatearNumero(v.asistentes, { max: 3 })}</td>
                   <td className="text-right font-bold">{formatearCOP(v.monto)}</td>
                   <td className="text-right">
@@ -74,7 +74,7 @@ export default function RevisarClient({ medio, ventas }: { medio: string; ventas
                 )}
               </Fragment>
             ))}
-            {!ventas.length && <tr><td colSpan={6} className="py-3 text-ranch-marron/40">No hay ventas para revisar.</td></tr>}
+            {!ventas.length && <tr><td colSpan={6} className="py-3 text-ranch-marron/40 normal-case">No hay ventas para revisar.</td></tr>}
           </tbody>
         </table>
       </section>

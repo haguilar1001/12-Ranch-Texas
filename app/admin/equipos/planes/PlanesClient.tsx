@@ -116,15 +116,15 @@ export default function PlanesClient({ planes, grupos, equipos }: { planes: Plan
 
       <section className="rounded-2xl border-2 border-ranch-marron/15 bg-white p-4">
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="w-full text-xs uppercase leading-tight whitespace-nowrap">
             <thead><tr className="text-left text-xs text-ranch-marron/60"><th className="py-1">Plan</th><th>Aplica a</th><th>Frecuencia</th><th>Próxima</th><th className="text-right">Costo est.</th><th></th></tr></thead>
             <tbody>
               {planes.map((p) => (
                 <tr key={p.id} className={`border-t border-ranch-marron/10 ${p.activo ? "" : "text-ranch-marron/40"}`}>
-                  <td className="py-2 pr-2 font-semibold">{p.nombre}{!p.activo && <span className="ml-1 text-xs font-normal">(inactivo)</span>}</td>
+                  <td className="py-0.5 pr-2 font-semibold">{p.nombre}{!p.activo && <span className="ml-1 text-xs font-normal">(inactivo)</span>}</td>
                   <td className="pr-2">{p.aplicaA}</td>
-                  <td className="pr-2">{frecuenciaTxt(p)}<span className="block text-xs text-ranch-marron/40">avisa {p.aviso_dias} días antes</span></td>
-                  <td className="whitespace-nowrap pr-2">{p.proxima ? fechaAMD(p.proxima) : "—"}<span className="block text-xs text-ranch-marron/40">{p.pendientes} orden(es) abiertas</span></td>
+                  <td className="pr-2">{frecuenciaTxt(p)}<span className="ml-2 text-xs text-ranch-marron/40">avisa {p.aviso_dias} días antes</span></td>
+                  <td className="whitespace-nowrap pr-2">{p.proxima ? fechaAMD(p.proxima) : "—"}<span className="ml-2 text-xs text-ranch-marron/40">{p.pendientes} orden(es) abiertas</span></td>
                   <td className="text-right tabular-nums">{p.costo_estimado ? formatearCOP(p.costo_estimado) : "—"}</td>
                   <td className="whitespace-nowrap text-right">
                     <button onClick={() => editar(p)} className="mr-1 rounded border border-ranch-marron/30 px-2 py-0.5 text-xs">Editar</button>

@@ -42,7 +42,7 @@ export default async function ManillasPage({ searchParams }: { searchParams: Pro
           <p className="py-6 text-center text-sm text-ranch-marron/50">Sin manillas para esa búsqueda.</p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="w-full text-xs uppercase leading-tight whitespace-nowrap">
               <thead>
                 <tr className="text-left text-ranch-marron/60">
                   <th className="py-1">Consecutivo</th><th>Tipo</th><th>Estado</th><th>Venta</th>
@@ -52,7 +52,7 @@ export default async function ManillasPage({ searchParams }: { searchParams: Pro
               <tbody>
                 {filas.map((m) => (
                   <tr key={m.id} className="border-t border-ranch-marron/10">
-                    <td className="py-2 font-mono font-semibold text-ranch-marron">
+                    <td className="py-0.5 font-mono font-semibold text-ranch-marron">
                       {m.consecutivo}
                       {m.reimpresa > 0 && <span className="ml-1 text-[10px] font-normal text-ranch-dorado">×{m.reimpresa + 1}</span>}
                     </td>

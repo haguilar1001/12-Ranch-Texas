@@ -61,7 +61,7 @@ const input = "rounded-lg border border-ranch-marron/30 px-3 py-2 text-sm";
 const boton = "rounded-lg bg-ranch-marron px-4 py-2 text-sm font-semibold text-ranch-crema disabled:opacity-50";
 const botonSec = "rounded-lg border border-ranch-marron/30 px-3 py-1.5 text-xs font-semibold text-ranch-marron hover:bg-ranch-crema/60";
 const card = "rounded-2xl border-2 border-ranch-marron/15 bg-white";
-const th = "px-3 py-2 text-xs uppercase text-ranch-marron/60";
+const th = "px-3 py-1 text-xs uppercase text-ranch-marron/60";
 
 type FormAtraccion = {
   nombre: string; descripcion: string; edad_minima: string; estatura_minima: string;
@@ -170,7 +170,7 @@ export default function AccesosClient({ puedeEditar, kpis, atracciones, puntos }
           )}
 
           <div className={`overflow-x-auto ${card}`}>
-            <table className="w-full text-left text-sm">
+            <table className="w-full text-left text-xs uppercase leading-tight whitespace-nowrap">
               <thead className="bg-ranch-crema/60">
                 <tr>
                   <th className={th}>Atracción</th>
@@ -188,31 +188,31 @@ export default function AccesosClient({ puedeEditar, kpis, atracciones, puntos }
                   const ed = edicionAtr?.id === a.id ? edicionAtr : null;
                   return (
                     <tr key={a.id} className={`border-t border-ranch-marron/10 ${a.activa ? "" : "opacity-50"}`}>
-                      <td className="px-3 py-2 font-semibold text-ranch-marron">
+                      <td className="px-3 py-0.5 font-semibold text-ranch-marron">
                         {ed ? (
                           <input className={`${input} w-44`} value={ed.nombre} onChange={(e) => setEdicionAtr({ ...ed, nombre: e.target.value })} />
                         ) : (
                           <>
                             {a.nombre}
-                            {a.descripcion && <span className="block text-xs font-normal text-ranch-marron/50">{a.descripcion}</span>}
-                            {a.consentimientos > 0 && <span className="block text-[10px] text-ranch-marron/40">{a.consentimientos} firmas</span>}
+                            {a.descripcion && <span className="ml-2 inline-block max-w-[260px] truncate align-bottom text-xs font-normal text-ranch-marron/50" title={a.descripcion ?? undefined}>{a.descripcion}</span>}
+                            {a.consentimientos > 0 && <span className="ml-2 text-[10px] text-ranch-marron/40">{a.consentimientos} firmas</span>}
                           </>
                         )}
                       </td>
-                      <td className="px-3 py-2 text-center text-ranch-marron/70">
+                      <td className="px-3 py-0.5 text-center text-ranch-marron/70">
                         {ed ? (
                           <input className={`${input} w-16 text-center`} inputMode="numeric" placeholder="mín" value={ed.estatura_minima} onChange={(e) => setEdicionAtr({ ...ed, estatura_minima: e.target.value })} />
                         ) : (describirRango({ min: a.estatura_minima, max: a.estatura_maxima, nota: null }, "cm") ?? "—")}
                       </td>
-                      <td className="px-3 py-2 text-center text-ranch-marron/70">
+                      <td className="px-3 py-0.5 text-center text-ranch-marron/70">
                         {describirRango({ min: a.peso_minimo, max: a.peso_maximo, nota: null }, "kg") ?? "—"}
                       </td>
-                      <td className="px-3 py-2 text-center text-ranch-marron/70">
+                      <td className="px-3 py-0.5 text-center text-ranch-marron/70">
                         {ed ? (
                           <input className={`${input} w-16 text-center`} inputMode="numeric" placeholder="mín" value={ed.edad_minima} onChange={(e) => setEdicionAtr({ ...ed, edad_minima: e.target.value })} />
                         ) : (describirRango({ min: a.edad_minima, max: a.edad_maxima, nota: null }, "años") ?? "—")}
                       </td>
-                      <td className="px-3 py-2 text-center">
+                      <td className="px-3 py-0.5 text-center">
                         {ed ? (
                           <input type="checkbox" className="h-4 w-4" checked={ed.requiere_consentimiento} onChange={(e) => setEdicionAtr({ ...ed, requiere_consentimiento: e.target.checked })} />
                         ) : a.requiere_consentimiento ? (
@@ -221,13 +221,13 @@ export default function AccesosClient({ puedeEditar, kpis, atracciones, puntos }
                           <span className="text-xs text-ranch-marron/40">No</span>
                         )}
                       </td>
-                      <td className={`px-3 py-2 text-center ${a.puntos === 0 ? "text-amber-600" : "text-ranch-marron/70"}`}>
+                      <td className={`px-3 py-0.5 text-center ${a.puntos === 0 ? "text-amber-600" : "text-ranch-marron/70"}`}>
                         {a.puntos || "sin lector"}
                       </td>
-                      <td className="px-3 py-2 text-right font-black text-ranch-marron">{a.entradasHoy}</td>
+                      <td className="px-3 py-0.5 text-right font-black text-ranch-marron">{a.entradasHoy}</td>
                       {puedeEditar && (
-                        <td className="px-3 py-2">
-                          <div className="flex flex-wrap justify-end gap-1">
+                        <td className="px-3 py-0.5">
+                          <div className="flex flex-nowrap justify-end gap-1">
                             {ed ? (
                               <>
                                 <button className={botonSec} disabled={busy} onClick={async () => { if (await correr(() => editarAtraccion(a.id, ed), "Atracción actualizada.")) setEdicionAtr(null); }}>Guardar</button>
@@ -259,7 +259,7 @@ export default function AccesosClient({ puedeEditar, kpis, atracciones, puntos }
                   );
                 })}
                 {atracciones.length === 0 && (
-                  <tr><td colSpan={puedeEditar ? 8 : 7} className="px-3 py-6 text-center text-ranch-marron/50">No hay atracciones. Crea la primera arriba.</td></tr>
+                  <tr><td colSpan={puedeEditar ? 8 : 7} className="px-3 py-6 text-center text-ranch-marron/50 normal-case">No hay atracciones. Crea la primera arriba.</td></tr>
                 )}
               </tbody>
             </table>
@@ -309,7 +309,7 @@ export default function AccesosClient({ puedeEditar, kpis, atracciones, puntos }
           )}
 
           <div className={`overflow-x-auto ${card}`}>
-            <table className="w-full text-left text-sm">
+            <table className="w-full text-left text-xs uppercase leading-tight whitespace-nowrap">
               <thead className="bg-ranch-crema/60">
                 <tr>
                   <th className={th}>Punto</th>
@@ -326,10 +326,10 @@ export default function AccesosClient({ puedeEditar, kpis, atracciones, puntos }
                   const ed = edicionPunto?.id === p.id ? edicionPunto : null;
                   return (
                     <tr key={p.id} className={`border-t border-ranch-marron/10 ${p.activo ? "" : "opacity-50"}`}>
-                      <td className="px-3 py-2 font-semibold text-ranch-marron">
+                      <td className="px-3 py-0.5 font-semibold text-ranch-marron">
                         {ed ? <input className={`${input} w-40`} value={ed.nombre} onChange={(e) => setEdicionPunto({ ...ed, nombre: e.target.value })} /> : p.nombre}
                       </td>
-                      <td className="px-3 py-2 text-ranch-marron/70">
+                      <td className="px-3 py-0.5 text-ranch-marron/70">
                         {ed ? (
                           <select className={input} value={ed.atraccion_id} onChange={(e) => setEdicionPunto({ ...ed, atraccion_id: e.target.value })}>
                             <option value="">Entrada al parque</option>
@@ -337,27 +337,27 @@ export default function AccesosClient({ puedeEditar, kpis, atracciones, puntos }
                           </select>
                         ) : (p.atraccion ?? <span className="text-xs text-ranch-marron/45">Entrada al parque</span>)}
                       </td>
-                      <td className="px-3 py-2 text-ranch-marron/70">
+                      <td className="px-3 py-0.5 text-ranch-marron/70">
                         {ed ? (
                           <select className={input} value={ed.tipo_regla} onChange={(e) => setEdicionPunto({ ...ed, tipo_regla: e.target.value })}>
                             {Object.entries(REGLA_TEXTO).map(([v, t]) => <option key={v} value={v}>{t}</option>)}
                           </select>
                         ) : (REGLA_TEXTO[p.tipo_regla] ?? p.tipo_regla)}
                       </td>
-                      <td className="px-3 py-2 text-center text-ranch-marron/70">
+                      <td className="px-3 py-0.5 text-center text-ranch-marron/70">
                         {ed ? (
                           <input className={`${input} w-20 text-center`} inputMode="numeric" value={ed.aforo_maximo} onChange={(e) => setEdicionPunto({ ...ed, aforo_maximo: e.target.value })} />
                         ) : (p.aforo_maximo ?? "—")}
                       </td>
-                      <td className="px-3 py-2 text-center">
+                      <td className="px-3 py-0.5 text-center">
                         {ed ? (
                           <input type="checkbox" className="h-4 w-4" checked={ed.requiere_consentimiento} onChange={(e) => setEdicionPunto({ ...ed, requiere_consentimiento: e.target.checked })} />
                         ) : p.requiere_consentimiento ? "Sí" : <span className="text-xs text-ranch-marron/40">No</span>}
                       </td>
-                      <td className="px-3 py-2 text-right font-black text-ranch-marron">{p.entradasHoy}</td>
+                      <td className="px-3 py-0.5 text-right font-black text-ranch-marron">{p.entradasHoy}</td>
                       {puedeEditar && (
-                        <td className="px-3 py-2">
-                          <div className="flex flex-wrap justify-end gap-1">
+                        <td className="px-3 py-0.5">
+                          <div className="flex flex-nowrap justify-end gap-1">
                             {ed ? (
                               <>
                                 <button className={botonSec} disabled={busy} onClick={async () => { if (await correr(() => editarPunto(p.id, ed), "Punto actualizado.")) setEdicionPunto(null); }}>Guardar</button>
@@ -387,7 +387,7 @@ export default function AccesosClient({ puedeEditar, kpis, atracciones, puntos }
                   );
                 })}
                 {puntos.length === 0 && (
-                  <tr><td colSpan={puedeEditar ? 7 : 6} className="px-3 py-6 text-center text-ranch-marron/50">No hay puntos de control.</td></tr>
+                  <tr><td colSpan={puedeEditar ? 7 : 6} className="px-3 py-6 text-center text-ranch-marron/50 normal-case">No hay puntos de control.</td></tr>
                 )}
               </tbody>
             </table>
@@ -405,7 +405,7 @@ export default function AccesosClient({ puedeEditar, kpis, atracciones, puntos }
           </p>
 
           <div className={`overflow-x-auto ${card}`}>
-            <table className="w-full text-left text-sm">
+            <table className="w-full text-left text-xs uppercase leading-tight whitespace-nowrap">
               <thead className="bg-ranch-crema/60">
                 <tr>
                   <th className={th}>Atracción</th>
@@ -421,8 +421,8 @@ export default function AccesosClient({ puedeEditar, kpis, atracciones, puntos }
                   const ed = edicionAtr?.id === a.id ? edicionAtr : null;
                   return (
                     <tr key={a.id} className="border-t border-ranch-marron/10">
-                      <td className="px-3 py-2 font-semibold text-ranch-marron">{a.nombre}</td>
-                      <td className="px-3 py-2 text-center">
+                      <td className="px-3 py-0.5 font-semibold text-ranch-marron">{a.nombre}</td>
+                      <td className="px-3 py-0.5 text-center">
                         {ed ? (
                           <input type="checkbox" className="h-4 w-4" checked={ed.fila_activa} onChange={(e) => setEdicionAtr({ ...ed, fila_activa: e.target.checked })} />
                         ) : a.fila_activa ? (
@@ -431,20 +431,20 @@ export default function AccesosClient({ puedeEditar, kpis, atracciones, puntos }
                           <span className="text-xs text-ranch-marron/40">No</span>
                         )}
                       </td>
-                      <td className="px-3 py-2 text-center text-ranch-marron/70">
+                      <td className="px-3 py-0.5 text-center text-ranch-marron/70">
                         {ed ? (
                           <input className={`${input} w-20 text-center`} inputMode="numeric" placeholder="8" value={ed.cupo_por_tanda} onChange={(e) => setEdicionAtr({ ...ed, cupo_por_tanda: e.target.value })} />
                         ) : (a.cupo_por_tanda ?? "—")}
                       </td>
-                      <td className="px-3 py-2 text-center text-ranch-marron/70">
+                      <td className="px-3 py-0.5 text-center text-ranch-marron/70">
                         {ed ? (
                           <input className={`${input} w-20 text-center`} inputMode="numeric" placeholder="10" value={ed.minutos_por_tanda} onChange={(e) => setEdicionAtr({ ...ed, minutos_por_tanda: e.target.value })} />
                         ) : (a.minutos_por_tanda ? `${a.minutos_por_tanda} min` : "—")}
                       </td>
-                      <td className="px-3 py-2 text-right font-black text-ranch-marron">{a.enFilaAhora || "—"}</td>
+                      <td className="px-3 py-0.5 text-right font-black text-ranch-marron">{a.enFilaAhora || "—"}</td>
                       {puedeEditar && (
-                        <td className="px-3 py-2">
-                          <div className="flex flex-wrap justify-end gap-1">
+                        <td className="px-3 py-0.5">
+                          <div className="flex flex-nowrap justify-end gap-1">
                             {ed ? (
                               <>
                                 <button className={botonSec} disabled={busy} onClick={async () => { if (await correr(() => editarAtraccion(a.id, ed), "Fila actualizada.")) setEdicionAtr(null); }}>Guardar</button>

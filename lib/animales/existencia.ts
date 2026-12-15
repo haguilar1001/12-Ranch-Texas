@@ -43,3 +43,9 @@ export function diasDeAutonomia(existenciaBase: number | null, consumoDiarioBase
   if (existenciaBase === null || consumoDiarioBase <= 0) return null;
   return Math.floor(existenciaBase / consumoDiarioBase);
 }
+
+/**
+ * Día 1 del kardex de alimentos: el 15/12/2026 se cargó el conteo físico como saldo inicial
+ * (ajuste a las 00:00). Lo de antes tenía consumos registrados sin inventario y no se muestra.
+ */
+export const INICIO_KARDEX_ALIMENTOS = new Date("2026-12-15T00:00:00-05:00");

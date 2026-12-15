@@ -48,34 +48,34 @@ export default async function RetencionesPage({ searchParams }: { searchParams: 
 
       <section className="mb-4 overflow-x-auto rounded-2xl border-2 border-ranch-marron/15 bg-white p-3">
         <h2 className="mb-2 font-bold text-ranch-marron">Por concepto (para el formulario de declaración)</h2>
-        <table className="w-full text-sm">
+        <table className="w-full text-xs uppercase leading-tight whitespace-nowrap">
           <thead><tr className="text-left text-xs uppercase text-ranch-marron/50"><th className="py-1">Tipo</th><th>Concepto</th><th className="text-right">Facturas</th><th className="text-right">Base</th><th className="text-right">Retenido</th></tr></thead>
           <tbody>
             {r.resumen.map((x) => (
               <tr key={`${x.tipo}-${x.concepto}`} className="border-t border-ranch-marron/10">
-                <td className="py-1">{x.tipo === "retefuente" ? "Retefuente" : "ReteICA"}</td><td>{x.concepto}</td>
+                <td className="py-0.5">{x.tipo === "retefuente" ? "Retefuente" : "ReteICA"}</td><td>{x.concepto}</td>
                 <td className="text-right">{x.n}</td><td className="text-right">{formatearCOP(x.base)}</td><td className="text-right font-semibold">{formatearCOP(x.valor)}</td>
               </tr>
             ))}
-            {!r.resumen.length && <tr><td colSpan={5} className="py-2 text-ranch-marron/40">No hay retenciones en {MESES[m - 1]}.</td></tr>}
+            {!r.resumen.length && <tr><td colSpan={5} className="py-2 text-ranch-marron/40 normal-case">No hay retenciones en {MESES[m - 1]}.</td></tr>}
           </tbody>
         </table>
       </section>
 
       <section className="mb-6 overflow-x-auto rounded-2xl border-2 border-ranch-marron/15 bg-white p-3">
         <h2 className="mb-2 font-bold text-ranch-marron">Detalle por factura (para los certificados)</h2>
-        <table className="w-full text-sm">
+        <table className="w-full text-xs uppercase leading-tight whitespace-nowrap">
           <thead><tr className="text-left text-xs uppercase text-ranch-marron/50"><th className="py-1">Fecha</th><th>Proveedor</th><th>NIT</th><th>Factura</th><th className="text-right">Base</th><th className="text-right">Retefuente</th><th className="text-right">ReteICA</th></tr></thead>
           <tbody>
             {r.detalle.map((d) => (
               <tr key={d.id} className="border-t border-ranch-marron/10">
-                <td className="py-1">{fechaAMD(d.fecha)}</td><td>{d.proveedor}</td><td>{d.nit ?? "—"}</td><td>{d.numero ?? "—"}</td>
+                <td className="py-0.5">{fechaAMD(d.fecha)}</td><td>{d.proveedor}</td><td>{d.nit ?? "—"}</td><td>{d.numero ?? "—"}</td>
                 <td className="text-right">{formatearCOP(d.base)}</td>
-                <td className="text-right">{d.retefuente ? formatearCOP(d.retefuente) : ""}<span className="block text-xs text-ranch-marron/50">{d.conceptoRetefuente}</span></td>
+                <td className="text-right">{d.retefuente ? formatearCOP(d.retefuente) : ""}<span className="ml-2 text-xs text-ranch-marron/50">{d.conceptoRetefuente}</span></td>
                 <td className="text-right">{d.reteica ? formatearCOP(d.reteica) : ""}</td>
               </tr>
             ))}
-            {!r.detalle.length && <tr><td colSpan={7} className="py-2 text-ranch-marron/40">Sin facturas con retención.</td></tr>}
+            {!r.detalle.length && <tr><td colSpan={7} className="py-2 text-ranch-marron/40 normal-case">Sin facturas con retención.</td></tr>}
           </tbody>
         </table>
       </section>

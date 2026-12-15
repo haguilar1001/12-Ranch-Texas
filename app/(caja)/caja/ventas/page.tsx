@@ -116,16 +116,16 @@ export default async function VentasDelTurnoPage({
       </div>
 
       <div className="overflow-x-auto rounded-2xl border-2 border-ranch-marron/15 bg-white">
-        <table className="w-full text-left text-sm">
+        <table className="w-full text-left text-xs uppercase leading-tight whitespace-nowrap">
           <thead className="bg-ranch-crema/60 text-xs uppercase text-ranch-marron/60">
             <tr>
-              <th className="px-3 py-2">#</th>
-              <th className="px-3 py-2">Hora</th>
-              <th className="px-3 py-2">Comprador</th>
-              <th className="px-3 py-2 text-right">Asist.</th>
-              <th className="px-3 py-2 text-right">Cobrado</th>
-              <th className="px-3 py-2">Estado</th>
-              <th className="px-3 py-2"></th>
+              <th className="px-3 py-1">#</th>
+              <th className="px-3 py-1">Hora</th>
+              <th className="px-3 py-1">Comprador</th>
+              <th className="px-3 py-1 text-right">Asist.</th>
+              <th className="px-3 py-1 text-right">Cobrado</th>
+              <th className="px-3 py-1">Estado</th>
+              <th className="px-3 py-1"></th>
             </tr>
           </thead>
           <tbody>
@@ -133,17 +133,17 @@ export default async function VentasDelTurnoPage({
               const anulada = v.estado === "anulada";
               return (
                 <tr key={v.id} className={`border-t border-ranch-marron/10 ${anulada ? "opacity-55" : ""}`}>
-                  <td className="px-3 py-2 font-bold text-ranch-marron">#{v.numero_venta}</td>
-                  <td className="px-3 py-2 text-xs text-ranch-marron/60">{formatearFechaHoraCortaBogota(v.creado_en)}</td>
-                  <td className="px-3 py-2 text-ranch-marron/70">
+                  <td className="px-3 py-0.5 font-bold text-ranch-marron">#{v.numero_venta}</td>
+                  <td className="px-3 py-0.5 text-xs text-ranch-marron/60">{formatearFechaHoraCortaBogota(v.creado_en)}</td>
+                  <td className="px-3 py-0.5 text-ranch-marron/70">
                     {v.comprador_nombre || <span className="text-ranch-marron/35">—</span>}
-                    {v.corrige && <span className="block text-[11px] text-ranch-marron/45">corrige la #{v.corrige.numero_venta}</span>}
+                    {v.corrige && <span className="ml-2 text-[11px] text-ranch-marron/45">corrige la #{v.corrige.numero_venta}</span>}
                   </td>
-                  <td className="px-3 py-2 text-right">{v.cantidad_asistentes}</td>
-                  <td className={`px-3 py-2 text-right font-semibold ${anulada ? "text-ranch-marron/50 line-through" : "text-ranch-marron"}`}>
+                  <td className="px-3 py-0.5 text-right">{v.cantidad_asistentes}</td>
+                  <td className={`px-3 py-0.5 text-right font-semibold ${anulada ? "text-ranch-marron/50 line-through" : "text-ranch-marron"}`}>
                     {formatearCOP(v.total_cobrado)}
                   </td>
-                  <td className="px-3 py-2">
+                  <td className="px-3 py-0.5">
                     {anulada ? (
                       <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-700">
                         {v.correccion ? `Corregida → #${v.correccion.numero_venta}` : "Anulada"}
@@ -152,7 +152,7 @@ export default async function VentasDelTurnoPage({
                       <span className="rounded-full bg-ranch-verde/15 px-2 py-0.5 text-xs font-semibold text-ranch-verde">Completada</span>
                     )}
                   </td>
-                  <td className="px-3 py-2">
+                  <td className="px-3 py-0.5">
                     <div className="flex justify-end gap-1">
                       <Link href={`/imprimir/venta/${v.id}`} className="rounded border border-ranch-marron/25 px-2 py-0.5 text-xs font-semibold text-ranch-marron hover:bg-ranch-crema/60">
                         Ver
@@ -168,7 +168,7 @@ export default async function VentasDelTurnoPage({
               );
             })}
             {ventas.length === 0 && (
-              <tr><td colSpan={7} className="px-3 py-6 text-center text-ranch-marron/50">Este turno todavía no tiene ventas.</td></tr>
+              <tr><td colSpan={7} className="px-3 py-6 text-center text-ranch-marron/50 normal-case">Este turno todavía no tiene ventas.</td></tr>
             )}
           </tbody>
         </table>

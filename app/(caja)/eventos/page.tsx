@@ -97,29 +97,29 @@ export default async function EventosDelDiaPage({
               </h2>
               <span className="text-sm">{formatearNumero(r.datos.personas, { max: 3 })} personas</span>
             </div>
-            <table className="w-full text-sm">
+            <table className="w-full text-xs uppercase leading-tight whitespace-nowrap">
               <thead>
                 <tr className="border-b border-ranch-marron/15 text-left text-xs font-semibold uppercase text-ranch-marron/50">
-                  <th className="px-4 py-2">Llega</th>
-                  <th className="px-4 py-2">Evento</th>
-                  <th className="px-4 py-2 text-right">Personas</th>
-                  <th className="px-4 py-2">Salón</th>
+                  <th className="px-4 py-1">Llega</th>
+                  <th className="px-4 py-1">Evento</th>
+                  <th className="px-4 py-1 text-right">Personas</th>
+                  <th className="px-4 py-1">Salón</th>
                 </tr>
               </thead>
               <tbody>
                 {r.datos.eventos.map((e) => (
                   <tr key={e.codigo} className="border-b border-ranch-marron/10 last:border-0">
-                    <td className="px-4 py-2 font-bold tabular-nums text-ranch-marron">{e.hora ?? "—"}</td>
-                    <td className="px-4 py-2">
+                    <td className="px-4 py-0.5 font-bold tabular-nums text-ranch-marron">{e.hora ?? "—"}</td>
+                    <td className="px-4 py-0.5">
                       <span className="font-bold uppercase text-ranch-marron">{e.responsable}</span>
-                      <span className="block text-xs text-ranch-marron/50">
+                      <span className="ml-2 text-xs text-ranch-marron/50">
                         {e.codigo}
                         {e.tipo ? ` · ${e.tipo}` : ""}
                         {e.cliente !== e.responsable ? ` · ${e.cliente}` : ""}
                       </span>
                     </td>
-                    <td className="px-4 py-2 text-right font-bold tabular-nums text-ranch-marron">{e.personas}</td>
-                    <td className="px-4 py-2 text-ranch-marron/70">{e.salones}</td>
+                    <td className="px-4 py-0.5 text-right font-bold tabular-nums text-ranch-marron">{e.personas}</td>
+                    <td className="px-4 py-0.5 text-ranch-marron/70">{e.salones}</td>
                   </tr>
                 ))}
               </tbody>
@@ -132,7 +132,7 @@ export default async function EventosDelDiaPage({
               <h2 className="bg-ranch-marron px-4 py-2 font-bold text-ranch-crema">
                 Programación del día{r.datos.entidad ? ` · ${r.datos.entidad.nombre}` : ""}
               </h2>
-              <table className="w-full text-sm">
+              <table className="w-full text-xs uppercase leading-tight whitespace-nowrap">
                 <tbody>
                   {porHora(r.datos.pedidos).map((bloque, i) => (
                     <Fragment key={`${bloque.hora ?? "sin"}-${i}`}>
@@ -143,15 +143,15 @@ export default async function EventosDelDiaPage({
                       </tr>
                       {bloque.pedidos.map((p, k) => (
                         <tr key={`${i}-${k}`} className="border-b border-ranch-marron/10 last:border-0">
-                          <td className="px-4 py-2">
+                          <td className="px-4 py-0.5">
                             <span className="font-bold uppercase text-ranch-marron">{p.nombre}</span>
-                            {p.detalle && <span className="block text-xs uppercase text-ranch-marron/50">{p.detalle}</span>}
+                            {p.detalle && <span className="ml-2 inline-block max-w-[260px] truncate align-bottom text-xs uppercase text-ranch-marron/50" title={p.detalle ?? undefined}>{p.detalle}</span>}
                           </td>
-                          <td className="px-4 py-2 text-right">
+                          <td className="px-4 py-0.5 text-right">
                             <span className="font-black tabular-nums text-ranch-marron">{p.cantidad}</span>
                             <span className="ml-1 text-xs text-ranch-marron/50">{unidadDe(p.cantidad, p.unidad)}</span>
                           </td>
-                          <td className="px-4 py-2 text-xs uppercase text-ranch-marron/60">{p.responsable}</td>
+                          <td className="px-4 py-0.5 text-xs uppercase text-ranch-marron/60">{p.responsable}</td>
                         </tr>
                       ))}
                     </Fragment>

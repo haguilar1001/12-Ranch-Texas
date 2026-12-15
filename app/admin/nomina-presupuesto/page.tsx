@@ -84,12 +84,12 @@ export default async function NominaPresupuestoPage({ searchParams }: { searchPa
       <section className="mb-5 rounded-xl border-2 border-ranch-marron/20 bg-white p-4">
         <h2 className="mb-2 font-bold text-ranch-marron">Por área</h2>
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="w-full text-xs uppercase leading-tight whitespace-nowrap">
             <thead><tr className="text-left text-xs text-ranch-marron/60"><th className="py-1">Área</th><th className="text-right">Empleados</th><th className="text-right">Sueldos</th><th className="text-right">Prestaciones y aportes</th><th className="text-right">Costo mensual</th><th className="text-right">% del total</th></tr></thead>
             <tbody>
               {porArea.map((a) => (
                 <tr key={a.area} className="border-t border-ranch-marron/10">
-                  <td className="py-1"><Link href={`?anio=${anio}&area=${encodeURIComponent(a.area)}`} className="underline">{a.area}</Link></td>
+                  <td className="py-0.5"><Link href={`?anio=${anio}&area=${encodeURIComponent(a.area)}`} className="underline">{a.area}</Link></td>
                   <td className="text-right tabular-nums">{a.n}</td><td className="text-right tabular-nums">{formatearCOP(a.salarios)}</td>
                   <td className="text-right tabular-nums">{formatearCOP(a.carga)}</td><td className="text-right font-bold tabular-nums">{formatearCOP(a.total)}</td>
                   <td className="text-right tabular-nums text-ranch-marron/50">{pct(a.total / (totalTodos || 1))}</td>
@@ -103,7 +103,7 @@ export default async function NominaPresupuestoPage({ searchParams }: { searchPa
       <section className="rounded-xl border-2 border-ranch-marron/20 bg-white p-4">
         <h2 className="mb-2 font-bold text-ranch-marron">Empleados {area ? `· ${area}` : ""}</h2>
         <div className="overflow-x-auto">
-          <table className="w-full text-xs">
+          <table className="w-full text-xs uppercase leading-tight whitespace-nowrap">
             <thead>
               <tr className="text-left text-ranch-marron/60">
                 <th className="py-1 pr-2">Empleado</th><th className="pr-2">Cargo</th><th className="pr-2">Área</th>
@@ -114,7 +114,7 @@ export default async function NominaPresupuestoPage({ searchParams }: { searchPa
             <tbody>
               {emp.map((e) => (
                 <tr key={e.id} className="border-t border-ranch-marron/10">
-                  <td className="whitespace-nowrap py-1 pr-2 font-medium">{e.nombre}</td><td className="whitespace-nowrap pr-2">{e.cargo}</td><td className="pr-2 text-ranch-marron/60">{e.area}</td>
+                  <td className="whitespace-nowrap py-0.5 pr-2 font-medium">{e.nombre}</td><td className="whitespace-nowrap pr-2">{e.cargo}</td><td className="pr-2 text-ranch-marron/60">{e.area}</td>
                   <td className="whitespace-nowrap text-right tabular-nums">{formatearCOP(e.salario)}</td>
                   <td className="whitespace-nowrap text-right tabular-nums">{e.aux_transporte ? formatearCOP(e.aux_transporte) : "—"}</td>
                   <td className="whitespace-nowrap text-right tabular-nums">{formatearCOP(e.prestaciones)}</td>

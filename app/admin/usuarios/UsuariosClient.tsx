@@ -62,12 +62,12 @@ export default function UsuariosClient({ miId, usuarios, perfiles }: { miId: str
       <section className="rounded-2xl border-2 border-ranch-marron/20 bg-white p-4">
         <h2 className="mb-3 font-bold text-ranch-marron">Usuarios ({usuarios.length})</h2>
         <div className="overflow-x-auto">
-          <table className="w-full whitespace-nowrap text-sm">
+          <table className="w-full whitespace-nowrap text-xs uppercase leading-tight">
             <thead><tr className="text-left text-ranch-marron/60"><th className="py-1">Nombre</th><th>Usuario</th><th>Perfil</th><th>Estado</th><th>Último ingreso</th><th></th></tr></thead>
             <tbody>
               {usuarios.map((u) => (
                 <tr key={u.id} className={`border-t border-ranch-marron/10 ${!u.activo ? "opacity-50" : ""}`}>
-                  <td className="py-2">
+                  <td className="py-0.5">
                     {editNombre?.id === u.id ? (
                       <span className="flex gap-1">
                         <input value={editNombre.v} onChange={(e) => setEditNombre({ id: u.id, v: e.target.value })} className="w-32 rounded border px-1 py-0.5" />

@@ -100,22 +100,22 @@ export default function TrabajadoresClient({ ver, personas, areas, cargos }: { v
       )}
 
       <div className="overflow-x-auto rounded-2xl border-2 border-ranch-marron/15 bg-white p-3">
-        <table className="w-full text-sm">
+        <table className="w-full text-xs uppercase leading-tight whitespace-nowrap">
           <thead><tr className="text-left text-xs uppercase text-ranch-marron/50"><th className="py-1">Persona</th><th>Área · cargo</th><th>Pago</th><th className="text-right">Jornadas 90 días</th><th></th></tr></thead>
           <tbody>
             {lista.slice(0, 300).map((p) => (
               <tr key={p.id} className={`border-t border-ranch-marron/10 ${p.activo ? "" : "text-ranch-marron/40"}`}>
-                <td className="py-1">{p.nombre}<span className="block text-xs text-ranch-marron/50">{p.tipoDocumento ?? "CC"} {p.documento ?? "sin documento"}{p.telefono ? ` · ${p.telefono}` : ""}</span></td>
-                <td className="text-xs">{p.area ?? "—"}<span className="block">{p.cargo ?? "—"}</span></td>
+                <td className="py-0.5">{p.nombre}<span className="ml-2 text-xs text-ranch-marron/50">{p.tipoDocumento ?? "CC"} {p.documento ?? "sin documento"}{p.telefono ? ` · ${p.telefono}` : ""}</span></td>
+                <td className="text-xs">{p.area ?? "—"}<span className="ml-2">{p.cargo ?? "—"}</span></td>
                 <td className="text-xs">
-                  {p.bancoCodigo && p.numeroCuenta ? <>{BANCOS[p.bancoCodigo] ?? p.bancoCodigo} {p.numeroCuenta}{p.cuentaTitular && <span className="block text-amber-800">Cuenta de {p.cuentaTitular}</span>}</> : <span className="text-amber-800">⚠ Falta {[!p.bancoCodigo && "banco", !p.numeroCuenta && "cuenta"].filter(Boolean).join(" y ")}</span>}
+                  {p.bancoCodigo && p.numeroCuenta ? <>{BANCOS[p.bancoCodigo] ?? p.bancoCodigo} {p.numeroCuenta}{p.cuentaTitular && <span className="ml-2 text-amber-800">Cuenta de {p.cuentaTitular}</span>}</> : <span className="text-amber-800">⚠ Falta {[!p.bancoCodigo && "banco", !p.numeroCuenta && "cuenta"].filter(Boolean).join(" y ")}</span>}
                 </td>
-                <td className="text-right text-xs">{p.jornadas90 || "—"}{p.ultima && <span className="block text-ranch-marron/50">última {p.ultima}</span>}</td>
+                <td className="text-right text-xs">{p.jornadas90 || "—"}{p.ultima && <span className="ml-2 text-ranch-marron/50">última {p.ultima}</span>}</td>
                 <td className="text-right"><button onClick={() => abrir(p)} className="rounded border px-2 py-0.5 text-xs">Editar</button></td>
               </tr>
             ))}
             {lista.length > 300 && <tr><td colSpan={5} className="py-2 text-xs text-ranch-marron/50">Mostrando 300 de {lista.length}: usa el buscador.</td></tr>}
-            {!lista.length && <tr><td colSpan={5} className="py-3 text-ranch-marron/40">Nadie en esta lista.</td></tr>}
+            {!lista.length && <tr><td colSpan={5} className="py-3 text-ranch-marron/40 normal-case">Nadie en esta lista.</td></tr>}
           </tbody>
         </table>
       </div>

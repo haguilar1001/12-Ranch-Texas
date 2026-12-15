@@ -108,14 +108,14 @@ export default async function HojaVidaPage({ params }: { params: Promise<{ id: s
       <section className={`${card} mb-5`}>
         <h2 className="mb-2 font-bold text-ranch-marron">Historial de mantenimiento</h2>
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="w-full text-xs uppercase leading-tight whitespace-nowrap">
             <thead><tr className="text-left text-xs text-ranch-marron/60"><th className="py-1">Fecha</th><th>Tipo</th><th>Qué se hizo</th><th>Quién</th><th className="text-right">Parado</th><th className="text-right">Costo</th><th>Estado</th></tr></thead>
             <tbody>
               {e.mantenimientos.map((m) => (
                 <tr key={m.id} className={`border-t border-ranch-marron/10 align-top ${m.estado === "cancelado" ? "text-ranch-marron/40" : ""}`}>
-                  <td className="whitespace-nowrap py-1.5 pr-2">{fecha(m.fecha_realizada ?? m.fecha_programada)}</td>
+                  <td className="whitespace-nowrap py-0.5 pr-2">{fecha(m.fecha_realizada ?? m.fecha_programada)}</td>
                   <td className="pr-2 capitalize">{m.tipo}</td>
-                  <td className="pr-2"><Link href={`/admin/equipos/mantenimiento/${m.id}`} className="font-medium hover:underline">{m.descripcion}</Link>{m.trabajos_realizados && <span className="block whitespace-pre-line text-xs text-ranch-marron/60">{m.trabajos_realizados}</span>}</td>
+                  <td className="pr-2"><Link href={`/admin/equipos/mantenimiento/${m.id}`} className="font-medium hover:underline">{m.descripcion}</Link>{m.trabajos_realizados && <span className="ml-2 inline-block max-w-[260px] truncate align-bottom whitespace-pre-line text-xs text-ranch-marron/60" title={m.trabajos_realizados ?? undefined}>{m.trabajos_realizados}</span>}</td>
                   <td className="pr-2">{m.empleado?.nombre ?? m.proveedor?.nombre ?? m.responsable ?? "—"}</td>
                   <td className="text-right tabular-nums">{m.horas_fuera_servicio != null ? `${m.horas_fuera_servicio} h` : ""}</td>
                   <td className="text-right tabular-nums">{m.costo ? formatearCOP(m.costo) : ""}</td>

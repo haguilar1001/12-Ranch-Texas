@@ -101,7 +101,7 @@ export default function CxpClient({
             </div>
           )}
           {accion.tipo === "historial" && (
-            <table className="w-full text-xs">
+            <table className="w-full text-xs uppercase leading-tight whitespace-nowrap">
               <tbody>
                 {x.pagos.map((p) => (
                   <tr key={p.id} className={p.anulado ? "text-ranch-marron/40 line-through" : ""}>
@@ -127,15 +127,15 @@ export default function CxpClient({
   const fila = (x: FacturaPorPagar, conPrograma = true) => (
     <Fragment key={x.id}>
       <tr className="border-t border-ranch-marron/10 align-top">
-        <td className="py-1.5">
+        <td className="py-0.5">
           <b>{x.proveedor}</b>
-          <span className="block text-xs text-ranch-marron/60">{x.numero ? `Factura ${x.numero} · ` : ""}{x.descripcion}</span>
+          <span className="ml-2 text-xs text-ranch-marron/60">{x.numero ? `Factura ${x.numero} · ` : ""}{x.descripcion}</span>
         </td>
         <td className="whitespace-nowrap text-xs">{fechaAMD(x.fecha)}</td>
         <td className={`whitespace-nowrap text-xs font-semibold ${x.tramo === "vencida" ? "text-red-700" : x.tramo === "hoy" ? "text-amber-700" : "text-ranch-marron/70"}`}>
-          {fechaAMD(x.vence)}<span className="block font-normal">{venceTexto(x.vence, hoy)}</span>
+          {fechaAMD(x.vence)}<span className="ml-2 font-normal">{venceTexto(x.vence, hoy)}</span>
         </td>
-        <td className="whitespace-nowrap text-right text-xs">{formatearCOP(x.total)}{x.pagado > 0 && <span className="block text-ranch-verde">abonado {formatearCOP(x.pagado)}</span>}</td>
+        <td className="whitespace-nowrap text-right text-xs">{formatearCOP(x.total)}{x.pagado > 0 && <span className="ml-2 text-ranch-verde">abonado {formatearCOP(x.pagado)}</span>}</td>
         <td className="whitespace-nowrap text-right font-bold">{formatearCOP(x.saldo)}</td>
         <td className="whitespace-nowrap text-xs">{conPrograma && (x.programada ? <span className="rounded bg-ranch-dorado/20 px-1.5 py-0.5">📅 {x.programada} · {x.cuentaProgramada}</span> : <span className="text-ranch-marron/40">—</span>)}</td>
         <td className="whitespace-nowrap text-right">
@@ -189,11 +189,11 @@ export default function CxpClient({
             {filtro && <button onClick={() => setFiltro(null)} className="text-xs underline">Ver todas</button>}
             <span className="ml-auto text-sm">Mostrando <b>{formatearCOP(visibles.reduce((t, x) => t + x.saldo, 0))}</b></span>
           </div>
-          <table className="w-full text-sm">
+          <table className="w-full text-xs uppercase leading-tight whitespace-nowrap">
             {cabeza}
             <tbody>
               {visibles.map((x) => fila(x))}
-              {!visibles.length && <tr><td colSpan={7} className="py-3 text-ranch-marron/40">No hay facturas por pagar{filtro ? " en este tramo" : ""}.</td></tr>}
+              {!visibles.length && <tr><td colSpan={7} className="py-3 text-ranch-marron/40 normal-case">No hay facturas por pagar{filtro ? " en este tramo" : ""}.</td></tr>}
             </tbody>
           </table>
         </div>
@@ -215,15 +215,15 @@ export default function CxpClient({
               <h2 className={`mb-1 font-bold ${fecha < hoy ? "text-red-700" : "text-ranch-marron"}`}>
                 📅 {fechaAMD(fecha)} {fecha < hoy ? "· atrasado" : fecha === hoy ? "· hoy" : ""} <span className="float-right">{formatearCOP(xs.reduce((t, x) => t + x.saldo, 0))}</span>
               </h2>
-              <table className="w-full text-sm">{cabeza}<tbody>{xs.map((x) => fila(x))}</tbody></table>
+              <table className="w-full text-xs uppercase leading-tight whitespace-nowrap">{cabeza}<tbody>{xs.map((x) => fila(x))}</tbody></table>
             </section>
           ))}
           {!porFecha.length && <p className="rounded-xl border-2 border-ranch-marron/15 bg-white p-3 text-sm text-ranch-marron/50">No hay pagos programados.</p>}
           <section className="overflow-x-auto rounded-2xl border-2 border-amber-200 bg-amber-50/40 p-3">
             <h2 className="mb-1 font-bold text-ranch-marron">Sin programar que vencen en los próximos 15 días (o ya vencidas)</h2>
-            <table className="w-full text-sm">{cabeza}<tbody>
+            <table className="w-full text-xs uppercase leading-tight whitespace-nowrap">{cabeza}<tbody>
               {sinProgramar.map((x) => fila(x, false))}
-              {!sinProgramar.length && <tr><td colSpan={7} className="py-2 text-ranch-marron/40">Nada pendiente de programar.</td></tr>}
+              {!sinProgramar.length && <tr><td colSpan={7} className="py-2 text-ranch-marron/40 normal-case">Nada pendiente de programar.</td></tr>}
             </tbody></table>
           </section>
         </div>

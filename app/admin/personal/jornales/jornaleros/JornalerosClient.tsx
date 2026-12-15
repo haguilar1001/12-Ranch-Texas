@@ -39,12 +39,12 @@ export default function JornalerosClient({ lista }: { lista: Jornalero[] }) {
       )}
 
       <section className="overflow-x-auto rounded-2xl border-2 border-ranch-marron/15 bg-white p-3">
-        <table className="w-full whitespace-nowrap text-sm">
+        <table className="w-full whitespace-nowrap text-xs uppercase leading-tight">
           <thead><tr className="text-left text-xs uppercase text-ranch-marron/50"><th className="py-1">Nombre</th><th>Cédula</th><th>Banco</th><th>Cuenta</th><th>Tipo</th><th>Teléfono</th><th className="text-right">Último día</th><th></th></tr></thead>
           <tbody>
             {filas.map((j) => (
               <tr key={j.id} className={`border-t border-ranch-marron/10 ${!j.activo ? "opacity-50" : ""}`}>
-                <td className="py-1.5 pr-2 font-semibold">{j.nombre}{j.vinculo === "extra" && <span className="ml-1 text-[10px] font-normal text-ranch-marron/50">(también extra)</span>}</td>
+                <td className="py-0.5 pr-2 font-semibold">{j.nombre}{j.vinculo === "extra" && <span className="ml-1 text-[10px] font-normal text-ranch-marron/50">(también extra)</span>}</td>
                 <td className="pr-2">{j.documento ?? <span className="text-amber-700">falta</span>}</td>
                 <td className="pr-2">{j.efectivo ? <span className="rounded bg-ranch-crema px-1.5 py-0.5 text-xs font-semibold">💵 Efectivo</span> : j.bancoCodigo ? BANCOS[j.bancoCodigo] ?? j.bancoCodigo : <span className="text-amber-700">falta</span>}</td>
                 <td className="pr-2">{j.numeroCuenta ?? <span className="text-amber-700">falta</span>}</td>
@@ -56,7 +56,7 @@ export default function JornalerosClient({ lista }: { lista: Jornalero[] }) {
                 </td>
               </tr>
             ))}
-            {!filas.length && <tr><td colSpan={8} className="py-3 text-ranch-marron/50">Sin jornaleros registrados.</td></tr>}
+            {!filas.length && <tr><td colSpan={8} className="py-3 text-ranch-marron/50 normal-case">Sin jornaleros registrados.</td></tr>}
           </tbody>
         </table>
       </section>

@@ -132,19 +132,19 @@ export default function MovimientosClient({ hoy, mes, cuentas, cuentaId, extract
       {extracto.abreEnEsteMes && <p className="mb-2 text-xs text-ranch-marron/60">La cuenta abre el {fechaAMD(cuenta.fechaInicial)} con saldo inicial de {formatearCOP(cuenta.saldoInicial)} (incluido en el saldo anterior).</p>}
 
       <div className="overflow-x-auto rounded-2xl border-2 border-ranch-marron/15 bg-white p-3">
-        <table className="w-full text-sm">
+        <table className="w-full text-xs uppercase leading-tight whitespace-nowrap">
           <thead><tr className="text-left text-xs uppercase text-ranch-marron/50">
             <th className="py-1">Fecha</th><th>Concepto</th><th>Qué es</th><th className="text-right">Ingreso</th><th className="text-right">Egreso</th><th className="text-right">Saldo</th><th></th>
           </tr></thead>
           <tbody>
             {extracto.filas.map((x) => (
               <tr key={x.id} className={`border-t border-ranch-marron/10 align-top ${x.anulado ? "text-ranch-marron/40" : ""}`}>
-                <td className="whitespace-nowrap py-1.5">{fechaAMD(x.fecha)}</td>
+                <td className="whitespace-nowrap py-0.5">{fechaAMD(x.fecha)}</td>
                 <td className={x.anulado ? "line-through" : ""}>
                   {x.concepto}
-                  {(x.tercero || x.referencia) && <span className="block text-xs text-ranch-marron/50">{[x.tercero, x.referencia && `Ref. ${x.referencia}`].filter(Boolean).join(" · ")}</span>}
-                  <span className="block text-xs text-ranch-marron/40">{x.creadoPor}</span>
-                  {x.anulado && <span className="block text-xs no-underline">Anulado: {x.motivoAnulacion}</span>}
+                  {(x.tercero || x.referencia) && <span className="ml-2 text-xs text-ranch-marron/50">{[x.tercero, x.referencia && `Ref. ${x.referencia}`].filter(Boolean).join(" · ")}</span>}
+                  <span className="ml-2 text-xs text-ranch-marron/40">{x.creadoPor}</span>
+                  {x.anulado && <span className="ml-2 text-xs no-underline">Anulado: {x.motivoAnulacion}</span>}
                 </td>
                 <td className="text-xs text-ranch-marron/70">{ETIQUETA_CATEGORIA[x.categoria]}</td>
                 <td className="whitespace-nowrap text-right text-ranch-verde">{x.tipo === "ingreso" ? formatearCOP(x.valor) : ""}</td>
@@ -163,7 +163,7 @@ export default function MovimientosClient({ hoy, mes, cuentas, cuentaId, extract
                 </td>
               </tr>
             ))}
-            {!extracto.filas.length && <tr><td colSpan={7} className="py-3 text-ranch-marron/40">Sin movimientos en {MESES[m - 1]}.</td></tr>}
+            {!extracto.filas.length && <tr><td colSpan={7} className="py-3 text-ranch-marron/40 normal-case">Sin movimientos en {MESES[m - 1]}.</td></tr>}
           </tbody>
         </table>
       </div>

@@ -139,15 +139,15 @@ export default function InsumosClient(p: Props) {
       )}
 
       <div className={`${card} overflow-x-auto`}>
-        <table className="w-full text-sm">
+        <table className="w-full text-xs uppercase leading-tight whitespace-nowrap">
           <thead>
             <tr className="border-b border-ranch-marron/15 text-left text-xs uppercase text-ranch-marron/50">
-              <th className="px-3 py-2">Insumo</th><th className="px-3 py-2">Categoría</th><th className="px-3 py-2 text-right">Existencia</th>
-              <th className="px-3 py-2">Estado</th><th className="px-3 py-2">Vence</th><th className="px-3 py-2" />
+              <th className="px-3 py-1">Insumo</th><th className="px-3 py-1">Categoría</th><th className="px-3 py-1 text-right">Existencia</th>
+              <th className="px-3 py-1">Estado</th><th className="px-3 py-1">Vence</th><th className="px-3 py-1" />
             </tr>
           </thead>
           <tbody>
-            {visibles.length === 0 && <tr><td colSpan={6} className="px-3 py-6 text-center text-ranch-marron/50">{p.insumos.length ? "Nada coincide con el filtro." : "Todavía no hay insumos: créalos o sube el Excel."}</td></tr>}
+            {visibles.length === 0 && <tr><td colSpan={6} className="px-3 py-6 text-center text-ranch-marron/50 normal-case">{p.insumos.length ? "Nada coincide con el filtro." : "Todavía no hay insumos: créalos o sube el Excel."}</td></tr>}
             {visibles.map((i) => {
               const e = estado(i);
               const abierto = mov?.id === i.id || kardex === i.id;
@@ -186,15 +186,15 @@ function FilaInsumo({ i, e, abierto, activo, onMov, onKardex, onEditar, onEstado
   return (
     <>
       <tr className={`border-b border-ranch-marron/10 ${activo ? "" : "text-ranch-marron/40"} ${abierto ? "bg-ranch-crema/50" : ""}`}>
-        <td className="px-3 py-2 align-top"><b>{i.nombre}</b>{i.codigo && <span className="block text-xs text-ranch-marron/50">{i.codigo}</span>}</td>
-        <td className="px-3 py-2 align-top text-xs">{ETIQUETA_CATEGORIA[i.categoria as CategoriaInsumo] ?? i.categoria}</td>
-        <td className="px-3 py-2 text-right align-top tabular-nums">
+        <td className="px-3 py-0.5 align-top"><b>{i.nombre}</b>{i.codigo && <span className="ml-2 text-xs text-ranch-marron/50">{i.codigo}</span>}</td>
+        <td className="px-3 py-0.5 align-top text-xs">{ETIQUETA_CATEGORIA[i.categoria as CategoriaInsumo] ?? i.categoria}</td>
+        <td className="px-3 py-0.5 text-right align-top tabular-nums">
           <b>{formatearCantidad(i.existencia, i.unidad)}</b>
-          {i.stock_minimo !== null && <span className="block text-xs text-ranch-marron/50">mín. {formatearCantidad(i.stock_minimo)}</span>}
+          {i.stock_minimo !== null && <span className="ml-2 text-xs text-ranch-marron/50">mín. {formatearCantidad(i.stock_minimo)}</span>}
         </td>
-        <td className="px-3 py-2 align-top"><span className={`rounded-full px-2 py-0.5 text-xs font-bold ${COLOR_STOCK[e]}`}>{ETIQUETA_STOCK[e]}</span></td>
-        <td className="px-3 py-2 align-top text-xs">{vence}</td>
-        <td className="whitespace-nowrap px-3 py-2 text-right align-top">
+        <td className="px-3 py-0.5 align-top"><span className={`rounded-full px-2 py-0.5 text-xs font-bold ${COLOR_STOCK[e]}`}>{ETIQUETA_STOCK[e]}</span></td>
+        <td className="px-3 py-0.5 align-top text-xs">{vence}</td>
+        <td className="whitespace-nowrap px-3 py-0.5 text-right align-top">
           {activo && <button className={botonSec} onClick={onMov}>± Movimiento</button>}{" "}
           <button className={botonSec} onClick={onKardex}>Kardex</button>{" "}
           <button className={botonSec} onClick={onEditar}>Editar</button>
@@ -259,24 +259,24 @@ function Kardex({ i, esSupervisor, anulando, setAnulando, busy, onAnular }: {
   return (
     <div className="overflow-x-auto">
       <p className="mb-1 text-sm font-semibold text-ranch-marron">Kardex de {i.nombre} (últimos 60)</p>
-      <table className="w-full text-xs">
+      <table className="w-full text-xs uppercase leading-tight whitespace-nowrap">
         <thead><tr className="text-left uppercase text-ranch-marron/50"><th className="px-2 py-1">Fecha</th><th className="px-2 py-1">Movimiento</th><th className="px-2 py-1 text-right">Cantidad</th><th className="px-2 py-1">Detalle</th><th className="px-2 py-1">Quién</th><th /></tr></thead>
         <tbody>
           {i.movimientos.map((m) => {
             const ef = EFECTO_INSUMO[m.tipo];
             return (
               <tr key={m.id} className={`border-t border-ranch-marron/10 align-top ${m.anulado ? "text-ranch-marron/40 line-through" : ""}`}>
-                <td className="px-2 py-1">{fechaCorta(m.fecha)}</td>
-                <td className="px-2 py-1">{ETIQUETA_MOV_INSUMO[m.tipo]}</td>
-                <td className={`px-2 py-1 text-right tabular-nums ${ef === "entrada" ? "text-green-700" : ef === "salida" ? "text-red-700" : ""}`}>
+                <td className="px-2 py-0.5">{fechaCorta(m.fecha)}</td>
+                <td className="px-2 py-0.5">{ETIQUETA_MOV_INSUMO[m.tipo]}</td>
+                <td className={`px-2 py-0.5 text-right tabular-nums ${ef === "entrada" ? "text-green-700" : ef === "salida" ? "text-red-700" : ""}`}>
                   {ef === "entrada" ? "+" : ef === "salida" ? "−" : "= "}{formatearCantidad(m.cantidad)}
                 </td>
-                <td className="px-2 py-1">
+                <td className="px-2 py-0.5">
                   {[m.motivo, m.donde && `en ${m.donde}`, m.proveedor, m.valor ? formatearCOP(m.valor) : null, m.lote && `lote ${m.lote}`, m.vencimiento && `vence ${fechaCorta(m.vencimiento)}`].filter(Boolean).join(" · ")}
-                  {m.anulado && m.motivo_anulacion && <span className="block no-underline">Anulado: {m.motivo_anulacion}</span>}
+                  {m.anulado && m.motivo_anulacion && <span className="ml-2 no-underline">Anulado: {m.motivo_anulacion}</span>}
                 </td>
-                <td className="px-2 py-1">{m.quien}</td>
-                <td className="whitespace-nowrap px-2 py-1 text-right">
+                <td className="px-2 py-0.5">{m.quien}</td>
+                <td className="whitespace-nowrap px-2 py-0.5 text-right">
                   {esSupervisor && !m.anulado && !m.de_fumigacion && (anulando?.id === m.id ? (
                     <span className="flex gap-1">
                       <input autoFocus className="w-32 rounded border px-1" placeholder="Motivo" value={anulando.motivo} onChange={(e) => setAnulando({ id: m.id, motivo: e.target.value })} />

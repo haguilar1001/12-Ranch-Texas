@@ -30,9 +30,9 @@ export default async function ResultadosPage({ searchParams }: { searchParams: P
 
   const Fila = ({ l, clase = "", sub = false }: { l: LineaPyg; clase?: string; sub?: boolean }) => (
     <tr className={`border-b border-ranch-marron/10 ${clase}`}>
-      <td className={`sticky left-0 whitespace-nowrap bg-inherit py-1 pr-3 ${sub ? "pl-6 text-xs text-ranch-marron/60" : ""}`}>{l.nombre}</td>
-      {meses.map((i) => <td key={i} className={`whitespace-nowrap px-2 py-1 text-right tabular-nums ${sub ? "text-xs text-ranch-marron/60" : ""} ${l.meses[i] < 0 ? "text-red-700" : ""}`}>{mill(l.meses[i])}</td>)}
-      <td className={`whitespace-nowrap px-2 py-1 text-right font-semibold tabular-nums ${sub ? "text-xs font-normal text-ranch-marron/60" : ""} ${tot(l) < 0 ? "text-red-700" : ""}`}>{mill(tot(l))}</td>
+      <td className={`sticky left-0 whitespace-nowrap bg-inherit py-0.5 pr-3 ${sub ? "pl-6 text-xs text-ranch-marron/60" : ""}`}>{l.nombre}</td>
+      {meses.map((i) => <td key={i} className={`whitespace-nowrap px-2 py-0.5 text-right tabular-nums ${sub ? "text-xs text-ranch-marron/60" : ""} ${l.meses[i] < 0 ? "text-red-700" : ""}`}>{mill(l.meses[i])}</td>)}
+      <td className={`whitespace-nowrap px-2 py-0.5 text-right font-semibold tabular-nums ${sub ? "text-xs font-normal text-ranch-marron/60" : ""} ${tot(l) < 0 ? "text-red-700" : ""}`}>{mill(tot(l))}</td>
     </tr>
   );
 
@@ -75,7 +75,7 @@ export default async function ResultadosPage({ searchParams }: { searchParams: P
       </div>
 
       <div className="overflow-x-auto rounded-2xl border-2 border-ranch-marron/15 bg-white p-3">
-        <table className="w-full text-sm">
+        <table className="w-full text-xs uppercase leading-tight whitespace-nowrap">
           <thead>
             <tr className="border-b-2 border-ranch-marron/20 text-xs uppercase text-ranch-marron/50">
               <th className="sticky left-0 bg-white py-1 pr-3 text-left">Cuenta</th>
@@ -89,13 +89,13 @@ export default async function ResultadosPage({ searchParams }: { searchParams: P
             {p.devoluciones && <Fila l={p.devoluciones} />}
             <Fila l={p.totalIngresos} clase="bg-ranch-crema/50 font-bold" />
             <tr><td colSpan={nMeses + 2} className="pt-3 text-xs font-bold uppercase text-red-700">Egresos</td></tr>
-            {!p.egresos.length && <tr><td colSpan={nMeses + 2} className="py-2 text-xs text-ranch-marron/50">No hay egresos registrados en {anio}. Regístralos en Egresos → Registrar egresos.</td></tr>}
+            {!p.egresos.length && <tr><td colSpan={nMeses + 2} className="py-2 text-xs text-ranch-marron/50 normal-case">No hay egresos registrados en {anio}. Regístralos en Egresos → Registrar egresos.</td></tr>}
             {p.egresos.map((l) => [<Fila key={l.nombre} l={l} />, ...(l.detalle ?? []).map((dd) => <Fila key={`${l.nombre}-${dd.nombre}`} l={dd} sub />)])}
             <Fila l={p.totalEgresos} clase="bg-ranch-crema/50 font-bold" />
             <Fila l={p.utilidad} clase="border-t-2 border-ranch-marron/30 bg-ranch-crema font-black" />
             <tr className="text-xs text-ranch-marron/60">
-              <td className="sticky left-0 bg-white py-1 pr-3">Margen</td>
-              {meses.map((i) => <td key={i} className="px-2 py-1 text-right">{p.margen[i] === null ? "—" : `${(p.margen[i]! * 100).toLocaleString("es-CO", { maximumFractionDigits: 0 })}%`}</td>)}
+              <td className="sticky left-0 bg-white py-0.5 pr-3">Margen</td>
+              {meses.map((i) => <td key={i} className="px-2 py-0.5 text-right">{p.margen[i] === null ? "—" : `${(p.margen[i]! * 100).toLocaleString("es-CO", { maximumFractionDigits: 0 })}%`}</td>)}
               <td />
             </tr>
           </tbody>
@@ -106,7 +106,7 @@ export default async function ResultadosPage({ searchParams }: { searchParams: P
         <section className="mt-5 overflow-x-auto rounded-2xl border-2 border-ranch-marron/15 bg-white p-3">
           <h2 className="mb-1 font-bold text-ranch-marron">Comparación con contabilidad</h2>
           <p className="mb-2 text-xs text-ranch-marron/60">Lo que reportó contabilidad en los PDF cargados (todo el parque, incluida la granja) contra lo calculado por la app. Las diferencias son, sobre todo, egresos que todavía no se registran en la app.</p>
-          <table className="w-full text-sm">
+          <table className="w-full text-xs uppercase leading-tight whitespace-nowrap">
             <thead><tr className="border-b border-ranch-marron/20 text-xs uppercase text-ranch-marron/50"><th className="py-1 pr-3 text-left">Millones</th>{meses.map((i) => <th key={i} className="px-2 py-1 text-right">{MESES[i]}</th>)}</tr></thead>
             <tbody>
               {([
@@ -114,8 +114,8 @@ export default async function ResultadosPage({ searchParams }: { searchParams: P
                 ["Utilidad calculada (app)", p.utilidad.meses],
               ] as [string, number[]][]).map(([n, v]) => (
                 <tr key={n} className={`border-b border-ranch-marron/10 ${n.startsWith("Utilidad") ? "font-semibold" : ""}`}>
-                  <td className="whitespace-nowrap py-1 pr-3">{n}</td>
-                  {meses.map((i) => <td key={i} className={`px-2 py-1 text-right tabular-nums ${!d.contable!.mesesCargados.includes(i + 1) && !n.includes("app") ? "text-ranch-marron/25" : ""}`}>{d.contable!.mesesCargados.includes(i + 1) || n.includes("app") ? mill(v[i]) : "·"}</td>)}
+                  <td className="whitespace-nowrap py-0.5 pr-3">{n}</td>
+                  {meses.map((i) => <td key={i} className={`px-2 py-0.5 text-right tabular-nums ${!d.contable!.mesesCargados.includes(i + 1) && !n.includes("app") ? "text-ranch-marron/25" : ""}`}>{d.contable!.mesesCargados.includes(i + 1) || n.includes("app") ? mill(v[i]) : "·"}</td>)}
                 </tr>
               ))}
             </tbody>

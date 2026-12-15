@@ -127,12 +127,12 @@ export default async function AnalisisFinancieroPage({ searchParams }: { searchP
         <section className="min-w-0 rounded-2xl border-2 border-ranch-marron/15 bg-white p-4 shadow-sm">
           <h2 className="mb-2 font-bold text-ranch-marron">Comparativo por trimestre</h2>
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="w-full text-xs uppercase leading-tight whitespace-nowrap">
               <thead><tr className="text-left text-xs text-ranch-marron/60"><th className="py-1">Trimestre</th><th className="text-right">Ingresos</th><th className="text-right">Var.</th><th className="text-right">Utilidad</th><th className="text-right">Margen</th><th className="text-right">Var. margen</th></tr></thead>
               <tbody>
                 {a.trimestres.map((t) => (
                   <tr key={t.nombre} className="border-t border-ranch-marron/10">
-                    <td className="py-1.5 pr-2">{t.nombre}</td>
+                    <td className="py-0.5 pr-2">{t.nombre}</td>
                     <td className="text-right tabular-nums">{millones(t.ingresos)}</td>
                     <td className={`text-right tabular-nums ${t.var_ingresos == null ? "" : t.var_ingresos >= 0 ? "text-ranch-verde" : "text-red-600"}`}>{varPct(t.var_ingresos)}</td>
                     <td className={`text-right tabular-nums ${t.utilidad < 0 ? "text-red-600" : ""}`}>{millones(t.utilidad)}</td>

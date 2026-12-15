@@ -117,34 +117,34 @@ export default async function ReporteVehiculosPage({
 
       <h2 className="mb-2 font-bold text-ranch-marron">Detalle — reportes del servicio</h2>
       <div className="overflow-x-auto rounded-2xl border-2 border-ranch-marron/15 bg-white">
-        <table className="w-full whitespace-nowrap text-left text-sm">
+        <table className="w-full whitespace-nowrap text-left text-xs uppercase leading-tight">
           <thead className="bg-ranch-crema/60 text-xs uppercase text-ranch-marron/60">
             <tr>
-              <th className="px-3 py-2">Cerrado</th>
-              <th className="px-3 py-2">Solicitante</th>
-              <th className="px-3 py-2">Chofer</th>
-              <th className="px-3 py-2">Vehículo</th>
-              <th className="px-3 py-2 text-right">Km</th>
-              <th className="px-3 py-2">Hora real</th>
-              <th className="px-3 py-2"></th>
+              <th className="px-3 py-1">Cerrado</th>
+              <th className="px-3 py-1">Solicitante</th>
+              <th className="px-3 py-1">Chofer</th>
+              <th className="px-3 py-1">Vehículo</th>
+              <th className="px-3 py-1 text-right">Km</th>
+              <th className="px-3 py-1">Hora real</th>
+              <th className="px-3 py-1"></th>
             </tr>
           </thead>
           <tbody>
             {detalle.map((d) => (
               <tr key={d.id} className="border-t border-ranch-marron/10">
-                <td className="px-3 py-2 text-ranch-marron/60">{d.cerrado}</td>
-                <td className="px-3 py-2 font-semibold text-ranch-marron">{d.solicitante}</td>
-                <td className="px-3 py-2 text-ranch-marron/70">{d.chofer}</td>
-                <td className="px-3 py-2 text-ranch-marron/70">{d.vehiculo}</td>
-                <td className="px-3 py-2 text-right font-bold text-ranch-marron">{d.km} km</td>
-                <td className="px-3 py-2 text-xs text-ranch-marron/50">{d.horaReal}</td>
-                <td className="px-3 py-2">
+                <td className="px-3 py-0.5 text-ranch-marron/60">{d.cerrado}</td>
+                <td className="px-3 py-0.5 font-semibold text-ranch-marron">{d.solicitante}</td>
+                <td className="px-3 py-0.5 text-ranch-marron/70">{d.chofer}</td>
+                <td className="px-3 py-0.5 text-ranch-marron/70">{d.vehiculo}</td>
+                <td className="px-3 py-0.5 text-right font-bold text-ranch-marron">{d.km} km</td>
+                <td className="px-3 py-0.5 text-xs text-ranch-marron/50">{d.horaReal}</td>
+                <td className="px-3 py-0.5">
                   {puedeVerReporte && <Link href={`/vehiculos/reporte/${d.id}`} className="text-xs font-semibold text-ranch-dorado hover:underline">Ver reporte →</Link>}
                 </td>
               </tr>
             ))}
             {detalle.length === 0 && (
-              <tr><td colSpan={7} className="px-3 py-6 text-center text-ranch-marron/50">No hubo viajes cerrados en el período.</td></tr>
+              <tr><td colSpan={7} className="px-3 py-6 text-center text-ranch-marron/50 normal-case">No hubo viajes cerrados en el período.</td></tr>
             )}
           </tbody>
         </table>

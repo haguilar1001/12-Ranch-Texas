@@ -69,19 +69,19 @@ export default function ArriendosClient({ hoy, clientes, contratos, manuales }: 
       )}
 
       <section className="mb-4 rounded-2xl border-2 border-ranch-marron/15 bg-white p-3">
-        <table className="w-full text-sm">
+        <table className="w-full text-xs uppercase leading-tight whitespace-nowrap">
           <thead><tr className="text-left text-xs uppercase text-ranch-marron/50"><th className="py-1">Contrato</th><th className="text-right">Cuota</th><th>Cobro</th><th className="text-right">Debe</th><th></th></tr></thead>
           <tbody>
             {contratos.map((c) => (
               <tr key={c.id} className={`border-t border-ranch-marron/10 ${c.activo ? "" : "text-ranch-marron/40"}`}>
-                <td className="py-1"><b>{c.cliente}</b><span className="block text-xs">{c.descripcion} · desde {fechaAMD(c.desde)}{c.hasta ? ` hasta ${fechaAMD(c.hasta)}` : ""}</span></td>
+                <td className="py-0.5"><b>{c.cliente}</b><span className="ml-2 text-xs">{c.descripcion} · desde {fechaAMD(c.desde)}{c.hasta ? ` hasta ${fechaAMD(c.hasta)}` : ""}</span></td>
                 <td className="text-right">{formatearCOP(c.cuota)}</td>
-                <td className="text-xs">día {c.diaCobro}{c.pendientes > 0 && <span className="block text-amber-800">{c.pendientes} por generar</span>}</td>
+                <td className="text-xs">día {c.diaCobro}{c.pendientes > 0 && <span className="ml-2 text-amber-800">{c.pendientes} por generar</span>}</td>
                 <td className="text-right font-semibold">{formatearCOP(c.debe)}</td>
                 <td className="text-right"><button onClick={() => abrir(c)} className="rounded border px-2 py-0.5 text-xs">Editar</button></td>
               </tr>
             ))}
-            {!contratos.length && <tr><td colSpan={5} className="py-3 text-ranch-marron/40">Sin contratos todavía.</td></tr>}
+            {!contratos.length && <tr><td colSpan={5} className="py-3 text-ranch-marron/40 normal-case">Sin contratos todavía.</td></tr>}
           </tbody>
         </table>
       </section>

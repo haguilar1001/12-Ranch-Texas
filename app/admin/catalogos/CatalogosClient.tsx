@@ -88,9 +88,9 @@ export default function CatalogosClient(p: Props) {
         { k: "observaciones", label: "Observaciones", tipo: "area", ancho: true },
       ],
       columnas: [
-        { label: "Proveedor", valor: (f: Proveedor) => <><b>{f.nombre}</b>{f.nit_cedula && <span className="block text-xs text-ranch-marron/60">NIT/CC {f.nit_cedula}</span>}</> },
-        { label: "Tipo · suministra", valor: (f: Proveedor) => <>{f.tipo}{f.suministra && <span className="block text-xs text-ranch-marron/60">{f.suministra}</span>}</> },
-        { label: "Contacto", valor: (f: Proveedor) => <>{f.contacto}{(f.telefono || f.email) && <span className="block text-xs text-ranch-marron/60">{[f.telefono, f.email].filter(Boolean).join(" · ")}</span>}</> },
+        { label: "Proveedor", valor: (f: Proveedor) => <><b>{f.nombre}</b>{f.nit_cedula && <span className="ml-2 text-xs text-ranch-marron/60">NIT/CC {f.nit_cedula}</span>}</> },
+        { label: "Tipo · suministra", valor: (f: Proveedor) => <>{f.tipo}{f.suministra && <span className="ml-2 inline-block max-w-[260px] truncate align-bottom text-xs text-ranch-marron/60" title={f.suministra ?? undefined}>{f.suministra}</span>}</> },
+        { label: "Contacto", valor: (f: Proveedor) => <>{f.contacto}{(f.telefono || f.email) && <span className="ml-2 text-xs normal-case text-ranch-marron/60">{[f.telefono, f.email].filter(Boolean).join(" · ")}</span>}</> },
         { label: "Ciudad", valor: (f: Proveedor) => f.ciudad },
         { label: "Pago", valor: (f: Proveedor) => etiquetaCondicion(f.condiciones_pago) },
         { label: "Usos", valor: (f: Proveedor) => f.usos || "—", derecha: true },
@@ -308,26 +308,26 @@ function ListaCatalogo({ c }: { c: Config<FilaBase> }) {
       )}
 
       <div className={`${card} overflow-x-auto`}>
-        <table className="w-full text-sm">
+        <table className="w-full text-xs uppercase leading-tight whitespace-nowrap">
           <thead>
             <tr className="border-b border-ranch-marron/15 text-left text-xs uppercase text-ranch-marron/50">
-              {c.columnas.map((col) => <th key={col.label} className={`px-3 py-2 ${col.derecha ? "text-right" : ""}`}>{col.label}</th>)}
-              <th className="px-3 py-2" />
+              {c.columnas.map((col) => <th key={col.label} className={`px-3 py-1 ${col.derecha ? "text-right" : ""}`}>{col.label}</th>)}
+              <th className="px-3 py-1" />
             </tr>
           </thead>
           <tbody>
             {visibles.length === 0 && (
-              <tr><td colSpan={c.columnas.length + 1} className="px-3 py-6 text-center text-ranch-marron/50">{buscar ? `Nada coincide con «${buscar}».` : `Todavía no hay ${c.titulo.toLowerCase()}.`}</td></tr>
+              <tr><td colSpan={c.columnas.length + 1} className="px-3 py-6 text-center text-ranch-marron/50 normal-case">{buscar ? `Nada coincide con «${buscar}».` : `Todavía no hay ${c.titulo.toLowerCase()}.`}</td></tr>
             )}
             {visibles.map((f) => (
               <tr key={f.id} className={`border-b border-ranch-marron/10 last:border-0 ${f.activo ? "" : "bg-ranch-crema/30 text-ranch-marron/50"} ${ficha?.id === f.id ? "bg-ranch-crema/60" : ""}`}>
                 {c.columnas.map((col, i) => (
-                  <td key={col.label} className={`px-3 py-2 align-top ${col.derecha ? "text-right tabular-nums" : ""}`}
+                  <td key={col.label} className={`px-3 py-0.5 align-top ${col.derecha ? "text-right tabular-nums" : ""}`}
                     style={i === 0 && c.sangria ? { paddingLeft: `${0.75 + c.sangria(f) * 1.25}rem` } : undefined}>
                     {col.valor(f)}{i === 0 && !f.activo && <span className="ml-1 text-xs">(desactivado)</span>}
                   </td>
                 ))}
-                <td className="whitespace-nowrap px-3 py-2 text-right align-top">
+                <td className="whitespace-nowrap px-3 py-0.5 text-right align-top">
                   <button className={botonSec} onClick={() => editar(f)}>Editar</button>{" "}
                   <button className={botonSec} disabled={busy}
                     onClick={() => correr(() => c.estado(f.id, !f.activo), f.activo ? "Desactivado." : "Activado.")}>

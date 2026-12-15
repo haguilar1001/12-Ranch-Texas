@@ -125,38 +125,38 @@ export default async function ReporteAnulacionesPage({
 
       <h2 className="mb-2 font-bold text-ranch-marron">Detalle</h2>
       <div className="overflow-x-auto rounded-2xl border-2 border-ranch-marron/15 bg-white">
-        <table className="w-full whitespace-nowrap text-left text-sm">
+        <table className="w-full whitespace-nowrap text-left text-xs uppercase leading-tight">
           <thead className="bg-ranch-crema/60 text-xs uppercase text-ranch-marron/60">
             <tr>
-              <th className="px-3 py-2">Anulada</th>
-              <th className="px-3 py-2">Venta</th>
-              <th className="px-3 py-2">Comprador</th>
-              <th className="px-3 py-2 text-right">Asist.</th>
-              <th className="px-3 py-2 text-right">Valor</th>
-              <th className="px-3 py-2">Motivo</th>
-              <th className="px-3 py-2">Vendió</th>
-              <th className="px-3 py-2">Anuló</th>
-              <th className="px-3 py-2">Caja</th>
-              <th className="px-3 py-2">Reemplazada por</th>
+              <th className="px-3 py-1">Anulada</th>
+              <th className="px-3 py-1">Venta</th>
+              <th className="px-3 py-1">Comprador</th>
+              <th className="px-3 py-1 text-right">Asist.</th>
+              <th className="px-3 py-1 text-right">Valor</th>
+              <th className="px-3 py-1">Motivo</th>
+              <th className="px-3 py-1">Vendió</th>
+              <th className="px-3 py-1">Anuló</th>
+              <th className="px-3 py-1">Caja</th>
+              <th className="px-3 py-1">Reemplazada por</th>
             </tr>
           </thead>
           <tbody>
             {r.lineas.map((l) => (
               <tr key={l.numero_venta} className="border-t border-ranch-marron/10">
-                <td className="px-3 py-2 text-ranch-marron/60">{formatearFechaHoraCortaBogota(l.fecha)}</td>
-                <td className="px-3 py-2 text-ranch-marron/70">#{l.numero_venta}</td>
-                <td className="px-3 py-2 font-semibold text-ranch-marron">{l.comprador}</td>
-                <td className="px-3 py-2 text-right text-ranch-marron/70">{l.cantidad_asistentes}</td>
-                <td className="px-3 py-2 text-right font-bold text-ranch-marron">{formatearCOP(l.total_cobrado)}</td>
-                <td className="px-3 py-2 text-ranch-marron/70">{l.motivo}</td>
-                <td className="px-3 py-2 text-ranch-marron/70">{l.vendio}</td>
-                <td className="px-3 py-2 font-semibold text-ranch-marron">{l.anulo}</td>
-                <td className="px-3 py-2 text-xs text-ranch-marron/50">{l.caja}</td>
-                <td className="px-3 py-2 text-ranch-marron/50">{l.reemplazada_por ? `#${l.reemplazada_por}` : "—"}</td>
+                <td className="px-3 py-0.5 text-ranch-marron/60">{formatearFechaHoraCortaBogota(l.fecha)}</td>
+                <td className="px-3 py-0.5 text-ranch-marron/70">#{l.numero_venta}</td>
+                <td className="px-3 py-0.5 font-semibold text-ranch-marron">{l.comprador}</td>
+                <td className="px-3 py-0.5 text-right text-ranch-marron/70">{l.cantidad_asistentes}</td>
+                <td className="px-3 py-0.5 text-right font-bold text-ranch-marron">{formatearCOP(l.total_cobrado)}</td>
+                <td className="px-3 py-0.5 text-ranch-marron/70">{l.motivo}</td>
+                <td className="px-3 py-0.5 text-ranch-marron/70">{l.vendio}</td>
+                <td className="px-3 py-0.5 font-semibold text-ranch-marron">{l.anulo}</td>
+                <td className="px-3 py-0.5 text-xs text-ranch-marron/50">{l.caja}</td>
+                <td className="px-3 py-0.5 text-ranch-marron/50">{l.reemplazada_por ? `#${l.reemplazada_por}` : "—"}</td>
               </tr>
             ))}
             {r.lineas.length === 0 && (
-              <tr><td colSpan={10} className="px-3 py-6 text-center text-ranch-marron/50">No hubo anulaciones en el período.</td></tr>
+              <tr><td colSpan={10} className="px-3 py-6 text-center text-ranch-marron/50 normal-case">No hubo anulaciones en el período.</td></tr>
             )}
           </tbody>
         </table>

@@ -99,7 +99,7 @@ export default function RapidoClient({ hoy, fecha, rubros, proveedores, sugerido
       <datalist id="rapido-rubros">{rubros.map((r) => <option key={r.id} value={r.ruta} />)}</datalist>
 
       <div className="mb-6 overflow-x-auto rounded-2xl border-2 border-ranch-marron/15 bg-white p-3">
-        <table className="w-full text-sm">
+        <table className="w-full text-xs uppercase leading-tight whitespace-nowrap">
           <thead><tr className="text-left text-xs uppercase text-ranch-marron/50">
             <th className="w-6">#</th><th className="w-36">Fecha</th><th>Tercero (a quién)</th><th>Rubro</th><th>Qué se pagó</th><th className="w-32 text-right">Valor</th><th className="w-36">Área</th>
           </tr></thead>
@@ -123,11 +123,11 @@ export default function RapidoClient({ hoy, fecha, rubros, proveedores, sugerido
 
       <section className="rounded-2xl border-2 border-ranch-marron/15 bg-white p-4">
         <h2 className="mb-2 font-bold text-ranch-marron">Gastos rápidos del {fechaAMD(fecha)} · {formatearCOP(totalDia)}</h2>
-        <table className="w-full text-sm">
+        <table className="w-full text-xs uppercase leading-tight whitespace-nowrap">
           <tbody>
             {delDia.map((g) => (
               <tr key={g.id} className={`border-t border-ranch-marron/10 ${g.estado === "anulado" ? "text-ranch-marron/40 line-through" : ""}`}>
-                <td className="py-1">{g.descripcion}<span className="block text-xs text-ranch-marron/50">{g.rubro}{g.tercero ? ` · ${g.tercero}` : ""}{g.cuenta ? ` · de ${g.cuenta}` : ""}</span></td>
+                <td className="py-0.5">{g.descripcion}<span className="ml-2 text-xs text-ranch-marron/50">{g.rubro}{g.tercero ? ` · ${g.tercero}` : ""}{g.cuenta ? ` · de ${g.cuenta}` : ""}</span></td>
                 <td className="text-right font-semibold">{formatearCOP(g.valor)}</td>
                 <td className="w-48 text-right">
                   {g.estado !== "anulado" && (anulando?.id === g.id ? (
@@ -140,7 +140,7 @@ export default function RapidoClient({ hoy, fecha, rubros, proveedores, sugerido
                 </td>
               </tr>
             ))}
-            {!delDia.length && <tr><td className="py-2 text-ranch-marron/40">Ninguno todavía.</td></tr>}
+            {!delDia.length && <tr><td className="py-0.5 text-ranch-marron/40 normal-case">Ninguno todavía.</td></tr>}
           </tbody>
         </table>
       </section>

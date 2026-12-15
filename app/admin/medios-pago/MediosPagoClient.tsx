@@ -117,7 +117,7 @@ export default function MediosPagoClient({ medios }: { medios: Medio[] }) {
 
       <section className="rounded-2xl border-2 border-ranch-marron/20 bg-white p-4">
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="w-full text-xs uppercase leading-tight whitespace-nowrap">
             <thead>
               <tr className="text-left text-xs uppercase text-ranch-marron/50">
                 <th className="py-1 pr-2">Orden</th>
@@ -133,12 +133,12 @@ export default function MediosPagoClient({ medios }: { medios: Medio[] }) {
                 const ed = edicion?.id === m.id ? edicion : null;
                 return (
                   <tr key={m.id} className={`border-t border-ranch-marron/10 ${m.activo ? "" : "opacity-50"}`}>
-                    <td className="py-2 pr-2 text-ranch-marron/70">
+                    <td className="py-0.5 pr-2 text-ranch-marron/70">
                       {ed ? (
                         <input value={ed.orden} onChange={(e) => setEdicion({ ...ed, orden: e.target.value })} inputMode="numeric" className="w-14 rounded border border-ranch-marron/30 px-2 py-1 text-center" />
                       ) : m.orden}
                     </td>
-                    <td className="py-2">
+                    <td className="py-0.5">
                       {ed ? (
                         <div className="flex gap-1">
                           <input value={ed.icono} onChange={(e) => setEdicion({ ...ed, icono: e.target.value })} title="Ícono: un emoji" className="sin-mayusculas w-12 rounded border border-ranch-marron/30 px-1 py-1 text-center" />
@@ -151,19 +151,19 @@ export default function MediosPagoClient({ medios }: { medios: Medio[] }) {
                         </>
                       )}
                     </td>
-                    <td className="py-2 text-center">
+                    <td className="py-0.5 text-center">
                       {ed ? (
                         <input type="checkbox" className="h-4 w-4" checked={ed.es_efectivo} onChange={(e) => setEdicion({ ...ed, es_efectivo: e.target.checked })} />
                       ) : m.es_efectivo ? "💵 Sí" : <span className="text-xs text-ranch-marron/40">No</span>}
                     </td>
-                    <td className="py-2 text-center">
+                    <td className="py-0.5 text-center">
                       {ed ? (
                         <input type="checkbox" className="h-4 w-4" checked={ed.afecta_recaudo} onChange={(e) => setEdicion({ ...ed, afecta_recaudo: e.target.checked })} />
                       ) : m.afecta_recaudo ? "Sí" : <span className="text-xs font-semibold text-ranch-dorado">Ya pagado</span>}
                     </td>
-                    <td className="py-2 text-right text-xs text-ranch-marron/50">{m.usos || "—"}</td>
-                    <td className="py-2">
-                      <div className="flex flex-wrap justify-end gap-1">
+                    <td className="py-0.5 text-right text-xs text-ranch-marron/50">{m.usos || "—"}</td>
+                    <td className="py-0.5">
+                      <div className="flex flex-nowrap justify-end gap-1">
                         {ed ? (
                           <>
                             <button

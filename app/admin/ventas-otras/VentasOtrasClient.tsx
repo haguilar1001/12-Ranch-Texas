@@ -109,18 +109,18 @@ export default function VentasOtrasClient({
         )}
 
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="w-full text-xs uppercase leading-tight whitespace-nowrap">
             <thead><tr className="text-left text-ranch-marron/60">
               <th className="py-1">Fecha</th><th>Línea</th><th>Descripción</th><th className="text-right">Valor</th><th>Cargó</th><th></th>
             </tr></thead>
             <tbody>
               {ventas.map((v) => (
                 <tr key={v.id} className={`border-t border-ranch-marron/10 ${v.estado === "anulada" ? "text-ranch-marron/40 line-through" : ""}`}>
-                  <td className="py-1">{fechaAMD(v.fecha)}</td>
+                  <td className="py-0.5">{fechaAMD(v.fecha)}</td>
                   <td>{v.linea}</td>
                   <td>
                     {v.descripcion}
-                    {v.estado === "anulada" && <span className="block text-xs no-underline">Anulada por {v.anuladaPor}: {v.motivoAnulacion}</span>}
+                    {v.estado === "anulada" && <span className="ml-2 text-xs no-underline">Anulada por {v.anuladaPor}: {v.motivoAnulacion}</span>}
                   </td>
                   <td className="text-right">{formatearCOP(v.valor)}</td>
                   <td className="text-ranch-marron/70">{v.creadoPor}</td>

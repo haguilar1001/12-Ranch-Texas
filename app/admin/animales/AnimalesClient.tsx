@@ -167,7 +167,7 @@ const input = "rounded-lg border border-ranch-marron/30 px-3 py-2 text-sm";
 const boton = "rounded-lg bg-ranch-marron px-4 py-2 text-sm font-semibold text-ranch-crema disabled:opacity-50";
 const botonSec = "rounded-lg border border-ranch-marron/30 px-3 py-1.5 text-xs font-semibold text-ranch-marron hover:bg-ranch-crema/60";
 const card = "rounded-2xl border-2 border-ranch-marron/15 bg-white";
-const th = "px-3 py-2 text-xs uppercase text-ranch-marron/60";
+const th = "px-3 py-1 text-xs uppercase text-ranch-marron/60";
 
 // ------------------------------------------------------------------ filtro del inventario
 
@@ -426,7 +426,7 @@ function Inventario({ busy, correr, animales, categorias, recintos, irANovedad, 
       )}
 
       <div className={`overflow-x-auto ${card}`}>
-        <table className="w-full text-left text-sm">
+        <table className="w-full text-left text-xs uppercase leading-tight whitespace-nowrap">
           <thead className="bg-ranch-crema/60">
             <tr>
               <th className={th}>Grupo</th>
@@ -448,7 +448,7 @@ function Inventario({ busy, correr, animales, categorias, recintos, irANovedad, 
               />
             ))}
             {visibles.length === 0 && (
-              <tr><td colSpan={7} className="px-3 py-6 text-center text-ranch-marron/50">{animales.length === 0 ? "Aún no hay animales cargados." : "Ningún grupo coincide con el filtro."}</td></tr>
+              <tr><td colSpan={7} className="px-3 py-6 text-center text-ranch-marron/50 normal-case">{animales.length === 0 ? "Aún no hay animales cargados." : "Ningún grupo coincide con el filtro."}</td></tr>
             )}
           </tbody>
         </table>
@@ -478,7 +478,7 @@ function FilaAnimal({
   return (
     <>
       <tr className="border-t border-ranch-marron/10 align-middle">
-        <td className="whitespace-nowrap px-3 py-1.5 font-semibold text-ranch-marron">
+        <td className="whitespace-nowrap px-3 py-0.5 font-semibold text-ranch-marron">
           {editando ? (
             <input className={`${input} w-40`} value={edicion.nombre} onChange={(e) => setEdicion({ ...edicion, nombre: e.target.value })} />
           ) : (
@@ -488,11 +488,11 @@ function FilaAnimal({
             </>
           )}
         </td>
-        <td className="px-3 py-1.5 text-right font-bold text-ranch-marron">
+        <td className="px-3 py-0.5 text-right font-bold text-ranch-marron">
           {formatearNumero(a.cantidad)}
         </td>
-        <td className="whitespace-nowrap px-3 py-1.5 text-ranch-marron/70">{a.categoria}</td>
-        <td className="whitespace-nowrap px-3 py-1.5 text-ranch-marron/70">
+        <td className="whitespace-nowrap px-3 py-0.5 text-ranch-marron/70">{a.categoria}</td>
+        <td className="whitespace-nowrap px-3 py-0.5 text-ranch-marron/70">
           {a.recinto ? (
             <>
               {a.recinto}
@@ -502,8 +502,8 @@ function FilaAnimal({
             <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-700">sin ubicar</span>
           )}
         </td>
-        <td className="px-3 py-2 text-center text-ranch-marron/70">{a.raciones || "—"}</td>
-        <td className="px-3 py-2">
+        <td className="px-3 py-0.5 text-center text-ranch-marron/70">{a.raciones || "—"}</td>
+        <td className="px-3 py-0.5">
           {editando ? (
             <select className={input} value={edicion.estado} onChange={(e) => setEdicion({ ...edicion, estado: e.target.value })}>
               {["activo", "enfermo", "cuarentena", "fallecido", "trasladado"].map((x) => <option key={x} value={x}>{x}</option>)}
@@ -512,8 +512,8 @@ function FilaAnimal({
             <span className={`rounded-full px-2 py-0.5 text-xs font-semibold uppercase ${ESTADO_COLOR[a.estado] ?? ""}`}>{a.estado}</span>
           )}
         </td>
-        <td className="px-3 py-2">
-          <div className="flex flex-wrap justify-end gap-1">
+        <td className="px-3 py-0.5">
+          <div className="flex flex-nowrap justify-end gap-1">
             {editando ? (
               <>
                 <button
@@ -722,7 +722,7 @@ function Novedades({
         </select>
       </div>
       <div className={`overflow-x-auto ${card}`}>
-        <table className="w-full text-left text-sm">
+        <table className="w-full text-left text-xs uppercase leading-tight whitespace-nowrap">
           <thead className="bg-ranch-crema/60">
             <tr>
               <th className={th}>Fecha</th>
@@ -739,20 +739,20 @@ function Novedades({
               const signo = ef === "entrada" ? "+" : ef === "salida" ? "−" : "=";
               return (
                 <tr key={x.id} className={`border-t border-ranch-marron/10 align-top ${x.anulado ? "opacity-50" : ""}`}>
-                  <td className="whitespace-nowrap px-3 py-2 text-ranch-marron/70">{fechaAMD(x.fecha)}</td>
-                  <td className="px-3 py-2 font-semibold text-ranch-marron">
-                    {x.grupo}<span className="block text-xs font-normal text-ranch-marron/50">{x.categoria}</span>
+                  <td className="whitespace-nowrap px-3 py-0.5 text-ranch-marron/70">{fechaAMD(x.fecha)}</td>
+                  <td className="px-3 py-0.5 font-semibold text-ranch-marron">
+                    {x.grupo}<span className="ml-2 text-xs font-normal text-ranch-marron/50">{x.categoria}</span>
                   </td>
-                  <td className="px-3 py-2 text-ranch-marron/80">
+                  <td className="px-3 py-0.5 text-ranch-marron/80">
                     {x.etiqueta}
                     {x.anulado && <span className="ml-1 rounded-full bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-700">anulada</span>}
                   </td>
-                  <td className={`px-3 py-2 text-right font-bold ${ef === "salida" ? "text-red-600" : ef === "entrada" ? "text-ranch-verde" : "text-ranch-marron"}`}>
+                  <td className={`px-3 py-0.5 text-right font-bold ${ef === "salida" ? "text-red-600" : ef === "entrada" ? "text-ranch-verde" : "text-ranch-marron"}`}>
                     {signo}{formatearMiles(x.cantidad)}
                   </td>
-                  <td className="px-3 py-2 text-xs text-ranch-marron/70">
+                  <td className="px-3 py-0.5 text-xs text-ranch-marron/70">
                     {[x.motivo, x.tercero, x.valor ? formatearCOP(x.valor) : null].filter(Boolean).join(" · ") || "—"}
-                    {x.anulado && x.motivo_anulacion && <span className="block text-red-700">Anulada: {x.motivo_anulacion}</span>}
+                    {x.anulado && x.motivo_anulacion && <span className="ml-2 text-red-700">Anulada: {x.motivo_anulacion}</span>}
                     {x.fotos.length > 0 && (
                       <span className="mt-1 flex flex-wrap gap-1">
                         {x.fotos.map((fid, i) => (
@@ -778,10 +778,10 @@ function Novedades({
                       )
                     )}
                   </td>
-                  <td className="px-3 py-2 text-right">
+                  <td className="px-3 py-0.5 text-right">
                     {esAdmin && x.anulable && (
                       anulando?.id === x.id ? (
-                        <div className="flex flex-wrap justify-end gap-1">
+                        <div className="flex flex-nowrap justify-end gap-1">
                           <input className={`${input} w-40`} placeholder="Motivo" value={anulando.motivo} onChange={(e) => setAnulando({ ...anulando, motivo: e.target.value })} />
                           <button
                             className={botonSec} disabled={busy}
@@ -798,7 +798,7 @@ function Novedades({
               );
             })}
             {visibles.length === 0 && (
-              <tr><td colSpan={6} className="px-3 py-6 text-center text-ranch-marron/50">Sin novedades registradas.</td></tr>
+              <tr><td colSpan={6} className="px-3 py-6 text-center text-ranch-marron/50 normal-case">Sin novedades registradas.</td></tr>
             )}
           </tbody>
         </table>
@@ -844,7 +844,7 @@ function Ubicacion({ busy, correr, esSupervisor, recintos, animales }: Comun & {
       )}
 
       <div className={`overflow-x-auto ${card}`}>
-        <table className="w-full text-left text-sm">
+        <table className="w-full text-left text-xs uppercase leading-tight whitespace-nowrap">
           <thead className="bg-ranch-crema/60">
             <tr>
               <th className={th}>Recinto</th>
@@ -861,25 +861,25 @@ function Ubicacion({ busy, correr, esSupervisor, recintos, animales }: Comun & {
               const lleno = r.capacidad !== null && r.ocupacion > r.capacidad;
               return (
                 <tr key={r.id} className={`border-t border-ranch-marron/10 ${r.activo ? "" : "opacity-50"}`}>
-                  <td className="px-3 py-2 font-semibold text-ranch-marron">
+                  <td className="px-3 py-0.5 font-semibold text-ranch-marron">
                     {editando ? <input className={`${input} w-44`} value={edicion.nombre} onChange={(e) => setEdicion({ ...edicion, nombre: e.target.value })} /> : r.nombre}
                   </td>
-                  <td className="px-3 py-2 text-ranch-marron/70">
+                  <td className="px-3 py-0.5 text-ranch-marron/70">
                     {editando ? <input className={`${input} w-32`} value={edicion.tipo} onChange={(e) => setEdicion({ ...edicion, tipo: e.target.value })} /> : r.tipo ?? "—"}
                   </td>
-                  <td className="px-3 py-2 text-ranch-marron/70">
+                  <td className="px-3 py-0.5 text-ranch-marron/70">
                     {editando ? <input className={`${input} w-32`} value={edicion.ubicacion} onChange={(e) => setEdicion({ ...edicion, ubicacion: e.target.value })} /> : r.ubicacion ?? "—"}
                   </td>
-                  <td className={`px-3 py-2 text-right font-semibold ${lleno ? "text-red-600" : "text-ranch-marron"}`}>
+                  <td className={`px-3 py-0.5 text-right font-semibold ${lleno ? "text-red-600" : "text-ranch-marron"}`}>
                     {editando ? (
                       <InputNumero decimales={0} className={`${input} w-24 text-right`} value={edicion.capacidad} onChange={(t) => setEdicion({ ...edicion, capacidad: t })} />
                     ) : (
                       <>{formatearNumero(r.ocupacion)}{r.capacidad !== null && <span className="font-normal text-ranch-marron/50"> / {formatearNumero(r.capacidad)}</span>}</>
                     )}
                   </td>
-                  <td className="px-3 py-2 text-center text-ranch-marron/70">{r.grupos || "—"}</td>
-                  <td className="px-3 py-2">
-                    <div className="flex flex-wrap justify-end gap-1">
+                  <td className="px-3 py-0.5 text-center text-ranch-marron/70">{r.grupos || "—"}</td>
+                  <td className="px-3 py-0.5">
+                    <div className="flex flex-nowrap justify-end gap-1">
                       {editando ? (
                         <>
                           <button
@@ -907,7 +907,7 @@ function Ubicacion({ busy, correr, esSupervisor, recintos, animales }: Comun & {
               );
             })}
             {recintos.length === 0 && (
-              <tr><td colSpan={6} className="px-3 py-6 text-center text-ranch-marron/50">Todavía no hay recintos. Crea el primero arriba.</td></tr>
+              <tr><td colSpan={6} className="px-3 py-6 text-center text-ranch-marron/50 normal-case">Todavía no hay recintos. Crea el primero arriba.</td></tr>
             )}
           </tbody>
         </table>
@@ -971,7 +971,7 @@ function Alimentos({ busy, correr, esSupervisor, alimentos }: Comun & { alimento
       )}
 
       <div className={`overflow-x-auto ${card}`}>
-        <table className="w-full text-left text-sm">
+        <table className="w-full text-left text-xs uppercase leading-tight whitespace-nowrap">
           <thead className="bg-ranch-crema/60">
             <tr>
               <th className={th}>Alimento</th>
@@ -999,7 +999,7 @@ function Alimentos({ busy, correr, esSupervisor, alimentos }: Comun & { alimento
               );
             })}
             {alimentos.length === 0 && (
-              <tr><td colSpan={10} className="px-3 py-6 text-center text-ranch-marron/50">No hay alimentos cargados.</td></tr>
+              <tr><td colSpan={10} className="px-3 py-6 text-center text-ranch-marron/50 normal-case">No hay alimentos cargados.</td></tr>
             )}
           </tbody>
         </table>
@@ -1022,17 +1022,17 @@ function FilaAlimento({
   return (
     <>
       <tr className={`border-t border-ranch-marron/10 align-middle uppercase ${a.activo ? "" : "opacity-50"}`}>
-        <td className="whitespace-nowrap px-3 py-1.5 font-semibold text-ranch-marron">
+        <td className="whitespace-nowrap px-3 py-0.5 font-semibold text-ranch-marron">
           {editando && edicion ? <input className={`${input} w-40`} value={edicion.nombre} onChange={(e) => setEdicion({ ...edicion, nombre: e.target.value })} /> : (
             <>{a.nombre}{a.tipo && <span className="ml-2 text-xs font-normal text-ranch-marron/50">{a.tipo}</span>}</>
           )}
         </td>
-        <td className="whitespace-nowrap px-3 py-1.5 text-ranch-marron/70">
+        <td className="whitespace-nowrap px-3 py-0.5 text-ranch-marron/70">
           {editando && edicion ? <input className={`${input} w-24`} value={edicion.unidad_medida} onChange={(e) => setEdicion({ ...edicion, unidad_medida: e.target.value })} /> : (
             <>{a.unidad_medida}{a.equivalencia_g && <span className="ml-1 text-xs text-ranch-marron/45">{formatearNumero(a.equivalencia_g / 1000, { max: 3 })} kg</span>}</>
           )}
         </td>
-        <td className="whitespace-nowrap px-3 py-1.5 text-xs text-ranch-marron/60">
+        <td className="whitespace-nowrap px-3 py-0.5 text-xs text-ranch-marron/60">
           {editando && edicion ? (
             <label className="flex items-center gap-1 normal-case">
               <input type="checkbox" checked={edicion.consumo_en_unidad_compra} onChange={(e) => setEdicion({ ...edicion, consumo_en_unidad_compra: e.target.checked })} />
@@ -1040,25 +1040,25 @@ function FilaAlimento({
             </label>
           ) : (a.consumo_en_unidad_compra ? a.unidad_medida : "gramos")}
         </td>
-        <td className="whitespace-nowrap px-3 py-1.5 text-right text-ranch-marron/70">
+        <td className="whitespace-nowrap px-3 py-0.5 text-right text-ranch-marron/70">
           {editando && edicion ? <InputNumero decimales={0} className={`${input} w-28 text-right`} value={edicion.costo_unitario} onChange={(t) => setEdicion({ ...edicion, costo_unitario: t })} /> : (a.costo_unitario !== null ? formatearCOP(a.costo_unitario) : "—")}
         </td>
-        <td className="whitespace-nowrap px-3 py-1.5 text-right text-ranch-marron">
+        <td className="whitespace-nowrap px-3 py-0.5 text-right text-ranch-marron">
           {editando && edicion ? (
             <InputNumero decimales={0} className={`${input} w-28 text-right`} placeholder="equiv. g" value={edicion.equivalencia_g} onChange={(t) => setEdicion({ ...edicion, equivalencia_g: t })} />
           ) : (
             <span title={a.existenciaPeso ?? undefined}>{a.existenciaTexto ?? "—"}</span>
           )}
         </td>
-        <td className="whitespace-nowrap px-3 py-1.5 text-right text-ranch-marron/60">{a.valorExistencia !== null ? formatearCOP(a.valorExistencia) : "—"}</td>
-        <td className="whitespace-nowrap px-3 py-1.5 text-right text-ranch-marron/70">
+        <td className="whitespace-nowrap px-3 py-0.5 text-right text-ranch-marron/60">{a.valorExistencia !== null ? formatearCOP(a.valorExistencia) : "—"}</td>
+        <td className="whitespace-nowrap px-3 py-0.5 text-right text-ranch-marron/70">
           <span title={a.consumoDiarioPeso ?? undefined}>{a.consumoDiarioTexto ?? "—"}</span>
         </td>
-        <td className="whitespace-nowrap px-3 py-1.5 text-right text-ranch-marron/60">{a.costoDiario !== null ? formatearCOP(a.costoDiario) : "—"}</td>
-        <td className={`px-3 py-1.5 text-right font-semibold ${a.autonomiaDias !== null && a.autonomiaDias < 7 ? "text-red-600" : "text-ranch-marron/70"}`}>
+        <td className="whitespace-nowrap px-3 py-0.5 text-right text-ranch-marron/60">{a.costoDiario !== null ? formatearCOP(a.costoDiario) : "—"}</td>
+        <td className={`px-3 py-0.5 text-right font-semibold ${a.autonomiaDias !== null && a.autonomiaDias < 7 ? "text-red-600" : "text-ranch-marron/70"}`}>
           {a.autonomiaDias !== null ? formatearNumero(a.autonomiaDias) : "—"}
         </td>
-        <td className="px-3 py-1.5">
+        <td className="px-3 py-0.5">
           <div className="flex flex-nowrap justify-end gap-1">
             {editando && edicion ? (
               <>
@@ -1290,7 +1290,7 @@ function Compras({
         </div>
 
         <div className="mt-4 overflow-x-auto">
-          <table className="w-full text-left text-sm">
+          <table className="w-full text-left text-xs uppercase leading-tight whitespace-nowrap">
             <thead>
               <tr>
                 <th className={th}>Producto</th>
@@ -1308,7 +1308,7 @@ function Compras({
                 const cambio = l.tipo === "alimento" && a && a.costo_unitario !== null && precio > 0 && precio !== a.costo_unitario;
                 return (
                   <tr key={i} className={`border-t border-ranch-marron/10 align-top ${l.tipo === "otro" ? "bg-ranch-crema/30" : ""}`}>
-                    <td className="py-2 pr-2">
+                    <td className="py-0.5 pr-2">
                       {l.fact && (
                         <div className="mb-1 flex flex-wrap items-center gap-2 text-[11px] text-ranch-marron/70">
                           <span>📄 <b>{l.fact.descripcion}</b> · {formatearMiles(l.fact.cantidad)} {l.fact.unidad ?? ""} · {formatearCOP(l.fact.total)}</span>
@@ -1346,7 +1346,7 @@ function Compras({
                       {l.tipo === "otro" && <p className="text-xs text-ranch-marron/60">Va como egreso aparte, en GRANJA › OTROS (se puede reclasificar en Egresos).</p>}
                       {fichaCrear(i)}
                     </td>
-                    <td className="py-2 pr-2 text-right">
+                    <td className="py-0.5 pr-2 text-right">
                       {l.tipo !== "otro" && (
                         <div className="flex items-center justify-end gap-1">
                           <InputNumero decimales={3} className={`${input} w-20 text-right`} placeholder="0" value={l.cantidad} onChange={(t) => cambiarCantidad(i, t)} />
@@ -1354,16 +1354,16 @@ function Compras({
                         </div>
                       )}
                     </td>
-                    <td className="py-2 pr-2 text-right">
+                    <td className="py-0.5 pr-2 text-right">
                       {l.tipo === "alimento" && (
                         <>
                           <InputNumero decimales={0} className={`${input} w-28 text-right`} placeholder="$" value={l.precio} onChange={(t) => cambiarLinea(i, { precio: t })} />
-                          {cambio && <span className="block text-[11px] text-amber-700">antes {formatearCOP(a.costo_unitario!)}</span>}
+                          {cambio && <span className="ml-2 text-[11px] text-amber-700">antes {formatearCOP(a.costo_unitario!)}</span>}
                         </>
                       )}
                     </td>
-                    <td className="py-2 pr-2 text-right font-semibold text-ranch-marron">{formatearCOP(l.tipo === "alimento" ? subtotal(l) : l.fact?.total ?? 0)}</td>
-                    <td className="py-2 text-right">
+                    <td className="py-0.5 pr-2 text-right font-semibold text-ranch-marron">{formatearCOP(l.tipo === "alimento" ? subtotal(l) : l.fact?.total ?? 0)}</td>
+                    <td className="py-0.5 text-right">
                       {lineas.length > 1 && (
                         <button className={botonSec} onClick={() => { setLineas(lineas.filter((_, j) => j !== i)); setCreando(null); }}>Quitar</button>
                       )}
@@ -1374,11 +1374,11 @@ function Compras({
             </tbody>
             <tfoot>
               <tr className="border-t-2 border-ranch-marron/20">
-                <td className="py-2">
+                <td className="py-0.5">
                   <button className={botonSec} onClick={() => setLineas([...lineas, lineaVacia()])}>+ Agregar alimento</button>
                 </td>
                 <td colSpan={2} className="py-2 pr-2 text-right text-xs uppercase text-ranch-marron/60">Alimentos</td>
-                <td className="py-2 pr-2 text-right text-lg font-black text-ranch-marron">{formatearCOP(total)}</td>
+                <td className="py-0.5 pr-2 text-right text-lg font-black text-ranch-marron">{formatearCOP(total)}</td>
                 <td></td>
               </tr>
               {cargada && (
@@ -1420,7 +1420,7 @@ function Compras({
       </section>
 
       <div className={`overflow-x-auto ${card}`}>
-        <table className="w-full text-left text-sm">
+        <table className="w-full text-left text-xs uppercase leading-tight whitespace-nowrap">
           <thead className="bg-ranch-crema/60">
             <tr>
               <th className={th}>Fecha</th>
@@ -1441,7 +1441,7 @@ function Compras({
               />
             ))}
             {compras.length === 0 && (
-              <tr><td colSpan={7} className="px-3 py-6 text-center text-ranch-marron/50">Todavía no se ha registrado ninguna compra.</td></tr>
+              <tr><td colSpan={7} className="px-3 py-6 text-center text-ranch-marron/50 normal-case">Todavía no se ha registrado ninguna compra.</td></tr>
             )}
           </tbody>
         </table>
@@ -1460,16 +1460,16 @@ function FilaCompra({
   return (
     <>
       <tr className={`border-t border-ranch-marron/10 ${anulada ? "opacity-50" : ""}`}>
-        <td className="whitespace-nowrap px-3 py-2 text-ranch-marron/70">{fechaAMD(c.fecha)}</td>
-        <td className="px-3 py-2 font-semibold text-ranch-marron">{c.proveedor}</td>
-        <td className="px-3 py-2 text-ranch-marron/70">{c.numero_factura ?? "—"}</td>
-        <td className="px-3 py-2 text-ranch-marron/70">
+        <td className="whitespace-nowrap px-3 py-0.5 text-ranch-marron/70">{fechaAMD(c.fecha)}</td>
+        <td className="px-3 py-0.5 font-semibold text-ranch-marron">{c.proveedor}</td>
+        <td className="px-3 py-0.5 text-ranch-marron/70">{c.numero_factura ?? "—"}</td>
+        <td className="px-3 py-0.5 text-ranch-marron/70">
           <button className="text-left underline decoration-dotted" onClick={alternar}>
             {c.lineas.length === 1 ? c.lineas[0].alimento : `${c.lineas.length} alimentos`}
           </button>
         </td>
-        <td className="px-3 py-2 text-right font-semibold text-ranch-marron">{formatearCOP(c.total)}</td>
-        <td className="px-3 py-2">
+        <td className="px-3 py-0.5 text-right font-semibold text-ranch-marron">{formatearCOP(c.total)}</td>
+        <td className="px-3 py-0.5">
           {anulada ? (
             <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-700">anulada</span>
           ) : (
@@ -1478,7 +1478,7 @@ function FilaCompra({
             </span>
           )}
         </td>
-        <td className="px-3 py-2 text-right">
+        <td className="px-3 py-0.5 text-right">
           {esAdmin && !anulada && (
             <button className={botonSec} onClick={() => setAnulando(anulando ? null : { id: c.id, motivo: "" })}>Anular</button>
           )}
@@ -1584,7 +1584,7 @@ function Dieta({
       )}
 
       <div className={`overflow-x-auto ${card}`}>
-        <table className="w-full text-left text-sm">
+        <table className="w-full text-left text-xs uppercase leading-tight whitespace-nowrap">
           <thead className="bg-ranch-crema/60">
             <tr>
               <th className={th}>Destino</th>
@@ -1601,16 +1601,16 @@ function Dieta({
               const editando = edicion?.id === r.id;
               return (
                 <tr key={r.id} className={`border-t border-ranch-marron/10 ${r.activo ? "" : "opacity-50"}`}>
-                  <td className="px-3 py-2 font-semibold text-ranch-marron">
+                  <td className="px-3 py-0.5 font-semibold text-ranch-marron">
                     {r.destino}
-                    <span className="block text-xs font-normal text-ranch-marron/50">{r.esGrupo ? "grupo" : "categoría"} · {r.cabezas} cabezas</span>
+                    <span className="ml-2 text-xs font-normal text-ranch-marron/50">{r.esGrupo ? "grupo" : "categoría"} · {r.cabezas} cabezas</span>
                   </td>
-                  <td className="px-3 py-2 text-ranch-marron/70">
+                  <td className="px-3 py-0.5 text-ranch-marron/70">
                     {r.alimento}
                     {r.tipo === "suplemento" && <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800" title={r.vigencia ?? ""}>+ extra</span>}
-                    {r.tipo === "suplemento" && r.vigencia && <span className="block text-[11px] text-ranch-marron/45">{r.vigencia}</span>}
+                    {r.tipo === "suplemento" && r.vigencia && <span className="ml-2 text-[11px] text-ranch-marron/45">{r.vigencia}</span>}
                   </td>
-                  <td className="px-3 py-2 text-ranch-marron/70">
+                  <td className="px-3 py-0.5 text-ranch-marron/70">
                     {editando && edicion ? (
                       <span className="flex gap-1">
                         <InputNumero decimales={3} className={`${input} w-20`} value={edicion.cantidad} onChange={(t) => setEdicion({ ...edicion, cantidad: t })} />
@@ -1623,11 +1623,11 @@ function Dieta({
                     ) : (
                       <>
                         {r.cantidadConsumo} {r.unidadConsumo} · {r.frecuencia}{r.turnosTexto && <span className="ml-1 rounded-full bg-ranch-marron/10 px-2 py-0.5 text-[10px] font-semibold text-ranch-marron">{r.turnosTexto}</span>}
-                        {r.horario && <span className="block text-xs text-ranch-marron/45">{r.horario}</span>}
+                        {r.horario && <span className="ml-2 text-xs text-ranch-marron/45">{r.horario}</span>}
                       </>
                     )}
                   </td>
-                  <td className="px-3 py-2">
+                  <td className="px-3 py-0.5">
                     {editando && edicion ? (
                       <select className={input} value={edicion.modo} onChange={(e) => setEdicion({ ...edicion, modo: e.target.value })}>
                         <option value="grupal">grupal</option>
@@ -1639,14 +1639,14 @@ function Dieta({
                       </span>
                     )}
                   </td>
-                  <td className="px-3 py-2 text-right text-ranch-marron/70">
+                  <td className="px-3 py-0.5 text-right text-ranch-marron/70">
                     {r.diarioTexto ?? <span className="text-amber-600">falta equivalencia</span>}
                   </td>
-                  <td className="px-3 py-2 text-right font-semibold text-ranch-marron">
+                  <td className="px-3 py-0.5 text-right font-semibold text-ranch-marron">
                     {r.costoMensual !== null ? formatearCOP(r.costoMensual) : "—"}
                   </td>
-                  <td className="px-3 py-2">
-                    <div className="flex flex-wrap justify-end gap-1">
+                  <td className="px-3 py-0.5">
+                    <div className="flex flex-nowrap justify-end gap-1">
                       {editando && edicion ? (
                         <>
                           <button className={botonSec} disabled={busy} onClick={async () => { if (await correr(() => editarRacion(r.id, { ...edicion, cantidad: edicion.cantidad === r.cantidadConsumo ? undefined : edicion.cantidad }), "Ración actualizada.")) setEdicion(null); }}>Guardar</button>
@@ -1666,7 +1666,7 @@ function Dieta({
               );
             })}
             {raciones.length === 0 && (
-              <tr><td colSpan={7} className="px-3 py-6 text-center text-ranch-marron/50">No hay raciones definidas.</td></tr>
+              <tr><td colSpan={7} className="px-3 py-6 text-center text-ranch-marron/50 normal-case">No hay raciones definidas.</td></tr>
             )}
           </tbody>
         </table>
@@ -1699,7 +1699,7 @@ function Bitacora({
       <PlanillaAlimentacion hoy={hoy} busy={busy} correr={correr} empleados={empleados} version={version} animales={animales} alimentos={alimentos} esSupervisor={esSupervisor} />
 
       <div className={`overflow-x-auto ${card}`}>
-        <table className="w-full text-left text-sm">
+        <table className="w-full text-left text-xs uppercase leading-tight whitespace-nowrap">
           <thead className="bg-ranch-crema/60">
             <tr>
               <th className={th}>Fecha</th>
@@ -1716,32 +1716,32 @@ function Bitacora({
             {bitacora.map((b) => (
               <>
                 <tr key={b.id} className={`border-t border-ranch-marron/10 ${b.anulado ? "opacity-50 line-through" : ""}`}>
-                  <td className="px-3 py-2 text-ranch-marron/60">
+                  <td className="px-3 py-0.5 text-ranch-marron/60">
                     {fechaAMD(b.fecha)}
                     {b.franja && (
-                      <span className="mt-1 block w-fit rounded-full bg-ranch-verde/15 px-2 py-0.5 text-[10px] font-semibold text-ranch-verde">
+                      <span className="ml-2 rounded-full bg-ranch-verde/15 px-2 py-0.5 text-[10px] font-semibold text-ranch-verde">
                         {b.automatico ? "auto" : "turno"} {b.franja}
                       </span>
                     )}
                   </td>
-                  <td className="px-3 py-2 font-semibold text-ranch-marron">
+                  <td className="px-3 py-0.5 font-semibold text-ranch-marron">
                     {b.destino}
-                    {b.recinto && <span className="block text-xs font-normal text-ranch-marron/45">{b.recinto}</span>}
+                    {b.recinto && <span className="ml-2 text-xs font-normal text-ranch-marron/45">{b.recinto}</span>}
                   </td>
-                  <td className="px-3 py-2 text-ranch-marron/70">{b.alimento}</td>
-                  <td className="px-3 py-2 text-right text-ranch-marron">{b.entregadaTexto}</td>
-                  <td className="px-3 py-2 text-right text-ranch-marron/60">
+                  <td className="px-3 py-0.5 text-ranch-marron/70">{b.alimento}</td>
+                  <td className="px-3 py-0.5 text-right text-ranch-marron">{b.entregadaTexto}</td>
+                  <td className="px-3 py-0.5 text-right text-ranch-marron/60">
                     {b.planeadaTexto ?? "—"}
-                    {b.cumple === false && <span className="block text-xs font-semibold text-amber-600">por debajo</span>}
+                    {b.cumple === false && <span className="ml-2 text-xs font-semibold text-amber-600">por debajo</span>}
                   </td>
-                  <td className="px-3 py-2 text-right text-ranch-marron/70">{b.costo !== null ? formatearCOP(b.costo) : "—"}</td>
-                  <td className="px-3 py-2">
+                  <td className="px-3 py-0.5 text-right text-ranch-marron/70">{b.costo !== null ? formatearCOP(b.costo) : "—"}</td>
+                  <td className="px-3 py-0.5">
                     <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${b.estado === "realizada" ? "bg-ranch-verde/15 text-ranch-verde" : b.estado === "parcial" ? "bg-amber-100 text-amber-700" : "bg-red-100 text-red-700"}`}>
                       {b.estado}
                     </span>
-                    {b.motivo && <span className="block text-xs text-ranch-marron/45">{b.motivo}</span>}
+                    {b.motivo && <span className="ml-2 inline-block max-w-[260px] truncate align-bottom text-xs text-ranch-marron/45" title={b.motivo ?? undefined}>{b.motivo}</span>}
                   </td>
-                  <td className="px-3 py-2 text-right">
+                  <td className="px-3 py-0.5 text-right">
                     {esAdmin && !b.anulado && (
                       <button className={botonSec} onClick={() => setAnulando(anulando?.id === b.id ? null : { id: b.id, motivo: "" })}>Anular</button>
                     )}
@@ -1764,7 +1764,7 @@ function Bitacora({
               </>
             ))}
             {bitacora.length === 0 && (
-              <tr><td colSpan={8} className="px-3 py-6 text-center text-ranch-marron/50">Todavía no se ha registrado ninguna alimentación.</td></tr>
+              <tr><td colSpan={8} className="px-3 py-6 text-center text-ranch-marron/50 normal-case">Todavía no se ha registrado ninguna alimentación.</td></tr>
             )}
           </tbody>
         </table>

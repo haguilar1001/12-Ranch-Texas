@@ -60,20 +60,20 @@ export default async function ComparativoPage({ searchParams }: { searchParams: 
 
       {/* Tabla + barras */}
       <div className="overflow-x-auto rounded-xl border-2 border-ranch-marron/20 bg-white p-4">
-        <table className="w-full text-sm">
+        <table className="w-full text-xs uppercase leading-tight whitespace-nowrap">
           <thead><tr className="text-left text-ranch-marron/60"><th className="py-1">Mes</th><th className="text-right">{anio - 1}</th><th className="w-6"></th><th className="text-right">{anio}</th><th className="w-6"></th><th className="text-right">Var.</th><th className="w-1/3">Comparación</th></tr></thead>
           <tbody>
             {comp.meses.map((m) => {
               const v = m.futuro || m.enCurso ? null : variacionPct(m.actual, m.anterior);
               return (
                 <tr key={m.mes} className="border-t border-ranch-marron/10">
-                  <td className="py-1 font-medium">{MESES[m.mes - 1]}</td>
+                  <td className="py-0.5 font-medium">{MESES[m.mes - 1]}</td>
                   <td className="text-right tabular-nums text-ranch-marron/60">{m.anterior ? formatearCOP(m.anterior) : "—"}</td>
                   <td className="pl-1">{m.fuenteAnterior === "taquilla" && <Marca />}</td>
                   <td className="text-right font-medium tabular-nums">{m.actual ? formatearCOP(m.actual) : "—"}</td>
                   <td className="pl-1">{m.fuenteActual === "taquilla" && <Marca />}</td>
                   <td className={`text-right ${v != null && v >= 0 ? "text-ranch-verde" : v != null ? "text-red-600" : "text-ranch-marron/40"}`}>{formatearVariacion(v)}</td>
-                  <td className="py-1">
+                  <td className="py-0.5">
                     <div className="flex flex-col gap-0.5">
                       <div className="h-2 rounded bg-ranch-marron/20" style={{ width: `${(m.anterior / max) * 100}%` }} />
                       <div className="h-2 rounded bg-ranch-dorado" style={{ width: `${(m.actual / max) * 100}%` }} />
@@ -85,7 +85,7 @@ export default async function ComparativoPage({ searchParams }: { searchParams: 
           </tbody>
           <tfoot>
             <tr className="border-t-2 border-ranch-marron/30 font-bold">
-              <td className="py-1">Total{per}</td>
+              <td className="py-0.5">Total{per}</td>
               <td className="text-right tabular-nums">{formatearCOP(comp.totalAnterior)}</td>
               <td></td>
               <td className="text-right tabular-nums">{formatearCOP(comp.totalActual)}</td>

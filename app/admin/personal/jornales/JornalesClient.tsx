@@ -151,7 +151,7 @@ export default function JornalesClient({ hoy, lunes, dias, jornales, resumen, li
 
       {/* Resumen por persona */}
       <section className="mb-4 overflow-x-auto rounded-2xl border-2 border-ranch-marron/15 bg-white p-3">
-        <table className="w-full text-sm">
+        <table className="w-full text-xs uppercase leading-tight whitespace-nowrap">
           <thead>
             <tr className="border-b-2 border-ranch-marron/20 text-xs uppercase text-ranch-marron/50">
               <th className="py-1 text-left">Jornalero</th><th className="text-left">Cédula</th>
@@ -162,7 +162,7 @@ export default function JornalesClient({ hoy, lunes, dias, jornales, resumen, li
           <tbody>
             {resumen.filas.map((r) => (
               <tr key={r.empleadoId} className="border-b border-ranch-marron/10">
-                <td className="py-1 pr-2 font-semibold">{r.nombre}</td>
+                <td className="py-0.5 pr-2 font-semibold">{r.nombre}</td>
                 <td className="pr-2 text-ranch-marron/60">{r.documento ?? "—"}</td>
                 {r.porDia.map((v, i) => <td key={i} className="px-2 text-right tabular-nums">{miles(v)}</td>)}
                 <td className="px-2 text-right">{r.dias}</td>
@@ -170,7 +170,7 @@ export default function JornalesClient({ hoy, lunes, dias, jornales, resumen, li
                 <td className="hidden border-b border-ranch-marron/40 print:table-cell"></td>
               </tr>
             ))}
-            {!resumen.filas.length && <tr><td colSpan={dias.length + 5} className="py-3 text-ranch-marron/50">Sin jornales esta semana.</td></tr>}
+            {!resumen.filas.length && <tr><td colSpan={dias.length + 5} className="py-3 text-ranch-marron/50 normal-case">Sin jornales esta semana.</td></tr>}
           </tbody>
           {resumen.filas.length > 0 && (
             <tfoot>
@@ -237,12 +237,12 @@ export default function JornalesClient({ hoy, lunes, dias, jornales, resumen, li
       {/* Detalle */}
       <section className="overflow-x-auto rounded-2xl border-2 border-ranch-marron/15 bg-white p-3">
         <h2 className="mb-2 font-bold text-ranch-marron">Qué hizo cada uno</h2>
-        <table className="w-full text-sm">
+        <table className="w-full text-xs uppercase leading-tight whitespace-nowrap">
           <thead><tr className="text-left text-xs uppercase text-ranch-marron/50"><th className="py-1">Día</th><th>Jornalero</th><th>Para</th><th>Qué hizo</th><th className="text-right">Valor</th><th className="print:hidden"></th></tr></thead>
           <tbody>
             {jornales.map((j) => (
               <tr key={j.id} className="border-t border-ranch-marron/10 align-top">
-                <td className="whitespace-nowrap py-1 pr-2">{DIAS[dias.findIndex((d) => d.fecha === j.fecha)]} {corta(j.fecha)}</td>
+                <td className="whitespace-nowrap py-0.5 pr-2">{DIAS[dias.findIndex((d) => d.fecha === j.fecha)]} {corta(j.fecha)}</td>
                 <td className="whitespace-nowrap pr-2">{j.nombre}</td>
                 <td className="pr-2">{ETIQUETA_UNIDAD[j.unidad as UnidadJornal] ?? j.unidad}</td>
                 <td className="pr-2">{j.descripcion}</td>
@@ -258,7 +258,7 @@ export default function JornalesClient({ hoy, lunes, dias, jornales, resumen, li
                 </td>
               </tr>
             ))}
-            {!jornales.length && <tr><td colSpan={6} className="py-2 text-ranch-marron/50">—</td></tr>}
+            {!jornales.length && <tr><td colSpan={6} className="py-2 text-ranch-marron/50 normal-case">—</td></tr>}
           </tbody>
         </table>
       </section>

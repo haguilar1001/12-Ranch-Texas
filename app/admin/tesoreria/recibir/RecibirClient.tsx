@@ -61,20 +61,20 @@ export default function RecibirClient({ hoy, cajas, recaudos, ventas }: { hoy: s
         {!cajas.length ? (
           <p className="text-sm text-ranch-marron/50">Crea una cuenta de tipo Caja general para recibir los recaudos.</p>
         ) : (
-          <table className="w-full text-sm">
+          <table className="w-full text-xs uppercase leading-tight whitespace-nowrap">
             <thead><tr className="text-left text-xs uppercase text-ranch-marron/50"><th className="w-8"></th><th className="py-1">Fecha</th><th>Taquilla</th><th>Entregado a</th><th>Concepto</th><th className="text-right">Valor</th></tr></thead>
             <tbody>
               {recaudos.map((r) => (
                 <tr key={r.id} onClick={() => alternar(r.id)} className={`cursor-pointer border-t border-ranch-marron/10 ${sel.has(r.id) ? "bg-ranch-dorado/15" : "hover:bg-ranch-crema/40"}`}>
                   <td><input type="checkbox" readOnly checked={sel.has(r.id)} /></td>
-                  <td className="whitespace-nowrap py-1.5">{fechaAMD(r.fecha)}</td>
+                  <td className="whitespace-nowrap py-0.5">{fechaAMD(r.fecha)}</td>
                   <td>{r.caja}{r.numero ? <span className="text-xs text-ranch-marron/50"> · N.° {r.numero}</span> : null}</td>
                   <td>{r.tercero ?? "—"}</td>
                   <td className="text-xs text-ranch-marron/70">{r.concepto}</td>
                   <td className="whitespace-nowrap text-right font-semibold">{formatearCOP(r.monto)}</td>
                 </tr>
               ))}
-              {!recaudos.length && <tr><td colSpan={6} className="py-2 text-ranch-marron/40">Nada pendiente.</td></tr>}
+              {!recaudos.length && <tr><td colSpan={6} className="py-2 text-ranch-marron/40 normal-case">Nada pendiente.</td></tr>}
             </tbody>
           </table>
         )}
@@ -83,7 +83,7 @@ export default function RecibirClient({ hoy, cajas, recaudos, ventas }: { hoy: s
       <section className="rounded-2xl border-2 border-ranch-marron/15 bg-white p-4">
         <h2 className="font-bold text-ranch-marron">💳 Ventas electrónicas por día ({ventas.length})</h2>
         <p className="mb-3 text-xs text-ranch-marron/60">Si llegó menos de lo vendido (comisión del banco o del datáfono), escribe lo que llegó: la diferencia queda como comisión.</p>
-        <table className="w-full text-sm">
+        <table className="w-full text-xs uppercase leading-tight whitespace-nowrap">
           <thead><tr className="text-left text-xs uppercase text-ranch-marron/50"><th className="py-1">Día de venta</th><th>Medio</th><th>Cuenta</th><th className="text-right">Vendido</th><th className="text-right">Llegó</th><th>Fecha llegada</th><th></th></tr></thead>
           <tbody>
             {ventas.map((v) => {
@@ -91,7 +91,7 @@ export default function RecibirClient({ hoy, cajas, recaudos, ventas }: { hoy: s
               const cambiar = (k: "valor" | "fecha", x: string) => setLlego((p) => ({ ...p, [clave(v)]: { valor: p[clave(v)]?.valor ?? "", fecha: p[clave(v)]?.fecha ?? "", [k]: x } }));
               return (
                 <tr key={clave(v)} className="border-t border-ranch-marron/10">
-                  <td className="whitespace-nowrap py-1.5">{fechaAMD(v.dia)}</td>
+                  <td className="whitespace-nowrap py-0.5">{fechaAMD(v.dia)}</td>
                   <td>{v.medio} <span className="text-xs text-ranch-marron/50">· {v.n} pago(s)</span></td>
                   <td className="text-xs">{v.cuenta}</td>
                   <td className="whitespace-nowrap text-right font-semibold">{formatearCOP(v.vendido)}</td>
@@ -101,7 +101,7 @@ export default function RecibirClient({ hoy, cajas, recaudos, ventas }: { hoy: s
                 </tr>
               );
             })}
-            {!ventas.length && <tr><td colSpan={7} className="py-2 text-ranch-marron/40">Nada pendiente (o los medios de pago aún no tienen cuenta asignada).</td></tr>}
+            {!ventas.length && <tr><td colSpan={7} className="py-2 text-ranch-marron/40 normal-case">Nada pendiente (o los medios de pago aún no tienen cuenta asignada).</td></tr>}
           </tbody>
         </table>
       </section>

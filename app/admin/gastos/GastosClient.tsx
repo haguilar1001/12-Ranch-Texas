@@ -232,20 +232,20 @@ export default function GastosClient({
           <Link href="/admin/cxp" className="text-sm text-ranch-marron underline">Pagar y abonar en Cuentas por pagar →</Link>
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full text-xs uppercase leading-tight">
+          <table className="w-full text-xs uppercase leading-tight whitespace-nowrap">
             <thead><tr className="text-left text-[11px] text-ranch-marron/60">
               <th className="whitespace-nowrap py-1 pr-3">Fecha</th><th className="pr-3">Rubro</th><th className="pr-3">Proveedor</th><th className="pr-3">Área</th><th className="pr-3">Pidió</th><th className="whitespace-nowrap pr-3 text-right">Total</th><th className="whitespace-nowrap">Estado</th>
             </tr></thead>
             <tbody>
               {gastos.map((g) => (
                 <tr key={g.id} className="border-t border-ranch-marron/10 align-top">
-                  <td className="whitespace-nowrap py-1 pr-3 tabular-nums">{fechaAMD(g.fecha)}</td>
-                  <td className="py-1 pr-3">{g.rubro}</td>
-                  <td className="py-1 pr-3">{g.proveedor}</td>
-                  <td className="py-1 pr-3 text-ranch-marron/70">{g.area ?? "—"}</td>
-                  <td className="py-1 pr-3 text-ranch-marron/70">{g.solicitante ?? "—"}</td>
-                  <td className="whitespace-nowrap py-1 pr-3 text-right tabular-nums">{formatearCOP(g.total)}</td>
-                  <td className="whitespace-nowrap py-1"><span className={g.estado === "pagado" ? "text-ranch-verde" : g.estado === "anulado" ? "text-red-600" : "text-ranch-dorado"}>{g.estado === "pendiente" ? "por pagar" : g.estado}</span></td>
+                  <td className="whitespace-nowrap py-0.5 pr-3 tabular-nums">{fechaAMD(g.fecha)}</td>
+                  <td className="py-0.5 pr-3">{g.rubro}</td>
+                  <td className="py-0.5 pr-3">{g.proveedor}</td>
+                  <td className="py-0.5 pr-3 text-ranch-marron/70">{g.area ?? "—"}</td>
+                  <td className="py-0.5 pr-3 text-ranch-marron/70">{g.solicitante ?? "—"}</td>
+                  <td className="whitespace-nowrap py-0.5 pr-3 text-right tabular-nums">{formatearCOP(g.total)}</td>
+                  <td className="whitespace-nowrap py-0.5"><span className={g.estado === "pagado" ? "text-ranch-verde" : g.estado === "anulado" ? "text-red-600" : "text-ranch-dorado"}>{g.estado === "pendiente" ? "por pagar" : g.estado}</span></td>
                 </tr>
               ))}
               {gastos.length === 0 && <tr><td colSpan={7} className="py-2 text-ranch-marron/40">Sin registros aún.</td></tr>}

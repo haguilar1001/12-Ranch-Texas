@@ -1,3 +1,4 @@
+import { INICIO_KARDEX_ALIMENTOS } from "@/lib/animales/existencia";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { obtenerSesion, tieneRol, puedeOperarGranja } from "@/lib/auth/sesion";
@@ -20,16 +21,19 @@ export default async function KardexAlimentosPage({ searchParams }: { searchPara
   const sp = await searchParams;
   const periodo = rangoDe({ fecha: sp.fecha, anio: sp.anio, mes: sp.mes }, hoy);
   const todos = sp.todos === "1";
+  // El kardex arranca el 15/12/2026 (saldo inicial por conteo físico): lo anterior no cuenta.
+  const inicio = new Date(Math.max(periodo.inicio.getTime(), INICIO_KARDEX_ALIMENTOS.getTime()));
+  const fin = new Date(Math.max(periodo.fin.getTime(), inicio.getTime()));
 
   const [alimentos, previos, delPeriodo, usuarios] = await Promise.all([
     prisma.alimento.findMany({ where: { activo: true }, orderBy: { nombre: "asc" }, select: { id: true, nombre: true, unidad_medida: true, equivalencia_g: true, costo_unitario: true } }),
     // Antes del período solo hace falta para la existencia inicial.
     prisma.movimientoAlimento.findMany({
-      where: { fecha: { lt: periodo.inicio } },
+      where: { fecha: { gte: INICIO_KARDEX_ALIMENTOS, lt: inicio } },
       select: { alimento_id: true, tipo: true, cantidad_base: true, fecha: true, creado_en: true },
     }),
     prisma.movimientoAlimento.findMany({
-      where: { fecha: { gte: periodo.inicio, lt: periodo.fin } },
+      where: { fecha: { gte: inicio, lt: fin } },
       select: {
         alimento_id: true, tipo: true, cantidad_base: true, fecha: true, creado_en: true, motivo: true, alimentacion_id: true, creado_por: true,
         alimentacion: { select: { automatico: true, franja: true, animal: { select: { nombre: true } }, categoria: { select: { nombre: true } }, recinto: { select: { nombre: true } } } },
@@ -61,7 +65,7 @@ export default async function KardexAlimentosPage({ searchParams }: { searchPara
       quien: a?.automatico ? "Automático" : (m.creado_por ? nombreDe.get(m.creado_por) ?? null : null),
     });
   }
-  const filas = alimentos.map((a) => ({ a, k: kardexAlimento(porAlimento.get(a.id) ?? [], periodo.inicio, periodo.fin) }))
+  const filas = alimentos.map((a) => ({ a, k: kardexAlimento(porAlimento.get(a.id) ?? [], inicio, fin) }))
     .filter((f) => f.k.inicial || f.k.lineas.length || f.k.final);
   const sel = sp.item ?? null;
 
@@ -71,7 +75,7 @@ export default async function KardexAlimentosPage({ searchParams }: { searchPara
     return `?${p.toString()}`;
   };
   const movimiento = (l: LineaKardex) =>
-    l.tipo === "ajuste" ? "Conteo físico" : l.concepto === "Consumo de los animales" ? "Consumo" : l.concepto === "Compra" ? "Compra" : l.tipo === "entrada" ? "Entrada" : "Salida";
+    l.tipo === "ajuste" ? ((l.detalle ?? l.concepto ?? "").startsWith("Saldo inicial") ? "Saldo inicial" : "Conteo físico") : l.concepto === "Consumo de los animales" ? "Consumo" : l.concepto === "Compra" ? "Compra" : l.tipo === "entrada" ? "Entrada" : "Salida";
   const detalle = (l: LineaKardex) => l.detalle ?? (["Conteo físico", "Entrada", "Salida", "Compra", "Consumo de los animales"].includes(l.concepto) ? "" : l.concepto);
 
   return (
@@ -81,7 +85,7 @@ export default async function KardexAlimentosPage({ searchParams }: { searchPara
       descripcion={<>
         Existencia inicial + entradas − salidas ± ajuste por conteo = existencia final. Las <b>entradas</b> son las compras recibidas;
         las <b>salidas</b>, lo que comieron los animales (bitácora) y las mermas; el <b>ajuste</b> es la diferencia entre el conteo físico y lo que decía el sistema.
-        Debajo, el detalle de cada alimento con cada movimiento.
+        Debajo, el detalle de cada alimento con cada movimiento. El kardex arranca el <b>15/12/2026</b> con el conteo físico como saldo inicial.
       </>}
       periodo={periodo}
       hoy={hoy}

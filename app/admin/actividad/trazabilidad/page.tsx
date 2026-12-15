@@ -86,23 +86,23 @@ export default async function TrazabilidadAppPage({ searchParams }: {
 
       <p className="mb-2 text-sm text-ranch-marron/60">{formatearMiles(total)} evento(s){paginas > 1 ? ` · página ${pagina} de ${paginas}` : ""}</p>
       <div className="overflow-x-auto rounded-2xl border-2 border-ranch-marron/15 bg-white">
-        <table className="w-full text-sm">
+        <table className="w-full text-xs uppercase leading-tight whitespace-nowrap">
           <thead>
             <tr className="border-b border-ranch-marron/15 text-left text-xs uppercase text-ranch-marron/50">
-              <th className="px-3 py-2">Cuándo</th><th className="px-3 py-2">Quién</th><th className="px-3 py-2">Sobre qué</th><th className="px-3 py-2">Acción</th><th className="px-3 py-2">Qué cambió</th>
+              <th className="px-3 py-1">Cuándo</th><th className="px-3 py-1">Quién</th><th className="px-3 py-1">Sobre qué</th><th className="px-3 py-1">Acción</th><th className="px-3 py-1">Qué cambió</th>
             </tr>
           </thead>
           <tbody>
-            {!eventos.length && <tr><td colSpan={5} className="px-3 py-6 text-center text-ranch-marron/50">No hay eventos con esos filtros.</td></tr>}
+            {!eventos.length && <tr><td colSpan={5} className="px-3 py-6 text-center text-ranch-marron/50 normal-case">No hay eventos con esos filtros.</td></tr>}
             {eventos.map((e) => {
               const cambio = resumenCambio(e.datos_antes, e.datos_despues);
               return (
                 <tr key={e.id} className="border-b border-ranch-marron/10 align-top">
-                  <td className="whitespace-nowrap px-3 py-2 text-xs">{hora(e.creado_en)}</td>
-                  <td className="px-3 py-2">{e.usuario_id ? nombre.get(e.usuario_id) ?? "Usuario borrado" : <span className="text-ranch-marron/50">Sistema</span>}</td>
-                  <td className="px-3 py-2">{nombreEntidad(e.entidad)}</td>
-                  <td className="px-3 py-2"><span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${/anul|desactiv|cancel/.test(e.accion) ? "bg-red-100 text-red-700" : "bg-ranch-crema text-ranch-marron"}`}>{e.accion.replace(/_/g, " ")}</span></td>
-                  <td className="px-3 py-2 text-xs text-ranch-marron/70">
+                  <td className="whitespace-nowrap px-3 py-0.5 text-xs">{hora(e.creado_en)}</td>
+                  <td className="px-3 py-0.5">{e.usuario_id ? nombre.get(e.usuario_id) ?? "Usuario borrado" : <span className="text-ranch-marron/50">Sistema</span>}</td>
+                  <td className="px-3 py-0.5">{nombreEntidad(e.entidad)}</td>
+                  <td className="px-3 py-0.5"><span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${/anul|desactiv|cancel/.test(e.accion) ? "bg-red-100 text-red-700" : "bg-ranch-crema text-ranch-marron"}`}>{e.accion.replace(/_/g, " ")}</span></td>
+                  <td className="px-3 py-0.5 text-xs text-ranch-marron/70">
                     {cambio || "—"}
                     {(e.datos_antes || e.datos_despues) && (
                       <details className="mt-1"><summary className="cursor-pointer text-ranch-marron/50">Detalle</summary>

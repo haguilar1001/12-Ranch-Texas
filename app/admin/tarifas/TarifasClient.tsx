@@ -243,7 +243,7 @@ export default function TarifasClient({
       <section className="rounded-2xl border-2 border-ranch-marron/20 bg-white p-4">
         <h2 className="mb-3 font-bold text-ranch-marron">Tipos ({tipos.length})</h2>
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="w-full text-xs uppercase leading-tight whitespace-nowrap">
             <thead>
               <tr className="text-left text-ranch-marron/60">
                 <th className="py-1">Tipo</th><th>Tarifa vigente</th><th>Cobra</th><th>Edad</th><th>Estado</th><th></th>
@@ -252,7 +252,7 @@ export default function TarifasClient({
             <tbody>
               {tipos.map((t) => (
                 <tr key={t.id} className={`border-t border-ranch-marron/10 align-top ${!t.activo ? "opacity-50" : ""}`}>
-                  <td className="py-2">
+                  <td className="py-0.5">
                     <span className="flex items-center gap-2">
                       <IconoTipo icono={t.icono} nombre={t.nombre} className="!h-9 !w-9" />
                       <span>
@@ -287,7 +287,7 @@ export default function TarifasClient({
                             🔒 solo admin
                           </span>
                         )}
-                        <br /><span className="text-[10px] text-ranch-marron/40">{t.codigo}</span>
+                         · <span className="text-[10px] text-ranch-marron/40">{t.codigo}</span>
                       </span>
                     </span>
                   </td>
@@ -519,7 +519,7 @@ export default function TarifasClient({
             Guardar se saliera de la pantalla en un equipo angosto: sin este
             contenedor no había forma de confirmar el cambio. */}
         <div className="overflow-x-auto">
-        <table className="w-full text-sm">
+        <table className="w-full text-xs uppercase leading-tight whitespace-nowrap">
           <thead>
             <tr className="text-left text-xs uppercase text-ranch-marron/50">
               <th className="py-1">Motivo</th>
@@ -530,7 +530,7 @@ export default function TarifasClient({
           <tbody>
             {motivos.map((m) => (
               <tr key={m.id} className={`border-t border-ranch-marron/10 ${m.activo ? "" : "opacity-50"}`}>
-                <td className="py-2">
+                <td className="py-0.5">
                   {editMotivo?.id === m.id ? (
                     <input
                       value={editMotivo.v}
@@ -541,9 +541,9 @@ export default function TarifasClient({
                     <span className="font-semibold text-ranch-marron">{m.nombre}</span>
                   )}
                 </td>
-                <td className="py-2 text-right text-xs text-ranch-marron/50">{m.usos || "—"}</td>
-                <td className="py-2">
-                  <div className="flex flex-wrap justify-end gap-1">
+                <td className="py-0.5 text-right text-xs text-ranch-marron/50">{m.usos || "—"}</td>
+                <td className="py-0.5">
+                  <div className="flex flex-nowrap justify-end gap-1">
                     {editMotivo?.id === m.id ? (
                       <>
                         <button
@@ -571,7 +571,7 @@ export default function TarifasClient({
               </tr>
             ))}
             {motivos.length === 0 && (
-              <tr><td colSpan={3} className="py-4 text-center text-ranch-marron/50">No hay motivos. Crea el primero arriba.</td></tr>
+              <tr><td colSpan={3} className="py-4 text-center text-ranch-marron/50 normal-case">No hay motivos. Crea el primero arriba.</td></tr>
             )}
           </tbody>
         </table>
@@ -611,7 +611,7 @@ export default function TarifasClient({
           </button>
         </div>
 
-        <table className="w-full text-sm">
+        <table className="w-full text-xs uppercase leading-tight whitespace-nowrap">
           <thead>
             <tr className="text-left text-xs uppercase text-ranch-marron/50">
               <th className="py-1">Persona</th>
@@ -622,7 +622,7 @@ export default function TarifasClient({
           <tbody>
             {autorizadores.map((a) => (
               <tr key={a.id} className={`border-t border-ranch-marron/10 ${a.activo ? "" : "opacity-50"}`}>
-                <td className="py-2">
+                <td className="py-0.5">
                   {editAutorizador?.id === a.id ? (
                     <input
                       value={editAutorizador.nombre}
@@ -638,7 +638,7 @@ export default function TarifasClient({
                     </span>
                   )}
                 </td>
-                <td className="py-2 text-xs text-ranch-marron/60">
+                <td className="py-0.5 text-xs text-ranch-marron/60">
                   {editAutorizador?.id === a.id ? (
                     <input
                       value={editAutorizador.cargo}
@@ -650,8 +650,8 @@ export default function TarifasClient({
                     a.cargo || "—"
                   )}
                 </td>
-                <td className="py-2">
-                  <div className="flex flex-wrap justify-end gap-1">
+                <td className="py-0.5">
+                  <div className="flex flex-nowrap justify-end gap-1">
                     {editAutorizador?.id === a.id ? (
                       <>
                         <button
@@ -682,7 +682,7 @@ export default function TarifasClient({
               </tr>
             ))}
             {autorizadores.length === 0 && (
-              <tr><td colSpan={3} className="py-4 text-center text-ranch-marron/50">No hay autorizadores. Agrega el primero arriba.</td></tr>
+              <tr><td colSpan={3} className="py-4 text-center text-ranch-marron/50 normal-case">No hay autorizadores. Agrega el primero arriba.</td></tr>
             )}
           </tbody>
         </table>

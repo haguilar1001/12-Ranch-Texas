@@ -180,40 +180,40 @@ export default async function ReporteCortesiasPage({
             renglones y la tabla se volvía imposible de barrer con la vista. Si aun
             así no cabe, el contenedor de arriba la desplaza en horizontal: preferible
             a partir cada nombre en pedazos. */}
-        <table className="w-full whitespace-nowrap text-left text-sm">
+        <table className="w-full whitespace-nowrap text-left text-xs uppercase leading-tight">
           <thead className="bg-ranch-crema/60 text-xs uppercase text-ranch-marron/60">
             <tr>
-              <th className="px-3 py-2">Fecha</th>
-              <th className="px-3 py-2">Venta</th>
-              <th className="px-3 py-2">Tipo</th>
-              <th className="px-3 py-2">Beneficiario</th>
-              <th className="px-3 py-2">Visitante</th>
-              <th className="px-3 py-2 text-right">Cant.</th>
-              <th className="px-3 py-2">Motivo</th>
-              <th className="px-3 py-2">Autoriza</th>
-              <th className="px-3 py-2">Cajero</th>
-              <th className="px-3 py-2 text-right">No cobrado</th>
+              <th className="px-3 py-1">Fecha</th>
+              <th className="px-3 py-1">Venta</th>
+              <th className="px-3 py-1">Tipo</th>
+              <th className="px-3 py-1">Beneficiario</th>
+              <th className="px-3 py-1">Visitante</th>
+              <th className="px-3 py-1 text-right">Cant.</th>
+              <th className="px-3 py-1">Motivo</th>
+              <th className="px-3 py-1">Autoriza</th>
+              <th className="px-3 py-1">Cajero</th>
+              <th className="px-3 py-1 text-right">No cobrado</th>
             </tr>
           </thead>
           <tbody>
             {r.lineas.map((l, i) => (
               <tr key={i} className="border-t border-ranch-marron/10">
-                <td className="px-3 py-2 text-ranch-marron/60">{formatearFechaHoraCortaBogota(l.fecha)}</td>
-                <td className="px-3 py-2 text-ranch-marron/70">#{l.numero_venta}</td>
-                <td className="px-3 py-2">
+                <td className="px-3 py-0.5 text-ranch-marron/60">{formatearFechaHoraCortaBogota(l.fecha)}</td>
+                <td className="px-3 py-0.5 text-ranch-marron/70">#{l.numero_venta}</td>
+                <td className="px-3 py-0.5">
                   <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${COLOR[l.tipo]}`}>{ETIQUETA[l.tipo]}</span>
                 </td>
-                <td className="px-3 py-2 font-semibold text-ranch-marron">{l.beneficiario}</td>
-                <td className="px-3 py-2 text-ranch-marron/70">{l.tipo_visitante}</td>
-                <td className="px-3 py-2 text-right font-semibold text-ranch-marron">{l.cantidad}</td>
-                <td className="px-3 py-2 text-ranch-marron/70">{l.motivo}</td>
-                <td className="px-3 py-2 text-ranch-marron/70">{l.autoriza}</td>
-                <td className="px-3 py-2 text-xs text-ranch-marron/50">{l.cajero} · {l.caja}</td>
-                <td className="px-3 py-2 text-right font-bold text-ranch-marron">{formatearCOP(l.no_cobrado)}</td>
+                <td className="px-3 py-0.5 font-semibold text-ranch-marron">{l.beneficiario}</td>
+                <td className="px-3 py-0.5 text-ranch-marron/70">{l.tipo_visitante}</td>
+                <td className="px-3 py-0.5 text-right font-semibold text-ranch-marron">{l.cantidad}</td>
+                <td className="px-3 py-0.5 text-ranch-marron/70">{l.motivo}</td>
+                <td className="px-3 py-0.5 text-ranch-marron/70">{l.autoriza}</td>
+                <td className="px-3 py-0.5 text-xs text-ranch-marron/50">{l.cajero} · {l.caja}</td>
+                <td className="px-3 py-0.5 text-right font-bold text-ranch-marron">{formatearCOP(l.no_cobrado)}</td>
               </tr>
             ))}
             {r.lineas.length === 0 && (
-              <tr><td colSpan={10} className="px-3 py-6 text-center text-ranch-marron/50">No hubo cortesías en el período.</td></tr>
+              <tr><td colSpan={10} className="px-3 py-6 text-center text-ranch-marron/50 normal-case">No hubo cortesías en el período.</td></tr>
             )}
           </tbody>
         </table>

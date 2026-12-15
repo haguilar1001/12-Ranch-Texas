@@ -55,26 +55,26 @@ export default function EgresosCajaClient({ mes, hoy, soloSin, sinClasificar, ru
       {msg && <p className={`mb-3 rounded-lg px-3 py-2 text-sm ${msg.ok ? "bg-green-50 text-green-800" : "bg-red-50 text-red-700"}`}>{msg.t}</p>}
 
       <div className="overflow-x-auto rounded-2xl border-2 border-ranch-marron/15 bg-white">
-        <table className="w-full text-xs uppercase leading-tight">
+        <table className="w-full text-xs uppercase leading-tight whitespace-nowrap">
           <thead><tr className="border-b border-ranch-marron/15 text-left text-[11px] text-ranch-marron/50">
-            {["Día", "Hora", "Caja", "Recibo", "Concepto", "Entregado a", "Entregado por"].map((t) => <th key={t} className="whitespace-nowrap px-2 py-1.5">{t}</th>)}
-            <th className="whitespace-nowrap px-2 py-1.5 text-right">Valor</th><th className="whitespace-nowrap px-2 py-1.5">Qué es</th>
+            {["Día", "Hora", "Caja", "Recibo", "Concepto", "Entregado a", "Entregado por"].map((t) => <th key={t} className="whitespace-nowrap px-2 py-1">{t}</th>)}
+            <th className="whitespace-nowrap px-2 py-1 text-right">Valor</th><th className="whitespace-nowrap px-2 py-1">Qué es</th>
           </tr></thead>
           <tbody>
-            {!egresos.length && <tr><td colSpan={9} className="px-3 py-6 text-center text-ranch-marron/50">{soloSin ? "No hay egresos sin clasificar. 👍" : "No hay egresos de caja en el mes."}</td></tr>}
+            {!egresos.length && <tr><td colSpan={9} className="px-3 py-6 text-center text-ranch-marron/50 normal-case">{soloSin ? "No hay egresos sin clasificar. 👍" : "No hay egresos de caja en el mes."}</td></tr>}
             {egresos.map((f) => {
               const e = edit[f.id];
               return (
                 <tr key={f.id} className="border-b border-ranch-marron/10 align-top">
-                  <td className="whitespace-nowrap px-2 py-1.5 tabular-nums">{diaDe(f.fecha)}</td>
-                  <td className="whitespace-nowrap px-2 py-1.5 tabular-nums text-ranch-marron/70">{horaDe(f.fecha)}</td>
-                  <td className="whitespace-nowrap px-2 py-1.5 text-ranch-marron/70">{f.caja}</td>
-                  <td className="whitespace-nowrap px-2 py-1.5 tabular-nums text-ranch-marron/70">{f.numero ?? "—"}</td>
-                  <td className="px-2 py-1.5">{f.concepto}</td>
-                  <td className="px-2 py-1.5 text-ranch-marron/70">{f.tercero ?? "—"}</td>
-                  <td className="px-2 py-1.5 text-ranch-marron/70">{f.cajero}</td>
-                  <td className="whitespace-nowrap px-2 py-1.5 text-right font-bold tabular-nums">{formatearCOP(f.monto)}</td>
-                  <td className="px-2 py-1.5">
+                  <td className="whitespace-nowrap px-2 py-0.5 tabular-nums">{diaDe(f.fecha)}</td>
+                  <td className="whitespace-nowrap px-2 py-0.5 tabular-nums text-ranch-marron/70">{horaDe(f.fecha)}</td>
+                  <td className="whitespace-nowrap px-2 py-0.5 text-ranch-marron/70">{f.caja}</td>
+                  <td className="whitespace-nowrap px-2 py-0.5 tabular-nums text-ranch-marron/70">{f.numero ?? "—"}</td>
+                  <td className="px-2 py-0.5">{f.concepto}</td>
+                  <td className="px-2 py-0.5 text-ranch-marron/70">{f.tercero ?? "—"}</td>
+                  <td className="px-2 py-0.5 text-ranch-marron/70">{f.cajero}</td>
+                  <td className="whitespace-nowrap px-2 py-0.5 text-right font-bold tabular-nums">{formatearCOP(f.monto)}</td>
+                  <td className="px-2 py-0.5">
                     {e ? (
                       <div className="flex flex-col gap-1">
                         <select value={e.clase} onChange={(x) => setEdit({ ...edit, [f.id]: { ...e, clase: x.target.value } })} className="rounded border px-2 py-1 text-sm" aria-label="Qué es">

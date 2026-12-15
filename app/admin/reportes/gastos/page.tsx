@@ -97,28 +97,28 @@ export default async function ReporteGastosPage({ searchParams }: { searchParams
 
       <section className="mb-4 rounded-xl border-2 border-ranch-marron/20 bg-white p-4">
         <h2 className="mb-2 font-bold text-ranch-marron">Presupuesto vs. ejecutado — {MESES[mes - 1]} {anio}</h2>
-        <table className="w-full text-xs uppercase leading-tight">
+        <table className="w-full text-xs uppercase leading-tight whitespace-nowrap">
           <thead><tr className="text-left text-[11px] text-ranch-marron/60"><th className="py-1">Cuenta del presupuesto</th><th className="text-right">Presupuesto</th><th className="text-right">Ejecutado</th><th className="text-right">%</th><th className="text-right">Diferencia</th></tr></thead>
           <tbody>
             {porCuenta.map((f) => {
               const pasado = f.presupuesto > 0 && f.ejecutado > f.presupuesto;
               return (
                 <tr key={f.cuenta} className={`border-t border-ranch-marron/10 align-top ${f.sinPresupuesto ? "bg-amber-50/60" : ""}`}>
-                  <td className="py-1 pr-2">
+                  <td className="py-0.5 pr-2">
                     {f.cuenta}{f.sinPresupuesto && <span className="ml-1 normal-case text-amber-700">· sin presupuesto</span>}
-                    {f.rubros.length > 0 && <span className="block text-[10px] normal-case text-ranch-marron/45">{f.rubros.join(" · ")}</span>}
+                    {f.rubros.length > 0 && <span className="ml-2 text-[10px] normal-case text-ranch-marron/45">{f.rubros.join(" · ")}</span>}
                   </td>
-                  <td className="whitespace-nowrap py-1 text-right tabular-nums">{f.presupuesto ? formatearCOP(f.presupuesto) : "—"}</td>
-                  <td className="whitespace-nowrap py-1 text-right tabular-nums">{f.ejecutado ? formatearCOP(f.ejecutado) : "—"}</td>
-                  <td className={`whitespace-nowrap py-1 text-right tabular-nums ${pasado ? "font-semibold text-red-600" : "text-ranch-marron/60"}`}>{pctEjec(f.ejecutado, f.presupuesto)}</td>
-                  <td className={`whitespace-nowrap py-1 text-right tabular-nums ${pasado ? "text-red-600" : "text-ranch-marron/70"}`}>{f.presupuesto ? formatearCOP(f.presupuesto - f.ejecutado) : "—"}</td>
+                  <td className="whitespace-nowrap py-0.5 text-right tabular-nums">{f.presupuesto ? formatearCOP(f.presupuesto) : "—"}</td>
+                  <td className="whitespace-nowrap py-0.5 text-right tabular-nums">{f.ejecutado ? formatearCOP(f.ejecutado) : "—"}</td>
+                  <td className={`whitespace-nowrap py-0.5 text-right tabular-nums ${pasado ? "font-semibold text-red-600" : "text-ranch-marron/60"}`}>{pctEjec(f.ejecutado, f.presupuesto)}</td>
+                  <td className={`whitespace-nowrap py-0.5 text-right tabular-nums ${pasado ? "text-red-600" : "text-ranch-marron/70"}`}>{f.presupuesto ? formatearCOP(f.presupuesto - f.ejecutado) : "—"}</td>
                 </tr>
               );
             })}
             {porCuenta.length === 0 && <tr><td colSpan={5} className="py-2 normal-case text-ranch-marron/40">Sin presupuesto ni gastos en el periodo.</td></tr>}
             {porCuenta.length > 1 && (
               <tr className="border-t-2 border-ranch-marron/20 font-bold text-ranch-marron">
-                <td className="py-1">Total</td>
+                <td className="py-0.5">Total</td>
                 <td className="whitespace-nowrap text-right tabular-nums">{totPres ? formatearCOP(totPres) : "—"}</td>
                 <td className="whitespace-nowrap text-right tabular-nums">{formatearCOP(totEjec)}</td>
                 <td className="text-right tabular-nums">{pctEjec(totEjec, totPres)}</td>
@@ -161,12 +161,12 @@ function Ranking({ titulo, columna, filas }: { titulo: string; columna: string; 
     <section className="mb-4 rounded-xl border-2 border-ranch-marron/20 bg-white p-4">
       <h2 className="mb-2 font-bold text-ranch-marron">{titulo}</h2>
       {asignadas.length > 0 && <div className="mb-3"><Barras datos={asignadas.map((f) => ({ etiqueta: f.nombre, valor: f.total }))} /></div>}
-      <table className="w-full text-sm">
+      <table className="w-full text-xs uppercase leading-tight whitespace-nowrap">
         <thead><tr className="text-left text-ranch-marron/60"><th className="py-1">{columna}</th><th className="text-right">Gastos</th><th className="text-right">Total</th><th className="text-right">%</th></tr></thead>
         <tbody>
           {filas.map((f) => (
             <tr key={f.clave ?? "sin"} className={`border-t border-ranch-marron/10 ${f.clave === null ? "text-ranch-marron/50" : ""}`}>
-              <td className="py-1">{f.nombre}</td>
+              <td className="py-0.5">{f.nombre}</td>
               <td className="text-right">{f.gastos}</td>
               <td className="text-right">{formatearCOP(f.total)}</td>
               <td className="text-right">{formatearNumero(f.participacion, { max: 3 })} %</td>

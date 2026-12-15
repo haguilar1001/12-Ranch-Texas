@@ -83,7 +83,7 @@ export default function VehiculosClient({
       <section className="mb-6 rounded-2xl border-2 border-ranch-marron/20 bg-white p-4">
         <h2 className="mb-3 font-bold text-ranch-marron">Vehículos ({vehiculos.length})</h2>
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="w-full text-xs uppercase leading-tight whitespace-nowrap">
             <thead>
               <tr className="text-left text-xs uppercase text-ranch-marron/50">
                 <th className="py-1">Placa</th><th>Marca / modelo</th><th>Chofer habitual</th><th>Estado</th><th></th>
@@ -94,21 +94,21 @@ export default function VehiculosClient({
                 <tr key={v.id} className={`border-t border-ranch-marron/10 align-top ${!v.activo ? "opacity-50" : ""}`}>
                   {editVehiculo?.id === v.id ? (
                     <>
-                      <td className="py-2"><input value={editVehiculo.placa} onChange={(e) => setEditVehiculo({ ...editVehiculo, placa: e.target.value })} className="w-24 rounded border px-1 py-0.5" /></td>
-                      <td className="py-2">
+                      <td className="py-0.5"><input value={editVehiculo.placa} onChange={(e) => setEditVehiculo({ ...editVehiculo, placa: e.target.value })} className="w-24 rounded border px-1 py-0.5" /></td>
+                      <td className="py-0.5">
                         <span className="flex gap-1">
                           <input value={editVehiculo.marca} onChange={(e) => setEditVehiculo({ ...editVehiculo, marca: e.target.value })} placeholder="Marca" className="w-20 rounded border px-1 py-0.5" />
                           <input value={editVehiculo.modelo} onChange={(e) => setEditVehiculo({ ...editVehiculo, modelo: e.target.value })} placeholder="Modelo" className="w-20 rounded border px-1 py-0.5" />
                         </span>
                       </td>
-                      <td className="py-2">
+                      <td className="py-0.5">
                         <select value={editVehiculo.chofer_habitual_id} onChange={(e) => setEditVehiculo({ ...editVehiculo, chofer_habitual_id: e.target.value })} className="rounded border px-1 py-0.5">
                           <option value="">—</option>
                           {choferes.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
                         </select>
                       </td>
-                      <td className="py-2 text-xs text-ranch-marron/50">{v.activo ? "Activo" : "Inactivo"}</td>
-                      <td className="py-2 text-right">
+                      <td className="py-0.5 text-xs text-ranch-marron/50">{v.activo ? "Activo" : "Inactivo"}</td>
+                      <td className="py-0.5 text-right">
                         <span className="flex justify-end gap-1">
                           <button
                             disabled={busy}
@@ -124,16 +124,16 @@ export default function VehiculosClient({
                     </>
                   ) : (
                     <>
-                      <td className="py-2 font-semibold text-ranch-marron">{v.placa}</td>
-                      <td className="py-2 text-xs text-ranch-marron/60">{[v.marca, v.modelo].filter(Boolean).join(" · ") || "—"}</td>
-                      <td className="py-2 text-xs text-ranch-marron/60">{v.choferHabitualNombre ?? "—"}</td>
-                      <td className="py-2">
+                      <td className="py-0.5 font-semibold text-ranch-marron">{v.placa}</td>
+                      <td className="py-0.5 text-xs text-ranch-marron/60">{[v.marca, v.modelo].filter(Boolean).join(" · ") || "—"}</td>
+                      <td className="py-0.5 text-xs text-ranch-marron/60">{v.choferHabitualNombre ?? "—"}</td>
+                      <td className="py-0.5">
                         <button
                           onClick={() => ejecutar(() => cambiarEstadoVehiculo(v.id, !v.activo), v.activo ? "Vehículo desactivado." : "Vehículo activado.")}
                           className={`rounded px-2 py-0.5 text-xs font-semibold ${v.activo ? "bg-ranch-verde/15 text-ranch-verde" : "bg-red-100 text-red-700"}`}
                         >{v.activo ? "Activo" : "Inactivo"}</button>
                       </td>
-                      <td className="py-2 text-right">
+                      <td className="py-0.5 text-right">
                         <button
                           onClick={() => setEditVehiculo({ id: v.id, placa: v.placa, marca: v.marca ?? "", modelo: v.modelo ?? "", chofer_habitual_id: v.chofer_habitual_id ?? "" })}
                           className="rounded border border-ranch-marron/25 px-2 py-0.5 text-xs font-semibold text-ranch-marron hover:bg-ranch-crema/60"
@@ -144,7 +144,7 @@ export default function VehiculosClient({
                 </tr>
               ))}
               {vehiculos.length === 0 && (
-                <tr><td colSpan={5} className="py-4 text-center text-ranch-marron/50">No hay vehículos. Crea el primero arriba.</td></tr>
+                <tr><td colSpan={5} className="py-4 text-center text-ranch-marron/50 normal-case">No hay vehículos. Crea el primero arriba.</td></tr>
               )}
             </tbody>
           </table>
@@ -184,7 +184,7 @@ export default function VehiculosClient({
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="w-full text-xs uppercase leading-tight whitespace-nowrap">
             <thead>
               <tr className="text-left text-xs uppercase text-ranch-marron/50">
                 <th className="py-1">Persona</th><th>Cargo</th><th className="text-right">Solicitudes</th><th className="text-right"></th>
@@ -193,23 +193,23 @@ export default function VehiculosClient({
             <tbody>
               {solicitantes.map((sol) => (
                 <tr key={sol.id} className={`border-t border-ranch-marron/10 ${sol.activo ? "" : "opacity-50"}`}>
-                  <td className="py-2">
+                  <td className="py-0.5">
                     {editSolicitante?.id === sol.id ? (
                       <input value={editSolicitante.nombre} onChange={(e) => setEditSolicitante({ ...editSolicitante, nombre: e.target.value })} className="w-full min-w-[14rem] rounded border border-ranch-marron/30 px-2 py-1" />
                     ) : (
                       <span className="font-semibold text-ranch-marron">{sol.nombre}</span>
                     )}
                   </td>
-                  <td className="py-2 text-xs text-ranch-marron/60">
+                  <td className="py-0.5 text-xs text-ranch-marron/60">
                     {editSolicitante?.id === sol.id ? (
                       <input value={editSolicitante.cargo} onChange={(e) => setEditSolicitante({ ...editSolicitante, cargo: e.target.value })} placeholder="Cargo" className="w-32 rounded border border-ranch-marron/30 px-2 py-1" />
                     ) : (
                       sol.cargo || "—"
                     )}
                   </td>
-                  <td className="py-2 text-right text-xs text-ranch-marron/50">{sol.usos || "—"}</td>
-                  <td className="py-2">
-                    <div className="flex flex-wrap justify-end gap-1">
+                  <td className="py-0.5 text-right text-xs text-ranch-marron/50">{sol.usos || "—"}</td>
+                  <td className="py-0.5">
+                    <div className="flex flex-nowrap justify-end gap-1">
                       {editSolicitante?.id === sol.id ? (
                         <>
                           <button
@@ -237,7 +237,7 @@ export default function VehiculosClient({
                 </tr>
               ))}
               {solicitantes.length === 0 && (
-                <tr><td colSpan={4} className="py-4 text-center text-ranch-marron/50">No hay solicitantes. Agrega el primero arriba.</td></tr>
+                <tr><td colSpan={4} className="py-4 text-center text-ranch-marron/50 normal-case">No hay solicitantes. Agrega el primero arriba.</td></tr>
               )}
             </tbody>
           </table>

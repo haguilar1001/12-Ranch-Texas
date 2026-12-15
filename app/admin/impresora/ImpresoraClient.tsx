@@ -77,15 +77,15 @@ export default function ImpresoraClient({ zplPrueba, geo }: { zplPrueba: string;
           </ul>
 
           {diag.dispositivos.length > 0 && (
-            <table className="mt-3 w-full text-left text-sm">
+            <table className="mt-3 w-full text-left text-xs uppercase leading-tight whitespace-nowrap">
               <thead className="text-xs uppercase text-ranch-marron/50">
                 <tr><th className="py-1">Impresora</th><th className="py-1">Conexión</th></tr>
               </thead>
               <tbody>
                 {diag.dispositivos.map((d) => (
                   <tr key={d.uid} className="border-t border-ranch-marron/10">
-                    <td className="py-1 font-semibold text-ranch-marron">{d.nombre}</td>
-                    <td className="py-1 text-ranch-marron/60">{d.conexion}</td>
+                    <td className="py-0.5 font-semibold text-ranch-marron">{d.nombre}</td>
+                    <td className="py-0.5 text-ranch-marron/60">{d.conexion}</td>
                   </tr>
                 ))}
               </tbody>

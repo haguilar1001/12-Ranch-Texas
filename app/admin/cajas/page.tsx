@@ -56,8 +56,8 @@ export default async function EstadoCajasPage() {
   const e = await estadoDeCajas(desde, hasta);
   const ahora = new Date();
 
-  const celda = "px-3 py-2";
-  const th = "px-3 py-2 text-xs font-bold uppercase text-ranch-marron/55";
+  const celda = "px-3 py-0.5";
+  const th = "px-3 py-1 text-xs font-bold uppercase text-ranch-marron/55";
 
   return (
     <main className="mx-auto max-w-6xl p-4 sm:p-6">
@@ -102,7 +102,7 @@ export default async function EstadoCajasPage() {
           </p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full whitespace-nowrap text-left text-sm">
+            <table className="w-full whitespace-nowrap text-left text-xs uppercase leading-tight">
               <thead className="border-b border-ranch-marron/15 bg-ranch-crema/50">
                 <tr>
                   <th className={th}>Caja</th>
@@ -125,16 +125,16 @@ export default async function EstadoCajasPage() {
                           reabierto
                         </span>
                       )}
-                      <span className="block text-xs uppercase text-ranch-marron/50">{c.cajero}</span>
+                      <span className="ml-2 text-xs uppercase text-ranch-marron/50">{c.cajero}</span>
                     </td>
                     <td className={celda}>
                       <span className="text-ranch-marron/80">{soloHora(c.abierto_en)}</span>
-                      <span className="block text-xs text-ranch-marron/45">hace {tiempoAbierto(c.abierto_en, ahora)}</span>
+                      <span className="ml-2 text-xs text-ranch-marron/45">hace {tiempoAbierto(c.abierto_en, ahora)}</span>
                     </td>
                     <td className={`${celda} text-right tabular-nums text-ranch-marron/70`}>{formatearCOP(c.base)}</td>
                     <td className={`${celda} text-right tabular-nums text-ranch-marron/70`}>
                       {c.numVentas}
-                      {c.anuladas > 0 && <span className="block text-xs text-red-600">{c.anuladas} anulada{c.anuladas > 1 ? "s" : ""}</span>}
+                      {c.anuladas > 0 && <span className="ml-2 text-xs text-red-600">{c.anuladas} anulada{c.anuladas > 1 ? "s" : ""}</span>}
                     </td>
                     <td className={`${celda} text-right tabular-nums text-ranch-marron/70`}>{c.asistentes}</td>
                     <td className={`${celda} text-right font-bold tabular-nums text-ranch-marron`}>{formatearCOP(c.totalVentas)}</td>
@@ -169,7 +169,7 @@ export default async function EstadoCajasPage() {
             Cerradas hoy ({e.cerradas.length})
           </h2>
           <div className="overflow-x-auto">
-            <table className="w-full whitespace-nowrap text-left text-sm">
+            <table className="w-full whitespace-nowrap text-left text-xs uppercase leading-tight">
               <thead className="border-b border-ranch-marron/15 bg-ranch-crema/50">
                 <tr>
                   <th className={th}>Caja</th>
@@ -189,7 +189,7 @@ export default async function EstadoCajasPage() {
                     <tr key={c.turnoId} className="border-b border-ranch-marron/10 last:border-0">
                       <td className={celda}>
                         <span className="font-bold uppercase text-ranch-marron">{c.caja}</span>
-                        <span className="block text-xs uppercase text-ranch-marron/50">{c.cajero}</span>
+                        <span className="ml-2 text-xs uppercase text-ranch-marron/50">{c.cajero}</span>
                       </td>
                       <td className={`${celda} text-ranch-marron/70`}>
                         {soloHora(c.abierto_en)} → {c.cerrado_en ? soloHora(c.cerrado_en) : "—"}

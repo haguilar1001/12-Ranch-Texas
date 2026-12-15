@@ -135,12 +135,12 @@ export default function CajaAbierta({
           <div>Ventas: <strong>{resumen.numVentas}</strong> ({resumen.asistentes} asistentes)</div>
           <div className="text-right">Total: <strong>{formatearCOP(resumen.totalVentas)}</strong></div>
         </div>
-        <table className="mt-2 w-full text-sm">
+        <table className="mt-2 w-full text-xs uppercase leading-tight whitespace-nowrap">
           <tbody>
             {resumen.ventasPorMedio.map((m) => (
               <tr key={m.medio} className="border-t border-ranch-marron/10">
-                <td className="py-1">{m.medio}{m.es_efectivo ? " 💵" : ""}</td>
-                <td className="py-1 text-right">{formatearCOP(m.total)}</td>
+                <td className="py-0.5">{m.medio}{m.es_efectivo ? " 💵" : ""}</td>
+                <td className="py-0.5 text-right">{formatearCOP(m.total)}</td>
               </tr>
             ))}
           </tbody>

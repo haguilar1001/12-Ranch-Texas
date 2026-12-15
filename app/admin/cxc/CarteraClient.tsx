@@ -72,11 +72,11 @@ export default function CarteraClient({ hoy, edadInicial, resumen, clientes, cue
       {edadSel && (
         <section className="mb-4 overflow-x-auto rounded-2xl border-2 border-ranch-marron/15 bg-white p-3">
           <h2 className="mb-2 font-bold text-ranch-marron">{EDADES.find((e) => e.id === edadSel)?.label}</h2>
-          <table className="w-full text-sm"><tbody>
+          <table className="w-full text-xs uppercase leading-tight whitespace-nowrap"><tbody>
             {porEdad.map((c) => (
               <tr key={c.id} className="border-t border-ranch-marron/10">
-                <td className="py-1"><Link href={`?cliente=${c.clienteId}`} className="font-semibold underline">{c.cliente}</Link><span className="block text-xs text-ranch-marron/60">N.° {c.numero} · {c.concepto}</span></td>
-                <td className="text-xs">vence {fechaAMD(c.vence)}{c.diasVencida > 0 && <span className="block text-red-700">hace {c.diasVencida} días</span>}</td>
+                <td className="py-0.5"><Link href={`?cliente=${c.clienteId}`} className="font-semibold underline">{c.cliente}</Link><span className="ml-2 text-xs text-ranch-marron/60">N.° {c.numero} · {c.concepto}</span></td>
+                <td className="text-xs">vence {fechaAMD(c.vence)}{c.diasVencida > 0 && <span className="ml-2 text-red-700">hace {c.diasVencida} días</span>}</td>
                 <td className="text-right font-bold">{formatearCOP(c.saldo)}</td>
               </tr>
             ))}
@@ -91,14 +91,14 @@ export default function CarteraClient({ hoy, edadInicial, resumen, clientes, cue
             <button onClick={() => { setPanel("nuevo"); setFc({ nombre: "", nit: "", tipo: "empresa", plazo: "30", contacto: "", telefono: "", email: "", observaciones: "", activo: true }); }} className="rounded-lg bg-ranch-marron px-3 py-1 text-sm font-semibold text-ranch-crema">+ Cliente</button>
           </div>
           {panel === "nuevo" && formCliente(null)}
-          <table className="w-full text-sm"><tbody>
+          <table className="w-full text-xs uppercase leading-tight whitespace-nowrap"><tbody>
             {lista.map((c) => (
               <tr key={c.id} className={`border-t border-ranch-marron/10 ${detalle?.cliente.id === c.id ? "bg-ranch-dorado/15" : ""}`}>
-                <td className="py-1.5"><Link href={`?cliente=${c.id}`} className="font-semibold hover:underline">{c.nombre}</Link><span className="block text-xs text-ranch-marron/50">{c.nit ?? "sin NIT"} · {c.cuentas} cuenta(s){c.aFavor > 0 && <span className="text-ranch-verde"> · a favor {formatearCOP(c.aFavor)}</span>}</span></td>
-                <td className="text-right"><b>{formatearCOP(c.saldo)}</b>{c.vencido > 0 && <span className="block text-xs text-red-700">vencido {formatearCOP(c.vencido)}</span>}</td>
+                <td className="py-0.5"><Link href={`?cliente=${c.id}`} className="font-semibold hover:underline">{c.nombre}</Link><span className="ml-2 text-xs text-ranch-marron/50">{c.nit ?? "sin NIT"} · {c.cuentas} cuenta(s){c.aFavor > 0 && <span className="text-ranch-verde"> · a favor {formatearCOP(c.aFavor)}</span>}</span></td>
+                <td className="text-right"><b>{formatearCOP(c.saldo)}</b>{c.vencido > 0 && <span className="ml-2 text-xs text-red-700">vencido {formatearCOP(c.vencido)}</span>}</td>
               </tr>
             ))}
-            {!lista.length && <tr><td className="py-3 text-ranch-marron/40">Nadie debe nada. Busca un cliente o créalo para registrarle una cuenta o un anticipo.</td></tr>}
+            {!lista.length && <tr><td className="py-0.5 text-ranch-marron/40 normal-case">Nadie debe nada. Busca un cliente o créalo para registrarle una cuenta o un anticipo.</td></tr>}
           </tbody></table>
         </section>
 
@@ -146,27 +146,27 @@ export default function CarteraClient({ hoy, edadInicial, resumen, clientes, cue
                 {panel === "cliente" && formCliente(detalle.cliente.id)}
 
                 <h3 className="mb-1 mt-2 text-sm font-bold uppercase text-ranch-marron/60">Cuentas</h3>
-                <table className="mb-4 w-full text-sm"><tbody>
+                <table className="mb-4 w-full text-xs uppercase leading-tight whitespace-nowrap"><tbody>
                   {detalle.cuentas.map((c) => (
                     <tr key={c.id} className={`border-t border-ranch-marron/10 ${c.estado !== "pendiente" ? "text-ranch-marron/50" : ""}`}>
-                      <td className="py-1">N.° {c.numero} · {c.concepto}<span className="block text-xs">{ORIGEN[c.origen]} · {fechaAMD(c.fecha)} · vence {fechaAMD(c.vence)}{c.estado === "pendiente" && c.diasVencida > 0 && <b className="text-red-700"> · vencida {c.diasVencida} días</b>}</span></td>
-                      <td className="text-right text-xs">{formatearCOP(c.valor)}{c.abonado > 0 && <span className="block text-ranch-verde">abonado {formatearCOP(c.abonado)}</span>}</td>
+                      <td className="py-0.5">N.° {c.numero} · {c.concepto}<span className="ml-2 text-xs">{ORIGEN[c.origen]} · {fechaAMD(c.fecha)} · vence {fechaAMD(c.vence)}{c.estado === "pendiente" && c.diasVencida > 0 && <b className="text-red-700"> · vencida {c.diasVencida} días</b>}</span></td>
+                      <td className="text-right text-xs">{formatearCOP(c.valor)}{c.abonado > 0 && <span className="ml-2 text-ranch-verde">abonado {formatearCOP(c.abonado)}</span>}</td>
                       <td className="text-right font-bold">{c.estado === "pagada" ? <span className="text-ranch-verde">Pagada</span> : formatearCOP(c.saldo)}</td>
                       <td className="w-36 text-right">{c.estado === "pendiente" && c.origen !== "taquilla" && anularBoton(c.id, "cuenta")}</td>
                     </tr>
                   ))}
-                  {!detalle.cuentas.length && <tr><td className="py-2 text-ranch-marron/40">Sin cuentas.</td></tr>}
+                  {!detalle.cuentas.length && <tr><td className="py-0.5 text-ranch-marron/40 normal-case">Sin cuentas.</td></tr>}
                 </tbody></table>
                 <h3 className="mb-1 text-sm font-bold uppercase text-ranch-marron/60">Pagos y anticipos</h3>
-                <table className="w-full text-sm"><tbody>
+                <table className="w-full text-xs uppercase leading-tight whitespace-nowrap"><tbody>
                   {detalle.abonos.map((a) => (
                     <tr key={a.id} className={`border-t border-ranch-marron/10 ${a.anulado ? "text-ranch-marron/40 line-through" : ""}`}>
-                      <td className="py-1">{a.fecha}<span className="block text-xs">{a.cuenta ?? "sin cuenta"}{a.referencia ? ` · ${a.referencia}` : ""}{a.anulado && ` · ${a.motivo}`}</span></td>
-                      <td className="text-right">{formatearCOP(a.valor)}{!a.anulado && a.valor > a.aplicado && <span className="block text-xs text-ranch-verde">a favor {formatearCOP(a.valor - a.aplicado)}</span>}</td>
+                      <td className="py-0.5">{a.fecha}<span className="ml-2 text-xs">{a.cuenta ?? "sin cuenta"}{a.referencia ? ` · ${a.referencia}` : ""}{a.anulado && ` · ${a.motivo}`}</span></td>
+                      <td className="text-right">{formatearCOP(a.valor)}{!a.anulado && a.valor > a.aplicado && <span className="ml-2 text-xs text-ranch-verde">a favor {formatearCOP(a.valor - a.aplicado)}</span>}</td>
                       <td className="w-36 text-right">{!a.anulado && anularBoton(a.id, "abono")}</td>
                     </tr>
                   ))}
-                  {!detalle.abonos.length && <tr><td className="py-2 text-ranch-marron/40">Sin pagos.</td></tr>}
+                  {!detalle.abonos.length && <tr><td className="py-0.5 text-ranch-marron/40 normal-case">Sin pagos.</td></tr>}
                 </tbody></table>
               </>
             );

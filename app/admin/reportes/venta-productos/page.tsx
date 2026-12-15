@@ -44,7 +44,7 @@ export default async function VentaProductosPage({ searchParams }: { searchParam
 
       <section className="rounded-xl border-2 border-ranch-marron/20 bg-white p-4">
         <div className="overflow-x-auto">
-          <table className="w-full text-xs">
+          <table className="w-full text-xs uppercase leading-tight whitespace-nowrap">
             <thead>
               <tr className="text-left text-ranch-marron/60">
                 <th className="py-1 pr-2">Producto</th>
@@ -58,7 +58,7 @@ export default async function VentaProductosPage({ searchParams }: { searchParam
                 const v = variacionPct(f.totalComparable, f.totalAnterior);
                 return (
                   <tr key={f.producto} className="border-t border-ranch-marron/10">
-                    <td className="whitespace-nowrap py-1 pr-2 font-medium">{f.producto}</td>
+                    <td className="whitespace-nowrap py-0.5 pr-2 font-medium">{f.producto}</td>
                     {meses.map((i) => (
                       <td key={i} className="whitespace-nowrap px-1 text-right tabular-nums" title={f.taquilla[i] ? "Sale de la taquilla en vivo" : undefined}>
                         {f.meses[i] ? formatearCOP(f.meses[i]) : "—"}{f.taquilla[i] && <sup className="ml-0.5 font-bold text-ranch-verde">T</sup>}
@@ -75,7 +75,7 @@ export default async function VentaProductosPage({ searchParams }: { searchParam
             </tbody>
             <tfoot>
               <tr className="border-t-2 border-ranch-marron/30 font-bold">
-                <td className="py-1 pr-2">Total</td>
+                <td className="py-0.5 pr-2">Total</td>
                 {totMes.map((t, i) => <td key={i} className="whitespace-nowrap px-1 text-right tabular-nums">{formatearCOP(t)}</td>)}
                 <td className="whitespace-nowrap px-1 text-right tabular-nums">{formatearCOP(total)}</td>
                 <td className="px-1 text-right">100,00%</td>

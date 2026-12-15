@@ -76,22 +76,22 @@ export default async function PersonalPage() {
 
       <h2 className="mb-2 font-bold text-ranch-marron">Costo por área</h2>
       <div className="mb-6 overflow-x-auto rounded-2xl border-2 border-ranch-marron/15 bg-white">
-        <table className="w-full text-left text-sm">
+        <table className="w-full text-left text-xs uppercase leading-tight whitespace-nowrap">
           <thead className="bg-ranch-crema/60 text-xs uppercase text-ranch-marron/60">
             <tr>
-              <th className="px-3 py-2">Área</th>
-              <th className="px-3 py-2 text-right">Personas</th>
-              <th className="px-3 py-2 text-right">Costo real / mes</th>
-              <th className="px-3 py-2 text-right">Participación</th>
+              <th className="px-3 py-1">Área</th>
+              <th className="px-3 py-1 text-right">Personas</th>
+              <th className="px-3 py-1 text-right">Costo real / mes</th>
+              <th className="px-3 py-1 text-right">Participación</th>
             </tr>
           </thead>
           <tbody>
             {areasOrdenadas.map(([nombre, d]) => (
               <tr key={nombre} className="border-t border-ranch-marron/10">
-                <td className="px-3 py-2 font-semibold text-ranch-marron">{nombre}</td>
-                <td className="px-3 py-2 text-right text-ranch-marron/70">{d.personas}</td>
-                <td className="px-3 py-2 text-right font-bold text-ranch-marron">{formatearCOP(d.costo)}</td>
-                <td className="px-3 py-2 text-right text-ranch-marron/55">
+                <td className="px-3 py-0.5 font-semibold text-ranch-marron">{nombre}</td>
+                <td className="px-3 py-0.5 text-right text-ranch-marron/70">{d.personas}</td>
+                <td className="px-3 py-0.5 text-right font-bold text-ranch-marron">{formatearCOP(d.costo)}</td>
+                <td className="px-3 py-0.5 text-right text-ranch-marron/55">
                   {costo.total > 0 ? formatearNumero((d.costo / costo.total) * 100, { max: 1, min: 1 }) : "0,0"}%
                 </td>
               </tr>
@@ -101,37 +101,37 @@ export default async function PersonalPage() {
       </div>
 
       <div className="overflow-x-auto rounded-2xl border-2 border-ranch-marron/15 bg-white">
-        <table className="w-full text-left text-sm">
+        <table className="w-full text-left text-xs uppercase leading-tight whitespace-nowrap">
           <thead className="bg-ranch-crema/60 text-xs uppercase text-ranch-marron/60">
             <tr>
-              <th className="px-3 py-2">Nombre</th>
-              <th className="px-3 py-2">Documento</th>
-              <th className="px-3 py-2">Cargo</th>
-              <th className="px-3 py-2">Área</th>
-              <th className="px-3 py-2">Unidad</th>
-              <th className="px-3 py-2 text-right">Costo real</th>
-              <th className="px-3 py-2">Estado</th>
+              <th className="px-3 py-1">Nombre</th>
+              <th className="px-3 py-1">Documento</th>
+              <th className="px-3 py-1">Cargo</th>
+              <th className="px-3 py-1">Área</th>
+              <th className="px-3 py-1">Unidad</th>
+              <th className="px-3 py-1 text-right">Costo real</th>
+              <th className="px-3 py-1">Estado</th>
             </tr>
           </thead>
           <tbody>
             {empleados.map((e) => (
               <tr key={e.id} className="border-t border-ranch-marron/10">
-                <td className="px-3 py-2 font-semibold text-ranch-marron">{e.nombre}</td>
-                <td className="px-3 py-2 text-ranch-marron/70">{e.tipo_documento} {e.documento}</td>
-                <td className="px-3 py-2 text-ranch-marron/70">{e.cargo?.nombre ?? "—"}</td>
-                <td className="px-3 py-2 text-ranch-marron/70">{e.area?.nombre ?? "—"}</td>
-                <td className="px-3 py-2 text-ranch-marron/70">{e.unidad_negocio ?? "—"}</td>
-                <td className="px-3 py-2 text-right text-ranch-marron/70">
+                <td className="px-3 py-0.5 font-semibold text-ranch-marron">{e.nombre}</td>
+                <td className="px-3 py-0.5 text-ranch-marron/70">{e.tipo_documento} {e.documento}</td>
+                <td className="px-3 py-0.5 text-ranch-marron/70">{e.cargo?.nombre ?? "—"}</td>
+                <td className="px-3 py-0.5 text-ranch-marron/70">{e.area?.nombre ?? "—"}</td>
+                <td className="px-3 py-0.5 text-ranch-marron/70">{e.unidad_negocio ?? "—"}</td>
+                <td className="px-3 py-0.5 text-right text-ranch-marron/70">
                   {e.salario_base ? formatearCOP(costoEmpresa(e.salario_base)) : "—"}
                 </td>
-                <td className="px-3 py-2">
+                <td className="px-3 py-0.5">
                   <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${ESTADO_COLOR[e.estado] ?? ""}`}>{e.estado}</span>
                 </td>
               </tr>
             ))}
             {empleados.length === 0 && (
               <tr>
-                <td colSpan={7} className="px-3 py-6 text-center text-ranch-marron/50">
+                <td colSpan={7} className="px-3 py-6 text-center text-ranch-marron/50 normal-case">
                   Aún no hay empleados. Corre <code>npm run import:personal</code> para cargar la nómina.
                 </td>
               </tr>

@@ -104,12 +104,12 @@ export default function CuentasClient({ hoy, cuentas, medios }: { hoy: string; c
         )}
         {msg && <p className={`mb-3 rounded px-3 py-2 text-sm ${msg.ok ? "bg-green-50 text-green-700" : "bg-red-50 text-red-700"}`}>{msg.t}</p>}
 
-        <table className="w-full text-sm">
+        <table className="w-full text-xs uppercase leading-tight whitespace-nowrap">
           <thead><tr className="text-left text-xs uppercase text-ranch-marron/50"><th className="py-1">Cuenta</th><th>Tipo</th><th className="text-right">Saldo inicial</th><th>Desde</th><th></th></tr></thead>
           <tbody>
             {cuentas.map((c) => (
               <tr key={c.id} className={`border-t border-ranch-marron/10 ${c.activo ? "" : "text-ranch-marron/40"}`}>
-                <td className="py-1.5">{c.nombre}{c.entidad ? <span className="text-xs text-ranch-marron/50"> · {c.entidad}{c.numero ? ` ${c.numero}` : ""}</span> : null}</td>
+                <td className="py-0.5">{c.nombre}{c.entidad ? <span className="text-xs text-ranch-marron/50"> · {c.entidad}{c.numero ? ` ${c.numero}` : ""}</span> : null}</td>
                 <td>{TIPOS_CUENTA.find((t) => t.id === c.tipo)?.label}</td>
                 <td className="text-right">{formatearCOP(c.saldoInicial)}</td>
                 <td>{fechaAMD(c.fechaInicial)}</td>
@@ -119,7 +119,7 @@ export default function CuentasClient({ hoy, cuentas, medios }: { hoy: string; c
                 </td>
               </tr>
             ))}
-            {!cuentas.length && <tr><td colSpan={5} className="py-2 text-ranch-marron/40">Sin cuentas.</td></tr>}
+            {!cuentas.length && <tr><td colSpan={5} className="py-2 text-ranch-marron/40 normal-case">Sin cuentas.</td></tr>}
           </tbody>
         </table>
       </div>
@@ -130,7 +130,7 @@ export default function CuentasClient({ hoy, cuentas, medios }: { hoy: string; c
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {medios.map((m) => (
             <label key={m.id} className="flex items-center justify-between gap-2 rounded-lg border border-ranch-marron/10 px-3 py-2 text-sm">
-              <span>{m.nombre}{m.sinRecaudo && <span className="block text-xs text-ranch-marron/50">Ya pagado antes (no entra plata ese día)</span>}</span>
+              <span>{m.nombre}{m.sinRecaudo && <span className="ml-2 text-xs text-ranch-marron/50">Ya pagado antes (no entra plata ese día)</span>}</span>
               {m.efectivo ? <span className="text-xs text-ranch-marron/50">Por recaudos</span> : (
                 <select value={m.cuentaId ?? ""} onChange={(e) => ejecutar(asignarCuentaMedio(m.id, e.target.value || null))} className="rounded border px-2 py-1 text-sm">
                   <option value="">— No se recibe —</option>

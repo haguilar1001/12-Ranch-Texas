@@ -95,7 +95,7 @@ export default async function EstadoResultadosPage({ searchParams }: { searchPar
         <h2 className="mb-1 font-bold text-ranch-marron">Mes a mes</h2>
         <p className="mb-2 text-xs text-ranch-marron/50">Con el acumulado, el peso sobre los ingresos y el presupuesto de los meses cargados. Verde = mejor que el presupuesto (en gastos, gastar menos).</p>
         <div className="overflow-x-auto">
-          <table className="w-full text-xs">
+          <table className="w-full text-xs uppercase leading-tight whitespace-nowrap">
             <thead>
               <tr className="text-left text-ranch-marron/60">
                 <th className="py-1 pr-2">Concepto</th>
@@ -109,7 +109,7 @@ export default async function EstadoResultadosPage({ searchParams }: { searchPar
                 const sem = semaforo(fl.acumulado, fl.presupuesto, fl.sentido);
                 return (
                   <tr key={fl.clave} className={`border-t border-ranch-marron/10 ${fl.nivel === "total" ? "font-bold" : ""}`}>
-                    <td className={`whitespace-nowrap py-1 pr-2 ${fl.nivel === "grupo" ? "pl-4 text-ranch-marron/70" : ""}`}>{fl.concepto}</td>
+                    <td className={`whitespace-nowrap py-0.5 pr-2 ${fl.nivel === "grupo" ? "pl-4 text-ranch-marron/70" : ""}`}>{fl.concepto}</td>
                     {mesesVisibles.map((i) => <td key={i} className={`whitespace-nowrap px-1 text-right tabular-nums ${(fl.meses[i] ?? 0) < 0 ? "text-red-600" : ""}`}>{celda(fl, fl.meses[i])}</td>)}
                     <td className={`whitespace-nowrap px-1 text-right tabular-nums ${fl.acumulado < 0 ? "text-red-600" : ""}`}>{fl.nivel === "pct" ? pct(fl.acumulado) : formatearCOP(fl.acumulado)}</td>
                     <td className="whitespace-nowrap px-1 text-right tabular-nums text-ranch-marron/50">{fl.nivel === "pct" || !ing.acumulado ? "" : pct(fl.acumulado / ing.acumulado)}</td>
@@ -130,14 +130,14 @@ export default async function EstadoResultadosPage({ searchParams }: { searchPar
         <section className="rounded-xl border-2 border-ranch-marron/20 bg-white p-4">
           <h2 className="mb-2 font-bold text-ranch-marron">Gastos por cuenta ({periodo})</h2>
           <div className="max-h-[32rem] overflow-auto">
-            <table className="w-full text-xs">
+            <table className="w-full text-xs uppercase leading-tight whitespace-nowrap">
               <thead><tr className="text-left text-ranch-marron/60"><th className="py-1">Cuenta</th><th>Grupo</th><th className="text-right">Real</th>{er.hayPresupuesto && <><th className="text-right">Presupuesto</th><th className="text-right">Ejecución</th></>}</tr></thead>
               <tbody>
                 {er.cuentas.map((c) => {
                   const sem = semaforo(c.acumulado, c.presupuesto, -1);
                   return (
                     <tr key={c.cuenta} className="border-t border-ranch-marron/10">
-                      <td className="py-1 pr-2">{c.cuenta}</td><td className="pr-2 text-ranch-marron/50">{c.grupo}</td>
+                      <td className="py-0.5 pr-2">{c.cuenta}</td><td className="pr-2 text-ranch-marron/50">{c.grupo}</td>
                       <td className="text-right tabular-nums">{formatearCOP(c.acumulado)}</td>
                       {er.hayPresupuesto && <><td className="text-right tabular-nums text-ranch-marron/60">{c.presupuesto ? formatearCOP(c.presupuesto) : "—"}</td><td className={`text-right tabular-nums ${sem.cls}`}>{sem.txt}</td></>}
                     </tr>
@@ -153,12 +153,12 @@ export default async function EstadoResultadosPage({ searchParams }: { searchPar
         <section className="rounded-xl border-2 border-ranch-marron/20 bg-white p-4">
           <h2 className="mb-2 font-bold text-ranch-marron">Por unidad de negocio ({periodo})</h2>
           <div className="overflow-x-auto">
-          <table className="w-full text-xs">
+          <table className="w-full text-xs uppercase leading-tight whitespace-nowrap">
             <thead><tr className="text-left text-ranch-marron/60"><th className="py-1">Unidad</th><th className="text-right">Ingresos</th><th className="text-right">Costos y gastos</th><th className="text-right">Resultado</th></tr></thead>
             <tbody>
               {er.unidades.map((u) => (
                 <tr key={u.unidad} className="border-t border-ranch-marron/10">
-                  <td className="py-1">{u.unidad}</td><td className="text-right tabular-nums">{formatearCOP(u.ingresos)}</td><td className="text-right tabular-nums">{formatearCOP(u.gastos)}</td>
+                  <td className="py-0.5">{u.unidad}</td><td className="text-right tabular-nums">{formatearCOP(u.ingresos)}</td><td className="text-right tabular-nums">{formatearCOP(u.gastos)}</td>
                   <td className={`text-right tabular-nums ${u.resultado < 0 ? "text-red-600" : "text-ranch-verde"}`}>{formatearCOP(u.resultado)}</td>
                 </tr>
               ))}
