@@ -3,17 +3,20 @@ import { redirect } from "next/navigation";
 import { obtenerSesion, tieneRol, puedeOperarGranja } from "@/lib/auth/sesion";
 import { fechaBogota, formatearFechaHoraBogota } from "@/lib/tiempo";
 import { formatearCOP, formatearMiles } from "@/lib/dinero/cop";
-import { reporteAlimentos, reporteAnimales, reporteDietas, reporteEquipos, type Novedad } from "@/lib/reportes/inventario";
+import { reporteAlimentos, reporteAnimales, reporteConsumo, reporteDietas, reporteEquipos, type Novedad } from "@/lib/reportes/inventario";
+import type { Agrupacion, LineaConsumo } from "@/lib/animales/consumo-mensual";
+import { pluralizarUnidad } from "@/lib/animales/unidades";
 import BotonImprimir from "./BotonImprimir";
 import { formatearNumero } from "@/lib/dinero/numero";
 
 export const dynamic = "force-dynamic";
 
-type Clave = "animales" | "alimentos" | "dietas" | "equipos";
+type Clave = "animales" | "alimentos" | "dietas" | "consumo" | "equipos";
 const REPORTES: Array<{ clave: Clave; titulo: string; granja: boolean }> = [
   { clave: "animales", titulo: "Inventario de animales", granja: true },
   { clave: "alimentos", titulo: "Inventario de alimentos", granja: true },
   { clave: "dietas", titulo: "Dietas vigentes", granja: true },
+  { clave: "consumo", titulo: "Consumo mensual por grupo", granja: true },
   { clave: "equipos", titulo: "Inventario de equipos", granja: false },
 ];
 
@@ -30,7 +33,7 @@ const der = "text-right tabular-nums";
 export default async function ReportesInventarioPage({
   searchParams,
 }: {
-  searchParams: Promise<{ r?: string; mes?: string; dias?: string }>;
+  searchParams: Promise<{ r?: string; mes?: string; dias?: string; ag?: string }>;
 }) {
   const s = await obtenerSesion();
   if (!s) redirect("/login");
@@ -48,12 +51,14 @@ export default async function ReportesInventarioPage({
   const hasta = new Date(`${m === 12 ? anio + 1 : anio}-${String(m === 12 ? 1 : m + 1).padStart(2, "0")}-01T00:00:00-05:00`);
   const nombreMes = `${MESES[m - 1]} de ${anio}`;
   const dias = Math.min(90, Math.max(1, Number(sp.dias) || 15));
+  const agrupar: Agrupacion = sp.ag === "grupo" ? "grupo" : "categoria";
 
   let cuerpo: ReactNode;
   let horizontal = false;
   if (actual.clave === "animales") cuerpo = <Animales datos={await reporteAnimales(desde, hasta)} nombreMes={nombreMes} />;
   else if (actual.clave === "alimentos") cuerpo = <Alimentos datos={await reporteAlimentos(dias)} dias={dias} />;
   else if (actual.clave === "dietas") cuerpo = <Dietas datos={await reporteDietas()} />;
+  else if (actual.clave === "consumo") cuerpo = <Consumo datos={await reporteConsumo(agrupar)} agrupar={agrupar} />;
   else { horizontal = true; cuerpo = <Equipos datos={await reporteEquipos(desde, hasta)} nombreMes={nombreMes} />; }
 
   return (
@@ -88,10 +93,22 @@ export default async function ReportesInventarioPage({
               días
             </label>
           )}
+          {actual.clave === "consumo" && (
+            <label className="flex items-center gap-2 text-ranch-marron/70">
+              Agrupar por
+              <select name="ag" defaultValue={agrupar} className="rounded border border-ranch-marron/30 px-2 py-1">
+                <option value="categoria">Categoría (equinos, gallinas…)</option>
+                <option value="grupo">Animal o grupo</option>
+              </select>
+            </label>
+          )}
           {actual.clave !== "dietas" && (
             <button className="rounded border border-ranch-marron/30 px-3 py-1 font-semibold text-ranch-marron">Ver</button>
           )}
           <span className="ml-auto" />
+          {actual.clave === "consumo" && (
+            <a href={`/admin/reportes/inventarios/consumo-xlsx?ag=${agrupar}`} className="rounded-lg border border-ranch-marron/30 px-4 py-1.5 text-sm font-semibold text-ranch-marron hover:bg-white">⬇ Excel</a>
+          )}
           <BotonImprimir />
         </form>
         <p className="text-xs text-ranch-marron/50">
@@ -393,6 +410,98 @@ function GrupoEquipoFilas({ g }: { g: Awaited<ReturnType<typeof reporteEquipos>>
           <td className={td}>{e.garantia ? fechaBogota(e.garantia) : "—"}</td>
         </tr>
       ))}
+    </>
+  );
+}
+
+const cantCompra = (l: LineaConsumo) =>
+  l.mesCompra === null ? "—" : `${formatearNumero(l.mesCompra, { max: 2 })} ${pluralizarUnidad(l.alimento.unidad_medida, l.mesCompra)}`;
+const cantPeso = (l: LineaConsumo) => `${formatearNumero(l.mesPeso, { max: l.unidadPeso === "und" ? 0 : 2 })} ${l.unidadPeso}`;
+
+function Consumo({ datos, agrupar }: { datos: Awaited<ReturnType<typeof reporteConsumo>>; agrupar: Agrupacion }) {
+  return (
+    <>
+      <Resumen items={[
+        [agrupar === "categoria" ? "Categorías" : "Animales o grupos", formatearMiles(datos.grupos.length)],
+        ["Alimentos", formatearMiles(datos.porAlimento.length)],
+        ["Costo / día", formatearCOP(Math.round(datos.costoMes / 30))],
+        ["Costo / mes", formatearCOP(datos.costoMes)],
+      ]} />
+      <h2 className="mb-1 mt-2 text-xs font-black uppercase">Por {agrupar === "categoria" ? "categoría" : "animal o grupo"}</h2>
+      <table className="w-full border-collapse text-xs">
+        <thead>
+          <tr>
+            <th className={th}>{agrupar === "categoria" ? "Categoría" : "Animal / grupo"}</th><th className={th}>Alimento</th>
+            <th className={`${th} ${der}`}>Consumo / mes</th><th className={`${th} ${der}`}>Peso / mes</th>
+            <th className={`${th} ${der}`}>Costo / mes</th><th className={`${th} ${der}`}>% del grupo</th>
+          </tr>
+        </thead>
+        <tbody>
+          {datos.grupos.map((g) => (
+            <GrupoConsumoFilas key={`${g.categoria}|${g.nombre}`} g={g} mostrarCategoria={agrupar === "grupo"} />
+          ))}
+          <tr className="bg-ranch-crema font-black">
+            <td className={td} colSpan={4}>TOTAL</td>
+            <td className={`${td} ${der}`}>{formatearCOP(datos.costoMes)}</td>
+            <td className={td}></td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h2 className="mb-1 mt-6 text-xs font-black uppercase" style={{ breakBefore: "auto" }}>Total por alimento (lo que hay que comprar al mes)</h2>
+      <table className="w-full border-collapse text-xs" style={{ breakInside: "avoid" }}>
+        <thead>
+          <tr>
+            <th className={th}>Alimento</th><th className={`${th} ${der}`}>Consumo / mes</th><th className={`${th} ${der}`}>Peso / mes</th>
+            <th className={`${th} ${der}`}>Costo / mes</th><th className={`${th} ${der}`}>% del total</th>
+          </tr>
+        </thead>
+        <tbody>
+          {datos.porAlimento.map((l) => (
+            <tr key={l.alimentoId}>
+              <td className={`${td} font-semibold`}>{l.alimento.nombre}</td>
+              <td className={`${td} ${der}`}>{cantCompra(l)}</td>
+              <td className={`${td} ${der}`}>{cantPeso(l)}</td>
+              <td className={`${td} ${der}`}>{formatearCOP(l.costoMes)}</td>
+              <td className={`${td} ${der}`}>{datos.costoMes > 0 ? `${formatearNumero((l.costoMes / datos.costoMes) * 100, { max: 1 })} %` : "—"}</td>
+            </tr>
+          ))}
+          <tr className="bg-ranch-crema font-black">
+            <td className={td} colSpan={3}>TOTAL</td>
+            <td className={`${td} ${der}`}>{formatearCOP(datos.costoMes)}</td>
+            <td className={td}></td>
+          </tr>
+        </tbody>
+      </table>
+      <p className="mt-2 text-[10px] text-ranch-marron/60">
+        Según las dietas vigentes hoy y las cabezas actuales, mes de 30 días. No incluye la alimentación por fuera de la dieta.
+      </p>
+    </>
+  );
+}
+
+function GrupoConsumoFilas({ g, mostrarCategoria }: { g: Awaited<ReturnType<typeof reporteConsumo>>["grupos"][number]; mostrarCategoria: boolean }) {
+  return (
+    <>
+      {g.lineas.map((l, i) => (
+        <tr key={l.alimentoId}>
+          {i === 0 && (
+            <td className={`${td} font-semibold`} rowSpan={g.lineas.length + 1}>
+              {g.nombre}{mostrarCategoria && g.nombre !== g.categoria && <span className="block text-[10px] font-normal text-ranch-marron/55">{g.categoria}</span>}
+            </td>
+          )}
+          <td className={td}>{l.alimento.nombre}</td>
+          <td className={`${td} ${der}`}>{cantCompra(l)}</td>
+          <td className={`${td} ${der}`}>{cantPeso(l)}</td>
+          <td className={`${td} ${der}`}>{formatearCOP(l.costoMes)}</td>
+          <td className={`${td} ${der}`}>{g.costoMes > 0 ? `${formatearNumero((l.costoMes / g.costoMes) * 100, { max: 1 })} %` : "—"}</td>
+        </tr>
+      ))}
+      <tr className="bg-ranch-crema/50 font-bold">
+        <td className={td} colSpan={3}>Subtotal</td>
+        <td className={`${td} ${der}`}>{formatearCOP(g.costoMes)}</td>
+        <td className={td}></td>
+      </tr>
     </>
   );
 }
