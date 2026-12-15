@@ -60,6 +60,9 @@ export default async function DietasPage({ searchParams }: { searchParams: Promi
     prisma.racion.count({ where: { ...filtroVigencia(desde), tipo: "dieta", categoria_animal_id: categoria.id } }),
   ]);
 
+  // Animales con al menos una ración > 0: los demás salen marcados "SIN DIETA".
+  const conDieta = new Set(raciones.filter((r) => r.cantidad > 0 && r.animal_id).map((r) => r.animal_id!));
+
   // Columnas: los alimentos con alguna ración de dieta vigente en la categoría.
   const alimentoDe = new Map(alimentos.map((a) => [a.id, a]));
   const porAlimento = new Map<string, typeof raciones>();
@@ -118,7 +121,7 @@ export default async function DietasPage({ searchParams }: { searchParams: Promi
       desde={desde}
       categorias={categorias}
       categoriaId={categoria.id}
-      filas={animales.map((a) => ({ id: a.id, nombre: a.nombre, cabezas: a.cantidad, recinto: a.recinto?.nombre ?? null }))}
+      filas={animales.map((a) => ({ id: a.id, nombre: a.nombre, cabezas: a.cantidad, recinto: a.recinto?.nombre ?? null, sinDieta: a.cantidad > 0 && deCategoria === 0 && !conDieta.has(a.id) }))}
       columnas={columnas}
       celdas={celdas}
       alimentos={alimentos.map((a) => {

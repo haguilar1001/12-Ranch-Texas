@@ -1,3 +1,4 @@
+import { animalesSinDieta } from "@/lib/animales/sin-dieta";
 import { prisma } from "./db";
 import { indicadoresVentas } from "./reportes/ventas";
 import { comparativoAnual, ventaPorProductoMes } from "./reportes/comparativo";
@@ -150,6 +151,7 @@ export async function tableroGranja() {
     insumos: { agotados: faltan.filter((i) => Number(i.existencia) <= 0).length, bajos: faltan.filter((i) => Number(i.existencia) > 0).length, lista: faltan.slice(0, 8).map((i) => i.nombre) },
     tratamientos: tratamientos.map((t) => ({ id: t.id, animal: t.animal.nombre, diagnostico: t.diagnostico, proxima: t.proxima_revision?.toISOString().slice(0, 10) ?? null })),
     fumigacionesMes: fumigaciones,
+    sinDieta: await animalesSinDieta(),
     hoy,
   };
 }

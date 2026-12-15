@@ -13,7 +13,7 @@ import { textoCompra, textoPeso } from "@/lib/animales/unidades";
 
 export interface ColumnaVista { alimento_id: string; nombre: string; unidad: string; consumoLibre: boolean; franjas: string[] }
 export interface CeldaVista { valor: number; texto: string; raciones: number; grupal: boolean }
-interface FilaVista { id: string; nombre: string; cabezas: number; recinto: string | null }
+interface FilaVista { id: string; nombre: string; cabezas: number; recinto: string | null; sinDieta?: boolean }
 interface AlimentoOpcion {
   id: string; nombre: string; unidad_medida: string; equivalencia_g: number | null; costo_unitario: number | null;
   consumo_en_unidad_compra: boolean; unidadInicial: string;
@@ -261,6 +261,7 @@ export default function DietasClient({
                   <label className="flex items-center gap-2">
                     {puedeEditar && <input type="checkbox" aria-label={`Seleccionar ${f.nombre}`} checked={sel.has(f.id)} onChange={() => alternarSel(f.id)} />}
                     <span className="font-semibold text-ranch-marron">{f.nombre}</span>
+                    {f.sinDieta && <span className="ml-1 rounded bg-red-100 px-1 text-[10px] font-bold text-red-700" title="Este animal no tiene ninguna ración: asígnele su dieta">SIN DIETA</span>}
                     {f.cabezas > 1 && <span className="text-[10px] text-ranch-marron/50">({f.cabezas})</span>}
                   </label>
                 </td>

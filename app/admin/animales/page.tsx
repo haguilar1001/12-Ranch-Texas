@@ -1,3 +1,4 @@
+import { animalesSinDieta } from "@/lib/animales/sin-dieta";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { obtenerSesion, tieneRol, puedeOperarGranja } from "@/lib/auth/sesion";
@@ -287,6 +288,7 @@ export default async function AnimalesPage({ searchParams }: { searchParams: Pro
 
   return (
     <AnimalesClient
+      sinDieta={await animalesSinDieta()}
       tabInicial={tab}
       esAdmin={tieneRol(s.rol, "administrador")}
       esSupervisor={tieneRol(s.rol, "supervisor")}

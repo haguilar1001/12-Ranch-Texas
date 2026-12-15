@@ -201,6 +201,19 @@ export async function TableroGranja() {
         <Kpi titulo="Tratamientos en curso" valor={formatearMiles(d.tratamientos.length)} sub={`${d.fumigacionesMes} fumigación(es) este mes`} alerta={d.tratamientos.some((t) => t.proxima && t.proxima <= d.hoy)} />
       </div>
       <div className="grid gap-4 lg:grid-cols-3">
+        {d.sinDieta.length > 0 && (
+          <Tarjeta titulo={`⚠ Animales sin dieta (${d.sinDieta.length})`} enlace={{ href: `/admin/granja/dietas?categoria=${d.sinDieta[0].categoria_id}`, texto: "Cuadro de dietas" }}>
+            <ul className="divide-y divide-ranch-marron/10 text-xs uppercase leading-tight">
+              {d.sinDieta.slice(0, 12).map((x) => (
+                <li key={x.id} className="flex items-center justify-between gap-2 whitespace-nowrap py-0.5">
+                  <a href={`/admin/granja/dietas?categoria=${x.categoria_id}`} className="truncate font-semibold text-red-700 hover:underline" title={x.nombre}>{x.nombre}</a>
+                  <span className="text-[10px] text-ranch-marron/50">{x.categoria}</span>
+                </li>
+              ))}
+            </ul>
+            {d.sinDieta.length > 12 && <p className="mt-1 text-[10px] text-ranch-marron/50">y {d.sinDieta.length - 12} más…</p>}
+          </Tarjeta>
+        )}
         <Tarjeta titulo="Alimento: para cuántos días alcanza" enlace={{ href: "/admin/animales?tab=alimentos", texto: "Alimentos" }}>
           {d.autonomia.length ? (
             <ul className="divide-y divide-ranch-marron/10 text-xs uppercase leading-tight">

@@ -100,6 +100,8 @@ function subirFotosNovedad(novedadId: string, fotos: File[]) {
 export interface ResumenNovedadVista { tipo: string; etiqueta: string; movimientos: number; cantidad: number; valor: number }
 
 interface Props {
+  /** Animales con cabezas y sin ninguna ración de dieta vigente (alerta). */
+  sinDieta: Array<{ id: string; nombre: string; categoria_id: string; categoria: string }>;
   /** Pestaña pedida por la URL (?tab=). */
   tabInicial?: string;
   esAdmin: boolean;
@@ -265,6 +267,19 @@ export default function AnimalesClient(p: Props) {
         <h1 className="text-2xl font-black text-ranch-marron">Animales</h1>
         <p className="text-sm text-ranch-marron/60">Inventario, ubicación, dieta y bitácora de alimentación</p>
       </div>
+
+      {p.sinDieta.length > 0 && (
+        <div className="mb-4 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-800">
+          <b>⚠ {p.sinDieta.length} animal{p.sinDieta.length === 1 ? "" : "es"} sin dieta:</b>{" "}
+          {p.sinDieta.map((x, i) => (
+            <span key={x.id}>
+              {i > 0 && " · "}
+              <a className="font-semibold uppercase underline" href={`/admin/granja/dietas?categoria=${x.categoria_id}`} title={`${x.categoria}: asignar dieta`}>{x.nombre}</a>
+            </span>
+          ))}
+          <span className="ml-1 text-red-700/70">— asígnela en el Cuadro de dietas.</span>
+        </div>
+      )}
 
       {filtrando && (
         <p className="mb-1 text-xs font-semibold text-ranch-marron/60">
