@@ -1542,10 +1542,38 @@ function Dieta({
   const [edicion, setEdicion] = useState<{ id: string; cantidad: string; unidad: string; modo: string; frecuencia: string; horario: string; franjas: string[] } | null>(null);
   const activos = alimentos.filter((a) => a.activo);
 
+  // Filtros y orden alfabético (destino y luego alimento).
+  const [fBuscar, setFBuscar] = useState("");
+  const [fCategoria, setFCategoria] = useState("");
+  const [fAlimento, setFAlimento] = useState("");
+  const [fEstado, setFEstado] = useState<"activas" | "inactivas" | "todas">("activas");
+  const [fTipo, setFTipo] = useState("");
+  const categoriaDe = useMemo(() => new Map(animales.map((a) => [a.id, a.categoria_id])), [animales]);
+  const sinTilde = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const visibles = useMemo(() => {
+    const palabras = sinTilde(fBuscar).split(/\s+/).filter(Boolean);
+    return raciones
+      .filter((r) => (fEstado === "todas" ? true : fEstado === "activas" ? r.activo : !r.activo))
+      .filter((r) => !fCategoria || (r.esGrupo ? categoriaDe.get(r.destino_id) : r.destino_id) === fCategoria)
+      .filter((r) => !fAlimento || r.alimento_id === fAlimento)
+      .filter((r) => !fTipo || r.tipo === fTipo)
+      .filter((r) => {
+        if (!palabras.length) return true;
+        const t = sinTilde(`${r.destino} ${r.alimento} ${r.observaciones ?? ""} ${r.turnosTexto ?? ""}`);
+        return palabras.every((w) => t.includes(w));
+      })
+      .sort((a, b) => a.destino.localeCompare(b.destino, "es") || a.alimento.localeCompare(b.alimento, "es"));
+  }, [raciones, fBuscar, fCategoria, fAlimento, fEstado, fTipo, categoriaDe]);
+  const filtrandoDieta = !!(fBuscar || fCategoria || fAlimento || fTipo || fEstado !== "activas");
+  const alimentosConRacion = useMemo(() => {
+    const ids = new Set(raciones.map((r) => r.alimento_id));
+    return alimentos.filter((a) => ids.has(a.id)).sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+  }, [raciones, alimentos]);
+
   return (
     <>
       <div className="mb-3 flex items-center justify-between">
-        <h2 className="font-bold text-ranch-marron">Dieta ({raciones.filter((r) => r.activo).length} raciones activas)</h2>
+        <h2 className="font-bold text-ranch-marron">Dieta ({filtrandoDieta ? `${visibles.length} de ${raciones.filter((r) => r.activo).length}` : raciones.filter((r) => r.activo).length} raciones activas)</h2>
         <div className="flex gap-2">
           <a href="/admin/granja/dietas" className={botonSec}>Cuadro de dietas</a>
           {esSupervisor && <button onClick={() => setAbierto(!abierto)} className={botonSec}>{abierto ? "Cerrar" : "+ Nueva ración"}</button>}
@@ -1598,6 +1626,31 @@ function Dieta({
         </section>
       )}
 
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <input className={`${input} w-56`} placeholder="Buscar animal, grupo o alimento…" value={fBuscar} onChange={(e) => setFBuscar(e.target.value)} />
+        <select className={input} value={fCategoria} onChange={(e) => setFCategoria(e.target.value)}>
+          <option value="">Todas las categorías</option>
+          {categorias.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+        </select>
+        <select className={input} value={fAlimento} onChange={(e) => setFAlimento(e.target.value)}>
+          <option value="">Todos los alimentos</option>
+          {alimentosConRacion.map((a) => <option key={a.id} value={a.id}>{a.nombre}</option>)}
+        </select>
+        <select className={input} value={fTipo} onChange={(e) => setFTipo(e.target.value)}>
+          <option value="">Dieta y extras</option>
+          <option value="dieta">Solo dieta</option>
+          <option value="suplemento">Solo extras (fuera de dieta)</option>
+        </select>
+        <select className={input} value={fEstado} onChange={(e) => setFEstado(e.target.value as "activas" | "inactivas" | "todas")}>
+          <option value="activas">Activas</option>
+          <option value="inactivas">Inactivas</option>
+          <option value="todas">Todas</option>
+        </select>
+        {filtrandoDieta && (
+          <button className={botonSec} onClick={() => { setFBuscar(""); setFCategoria(""); setFAlimento(""); setFTipo(""); setFEstado("activas"); }}>Limpiar</button>
+        )}
+      </div>
+
       <div className={`overflow-x-auto ${card}`}>
         <table className="w-full text-left text-xs uppercase leading-tight whitespace-nowrap">
           <thead className="bg-ranch-crema/60">
@@ -1612,7 +1665,7 @@ function Dieta({
             </tr>
           </thead>
           <tbody>
-            {raciones.map((r) => {
+            {visibles.map((r) => {
               const editando = edicion?.id === r.id;
               return (
                 <tr key={r.id} className={`border-t border-ranch-marron/10 ${r.activo ? "" : "opacity-50"}`}>
@@ -1680,8 +1733,8 @@ function Dieta({
                 </tr>
               );
             })}
-            {raciones.length === 0 && (
-              <tr><td colSpan={7} className="px-3 py-6 text-center text-ranch-marron/50 normal-case">No hay raciones definidas.</td></tr>
+            {visibles.length === 0 && (
+              <tr><td colSpan={7} className="px-3 py-6 text-center text-ranch-marron/50 normal-case">{raciones.length === 0 ? "No hay raciones definidas." : "Ninguna ración coincide con el filtro."}</td></tr>
             )}
           </tbody>
         </table>

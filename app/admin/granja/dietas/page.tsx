@@ -62,6 +62,14 @@ export default async function DietasPage({ searchParams }: { searchParams: Promi
 
   // Animales con al menos una ración > 0: los demás salen marcados "SIN DIETA".
   const conDieta = new Set(raciones.filter((r) => r.cantidad > 0 && r.animal_id).map((r) => r.animal_id!));
+  // Dieta ya programada para después de la fecha que se ve: no es "sin dieta", es "dieta desde …".
+  const futuras = await prisma.racion.findMany({
+    where: { activo: true, tipo: "dieta", cantidad: { gt: 0 }, animal_id: { in: animales.map((a) => a.id) }, vigente_desde: { gt: new Date(`${desde}T23:59:59.999-05:00`) } },
+    select: { animal_id: true, vigente_desde: true },
+    orderBy: { vigente_desde: "asc" },
+  });
+  const dietaDesde = new Map<string, string>();
+  for (const r of futuras) if (r.animal_id && r.vigente_desde && !dietaDesde.has(r.animal_id)) dietaDesde.set(r.animal_id, fechaBogota(r.vigente_desde));
 
   // Columnas: los alimentos con alguna ración de dieta vigente en la categoría.
   const alimentoDe = new Map(alimentos.map((a) => [a.id, a]));
@@ -121,7 +129,7 @@ export default async function DietasPage({ searchParams }: { searchParams: Promi
       desde={desde}
       categorias={categorias}
       categoriaId={categoria.id}
-      filas={animales.map((a) => ({ id: a.id, nombre: a.nombre, cabezas: a.cantidad, recinto: a.recinto?.nombre ?? null, sinDieta: a.cantidad > 0 && deCategoria === 0 && !conDieta.has(a.id) }))}
+      filas={animales.map((a) => ({ id: a.id, nombre: a.nombre, cabezas: a.cantidad, recinto: a.recinto?.nombre ?? null, sinDieta: a.cantidad > 0 && deCategoria === 0 && !conDieta.has(a.id) && !dietaDesde.has(a.id), dietaDesde: conDieta.has(a.id) ? null : dietaDesde.get(a.id) ?? null }))}
       columnas={columnas}
       celdas={celdas}
       alimentos={alimentos.map((a) => {

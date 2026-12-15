@@ -1,10 +1,10 @@
 // Animales que no tienen dieta: se crean y, si nadie les pone ración, se olvidan.
 // Cuenta como dieta una ración vigente de tipo dieta con cantidad > 0, del animal o de toda
 // su categoría. No se alertan los grupos en 0 cabezas, los fallecidos/trasladados ni los que
-// están en recintos externos (no comen de la bodega).
+// están en recintos externos (no comen de la bodega). Una dieta ya programada para los
+// próximos días (vigente desde mañana o después) también cuenta: no es un olvido.
 
 import { prisma } from "@/lib/db";
-import { filtroVigencia } from "@/lib/animales/vigencia";
 import { esRecintoExterno } from "@/lib/animales/dietas";
 import { fechaBogota } from "@/lib/tiempo";
 
@@ -35,7 +35,11 @@ export async function animalesSinDieta(): Promise<AnimalSinDieta[]> {
       where: { activo: true },
       select: { id: true, nombre: true, categoria_id: true, cantidad: true, estado: true, categoria: { select: { nombre: true } }, recinto: { select: { tipo: true } } },
     }),
-    prisma.racion.findMany({ where: { ...filtroVigencia(fechaBogota()), tipo: "dieta" }, select: { animal_id: true, categoria_animal_id: true, cantidad: true } }),
+    // Vigentes hoy o programadas para después: basta con que no hayan terminado antes de hoy.
+    prisma.racion.findMany({
+      where: { activo: true, tipo: "dieta", OR: [{ vigente_hasta: null }, { vigente_hasta: { gte: new Date(`${fechaBogota()}T00:00:00-05:00`) } }] },
+      select: { animal_id: true, categoria_animal_id: true, cantidad: true },
+    }),
   ]);
   return calcularSinDieta(
     animales.map((a) => ({ id: a.id, nombre: a.nombre, categoria_id: a.categoria_id, categoria: a.categoria.nombre, cantidad: a.cantidad, estado: a.estado, recintoTipo: a.recinto?.tipo ?? null })),
