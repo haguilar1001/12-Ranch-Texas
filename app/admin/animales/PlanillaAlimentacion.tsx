@@ -291,8 +291,8 @@ export default function PlanillaAlimentacion({
                   </th>
                   {columnas.map((c) => (
                     <th key={c.alimento_id} className={`${th} sticky top-0 z-20 min-w-[4.5rem] bg-ranch-crema text-center`}>
-                      <span className="block leading-tight">{c.alimento}</span>
-                      <span className="block text-[10px] font-normal normal-case text-ranch-marron/55">
+                      <span className="leading-tight">{c.alimento}</span>
+                      <span className="ml-1 text-[10px] font-normal normal-case text-ranch-marron/55">
                         {c.sinInventario ? <span className="font-semibold text-red-600">sin inventario</span> : <>{numero(c.totalTeorico)} {nombreUnidad(c.unidad, c.totalTeorico)}</>}
                       </span>
                     </th>
@@ -348,7 +348,7 @@ export default function PlanillaAlimentacion({
                                   {x.suplemento && <span className="ml-2 text-[8px] font-bold uppercase leading-none text-amber-700">+ extra</span>}
                                   <InputNumero
                                     decimales={2}
-                                    className={`w-16 rounded border px-1 py-0.5 text-right text-sm ${x.sinInventario ? "border-red-300 bg-red-50 text-red-700" : x.faltaEnBodega ? "border-red-400 text-red-700" : distinto ? "border-amber-400 bg-amber-50" : "border-ranch-marron/30"}`}
+                                    className={`h-7 w-16 rounded border px-1 py-0 text-right text-sm ${x.sinInventario ? "border-red-300 bg-red-50 text-red-700" : x.faltaEnBodega ? "border-red-400 text-red-700" : distinto ? "border-amber-400 bg-amber-50" : "border-ranch-marron/30"}`}
                                     title={x.sinInventario ? `Sin inventario de ${x.alimento}: no se le puede dar` : x.faltaEnBodega ? "No alcanza en bodega" : undefined}
                                     aria-label={`${d.destino} ${x.alimento}`}
                                     value={v}

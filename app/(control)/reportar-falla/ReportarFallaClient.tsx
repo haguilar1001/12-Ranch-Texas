@@ -84,9 +84,9 @@ export default function ReportarFallaClient({ equipos, mias, usuario }: { equipo
                 <ul className="mt-1 max-h-72 overflow-y-auto rounded-xl border border-ranch-marron/15">
                   {resultados.map((e) => (
                     <li key={e.id}>
-                      <button type="button" onClick={() => { setEquipo(e); setBuscar(""); }} className="w-full border-b border-ranch-marron/10 px-3 py-3 text-left last:border-0 hover:bg-ranch-crema/50">
-                        <span className="font-semibold text-ranch-marron">{e.nombre}</span>
-                        <span className="block text-xs text-ranch-marron/60">{[e.codigo, e.grupo, e.ubicacion].filter(Boolean).join(" · ")}{e.estado !== "operativo" ? ` · ${e.estado.replace("_", " ")}` : ""}</span>
+                      <button type="button" onClick={() => { setEquipo(e); setBuscar(""); }} className="flex w-full items-center whitespace-nowrap border-b border-ranch-marron/10 px-3 py-1.5 text-left text-xs uppercase leading-tight last:border-0 hover:bg-ranch-crema/50">
+                        <span className="shrink-0 font-semibold text-ranch-marron">{e.nombre}</span>
+                        <span title={[e.codigo, e.grupo, e.ubicacion].filter(Boolean).join(" · ")} className="ml-2 min-w-0 flex-1 truncate text-[10px] text-ranch-marron/60">{[e.codigo, e.grupo, e.ubicacion].filter(Boolean).join(" · ")}{e.estado !== "operativo" ? ` · ${e.estado.replace("_", " ")}` : ""}</span>
                       </button>
                     </li>
                   ))}
@@ -137,34 +137,30 @@ export default function ReportarFallaClient({ equipos, mias, usuario }: { equipo
       {mias.length > 0 && (
         <section className="mt-5">
           <h2 className="mb-2 text-sm font-bold uppercase tracking-wide text-ranch-marron/50">Mis reportes</h2>
-          <ul className="space-y-2">
+          <ul className="divide-y divide-ranch-marron/10 rounded-xl border border-ranch-marron/15 bg-white text-xs uppercase leading-tight">
             {mias.map((m) => (
-              <li key={m.id} className="rounded-xl border border-ranch-marron/15 bg-white px-3 py-2 text-sm">
-                <div className="flex justify-between gap-2"><b className="text-ranch-marron">{m.equipo}</b><span className={`text-xs ${m.estado === "resuelta" ? "text-green-700" : m.estado === "descartada" ? "text-ranch-marron/40" : "text-amber-700"}`}>{ESTADO[m.estado] ?? m.estado}</span></div>
-                <p className="text-ranch-marron/70">{m.descripcion}</p>
-                {m.solucion && <p className="text-xs text-ranch-marron/60"><b>Solución sugerida:</b> {m.solucion}</p>}
-                {m.fotoIds.length > 0 && (
-                  <div className="mt-1 flex gap-1">
-                    {m.fotoIds.map((id) => (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img key={id} src={`/admin/equipos/fotos/${id}`} alt="Foto de la falla" className="h-12 w-12 rounded-md object-cover" />
-                    ))}
-                  </div>
-                )}
-                <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-xs text-ranch-marron/40">{fechaHoraAMD(m.fecha)}</p>
-                  <div className="flex gap-3">
-                    {(m.estado === "abierta" || m.estado === "en_atencion") && (
-                      <button type="button" className="text-xs font-semibold text-ranch-marron underline"
-                        onClick={() => { setEditando(editando === m.id ? null : m.id); setResumen(null); }}>
-                        {editando === m.id ? "Cerrar edición" : m.estado === "abierta" ? "Editar / agregar foto" : "Agregar foto"}
-                      </button>
-                    )}
-                    <button type="button" className="text-xs font-semibold text-green-700 underline"
-                      onClick={() => { setEditando(null); setResumen({ datos: { ...m, reportadoPor: usuario }, foto: m.fotoIds[0] ? `/admin/equipos/fotos/${m.fotoIds[0]}` : null, enLista: true }); }}>
-                      Compartir por WhatsApp
+              <li key={m.id} className="px-3 py-1">
+                <div className="flex items-center gap-2 overflow-x-auto whitespace-nowrap">
+                  <b className="shrink-0 text-ranch-marron">{m.equipo}</b>
+                  <span title={m.descripcion + (m.solucion ? ` — Solución sugerida: ${m.solucion}` : "")} className="min-w-0 flex-1 truncate text-ranch-marron/70">
+                    {m.descripcion}{m.solucion && <span className="ml-2 text-[10px] text-ranch-marron/60"><b>Solución sugerida:</b> {m.solucion}</span>}
+                  </span>
+                  {m.fotoIds.map((id) => (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img key={id} src={`/admin/equipos/fotos/${id}`} alt="Foto de la falla" className="h-8 w-8 shrink-0 rounded-md object-cover" />
+                  ))}
+                  <span className="shrink-0 text-[10px] text-ranch-marron/40">{fechaHoraAMD(m.fecha)}</span>
+                  <span className={`shrink-0 text-[10px] ${m.estado === "resuelta" ? "text-green-700" : m.estado === "descartada" ? "text-ranch-marron/40" : "text-amber-700"}`}>{ESTADO[m.estado] ?? m.estado}</span>
+                  {(m.estado === "abierta" || m.estado === "en_atencion") && (
+                    <button type="button" className="shrink-0 text-[10px] font-semibold text-ranch-marron underline"
+                      onClick={() => { setEditando(editando === m.id ? null : m.id); setResumen(null); }}>
+                      {editando === m.id ? "Cerrar edición" : m.estado === "abierta" ? "Editar / agregar foto" : "Agregar foto"}
                     </button>
-                  </div>
+                  )}
+                  <button type="button" className="shrink-0 text-[10px] font-semibold text-green-700 underline"
+                    onClick={() => { setEditando(null); setResumen({ datos: { ...m, reportadoPor: usuario }, foto: m.fotoIds[0] ? `/admin/equipos/fotos/${m.fotoIds[0]}` : null, enLista: true }); }}>
+                    Compartir por WhatsApp
+                  </button>
                 </div>
                 {editando === m.id && (
                   <EditarFalla mio={m} onListo={(datos, foto) => {

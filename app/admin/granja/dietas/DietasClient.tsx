@@ -216,17 +216,17 @@ export default function DietasClient({
                 const a = alimentoDe(c.alimento_id);
                 return (
                   <th key={c.alimento_id} className={`${th} sticky top-0 z-20 min-w-[7rem] bg-ranch-crema text-center`}>
-                    <span className="block leading-tight">{c.nombre}</span>
-                    <span className="block text-[10px] font-normal normal-case text-ranch-marron/55">
+                    <span className="leading-tight">{c.nombre}</span>
+                    <span className="ml-1 text-[10px] font-normal normal-case text-ranch-marron/55">
                       {c.unidad} por cabeza/día{c.consumoLibre && !c.nueva ? " · consumo libre" : ""}
                     </span>
                     {c.nueva && (
-                      <label className="mt-1 flex items-center justify-center gap-0.5 text-[10px] normal-case" title="Consumo libre: se anota una vez al día">
+                      <label className="mt-0.5 flex items-center justify-center gap-0.5 text-[10px] normal-case" title="Consumo libre: se anota una vez al día">
                         <input type="checkbox" checked={c.consumoLibre} onChange={(e) => cambiarColumna(c.alimento_id, { consumoLibre: e.target.checked })} />libre
                       </label>
                     )}
                     {puedeEditar ? (
-                      <span className="mt-1 flex items-center justify-center gap-1.5 normal-case" title="Turnos en que se da este alimento (vacío: los de la categoría). Aplica a toda la columna.">
+                      <span className="mt-0.5 flex flex-nowrap items-center justify-center gap-1.5 normal-case" title="Turnos en que se da este alimento (vacío: los de la categoría). Aplica a toda la columna.">
                         {([["07:00", "7"], ["12:00", "12"], ["16:00", "4"]] as const).map(([f, e]) => (
                           <label key={f} className="flex items-center gap-0.5 text-[10px]">
                             <input type="checkbox" checked={c.franjas.includes(f)} onChange={(ev) => cambiarColumna(c.alimento_id, { franjas: ev.target.checked ? [...c.franjas, f].sort() : c.franjas.filter((x) => x !== f) })} />{e}
@@ -234,13 +234,13 @@ export default function DietasClient({
                         ))}
                       </span>
                     ) : (
-                      <span className="block text-[10px] font-normal normal-case text-ranch-marron/55">{c.franjas.length ? `turnos: ${c.franjas.map((f) => ({ "07:00": "7", "12:00": "12", "16:00": "4" })[f]).join(", ")}` : "turnos de la categoría"}</span>
+                      <span className="ml-1 text-[10px] font-normal normal-case text-ranch-marron/55">{c.franjas.length ? `turnos: ${c.franjas.map((f) => ({ "07:00": "7", "12:00": "12", "16:00": "4" })[f]).join(", ")}` : "turnos de la categoría"}</span>
                     )}
                     {puedeEditar && (
-                      <span className="mt-1 flex items-center justify-center gap-1 normal-case">
+                      <span className="mt-0.5 flex flex-nowrap items-center justify-center gap-1 normal-case">
                         <InputNumero
                           decimales={3}
-                          className="w-14 rounded border border-ranch-marron/30 px-1 py-0.5 text-right text-xs"
+                          className="h-6 w-14 rounded border border-ranch-marron/30 px-1 py-0 text-right text-xs"
                           placeholder="—" aria-label={`Valor para aplicar a ${c.nombre}`}
                           value={aplicar[c.alimento_id] ?? ""} onChange={(t) => setAplicar((p) => ({ ...p, [c.alimento_id]: t }))}
                         />
@@ -275,7 +275,7 @@ export default function DietasClient({
                       {puedeEditar ? (
                         <InputNumero
                           decimales={3}
-                          className={`w-20 rounded-md border px-1.5 py-1.5 text-right text-base sm:text-sm ${leido === "error" ? "border-red-500 bg-red-50" : cambio ? "border-amber-400 bg-amber-50" : v.trim() === "" ? "border-ranch-marron/15 bg-gray-50" : "border-ranch-marron/30"}`}
+                          className={`h-7 w-20 rounded-md border px-1.5 py-0 text-right text-base sm:text-sm ${leido === "error" ? "border-red-500 bg-red-50" : cambio ? "border-amber-400 bg-amber-50" : v.trim() === "" ? "border-ranch-marron/15 bg-gray-50" : "border-ranch-marron/30"}`}
                           value={v} aria-label={`${f.nombre} ${c.nombre}`}
                           title={orig?.grupal ? "Ración grupal: aquí se muestra por cabeza" : undefined}
                           onChange={(t) => setCelda(f.id, c.alimento_id, t)}

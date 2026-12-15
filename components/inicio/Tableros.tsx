@@ -50,11 +50,11 @@ export async function TableroTaquilla() {
       <div className="grid gap-4 lg:grid-cols-3">
         <Tarjeta titulo="Cajas abiertas" enlace={{ href: "/admin/cajas", texto: "Estado de las cajas" }}>
           {d.turnos.length ? (
-            <ul className="divide-y divide-ranch-marron/10 text-sm">
+            <ul className="divide-y divide-ranch-marron/10 text-xs uppercase leading-tight">
               {d.turnos.map((t, i) => (
-                <li key={i} className="flex justify-between gap-2 py-1.5">
-                  <span><b>{t.caja}</b><span className="block text-xs text-ranch-marron/60">{t.cajero}</span></span>
-                  <span className="text-right text-xs text-ranch-marron/60">{t.ventas} ventas<span className="block">desde {new Date(t.desde).toLocaleTimeString("es-CO", { timeZone: "America/Bogota", hour: "numeric", minute: "2-digit" })}</span></span>
+                <li key={i} className="flex items-center justify-between gap-2 whitespace-nowrap py-0.5">
+                  <span className="flex min-w-0 items-center"><b>{t.caja}</b><span title={t.cajero} className="ml-2 max-w-[10rem] truncate text-[10px] text-ranch-marron/60">{t.cajero}</span></span>
+                  <span className="text-right text-[10px] text-ranch-marron/60">{t.ventas} ventas · desde {new Date(t.desde).toLocaleTimeString("es-CO", { timeZone: "America/Bogota", hour: "numeric", minute: "2-digit" })}</span>
                 </li>
               ))}
             </ul>
@@ -121,11 +121,11 @@ export async function TableroEgresos() {
         </Tarjeta>
         <Tarjeta titulo="Últimos egresos" enlace={{ href: "/admin/gastos", texto: "Registrar egresos" }}>
           {d.ultimos.length ? (
-            <ul className="divide-y divide-ranch-marron/10 text-sm">
+            <ul className="divide-y divide-ranch-marron/10 text-xs uppercase leading-tight">
               {d.ultimos.map((g) => (
-                <li key={g.id} className="flex justify-between gap-2 py-1.5">
-                  <span className="min-w-0"><span className="text-xs text-ranch-marron/60">{fechaCorta(g.fecha)}{g.origen === "caja" ? " · caja" : ""}</span> · <span className="truncate">{g.descripcion}</span>{g.proveedor && <span className="block text-xs text-ranch-marron/50">{g.proveedor}</span>}</span>
-                  <span className="whitespace-nowrap text-right tabular-nums"><b>{formatearCOP(g.total)}</b>{g.estado === "pendiente" && <span className="block text-xs text-amber-700">por pagar</span>}</span>
+                <li key={g.id} className="flex items-center justify-between gap-2 whitespace-nowrap py-0.5">
+                  <span className="flex min-w-0 items-center"><span className="shrink-0 text-[10px] text-ranch-marron/60">{fechaCorta(g.fecha)}{g.origen === "caja" ? " · caja" : ""}</span><span className="mx-1">·</span><span title={g.descripcion} className="max-w-[12rem] truncate">{g.descripcion}</span>{g.proveedor && <span title={g.proveedor} className="ml-2 max-w-[8rem] truncate text-[10px] text-ranch-marron/50">{g.proveedor}</span>}</span>
+                  <span className="shrink-0 text-right tabular-nums"><b>{formatearCOP(g.total)}</b>{g.estado === "pendiente" && <span className="ml-2 text-[10px] text-amber-700">por pagar</span>}</span>
                 </li>
               ))}
             </ul>
@@ -153,14 +153,17 @@ export async function TableroEquipos() {
       <div className="grid gap-4 lg:grid-cols-2">
         <Tarjeta titulo="Fallas abiertas" enlace={{ href: "/admin/equipos/mantenimiento", texto: "Tablero de mantenimiento" }}>
           {d.fallas.length ? (
-            <ul className="divide-y divide-ranch-marron/10 text-sm">
-              {d.fallas.map((f) => (
-                <li key={f.id} className="py-1.5">
-                  <span className={`mr-1 rounded-full px-2 py-0.5 text-xs font-bold ${COLOR[f.prioridad] ?? ""}`}>{f.prioridad.toUpperCase()}</span>
-                  <b>{f.equipo}</b>{f.detenido && <span className="ml-1 text-xs font-bold text-red-700">DETENIDO</span>}
-                  <span className="block text-xs text-ranch-marron/60">{fechaCorta(f.fecha)} · {f.descripcion}{f.estado === "en_atencion" ? " · en reparación" : ""}</span>
-                </li>
-              ))}
+            <ul className="divide-y divide-ranch-marron/10 text-xs uppercase leading-tight">
+              {d.fallas.map((f) => {
+                const detalle = `${fechaCorta(f.fecha)} · ${f.descripcion}${f.estado === "en_atencion" ? " · en reparación" : ""}`;
+                return (
+                  <li key={f.id} className="flex items-center whitespace-nowrap py-0.5">
+                    <span className={`mr-1 shrink-0 rounded-full px-2 py-0 text-[10px] font-bold ${COLOR[f.prioridad] ?? ""}`}>{f.prioridad.toUpperCase()}</span>
+                    <b className="shrink-0">{f.equipo}</b>{f.detenido && <span className="ml-1 shrink-0 text-[10px] font-bold text-red-700">DETENIDO</span>}
+                    <span title={detalle} className="ml-2 min-w-0 flex-1 truncate text-[10px] text-ranch-marron/60">{detalle}</span>
+                  </li>
+                );
+              })}
             </ul>
           ) : <Vacio t="Sin fallas pendientes." />}
         </Tarjeta>
@@ -171,9 +174,9 @@ export async function TableroEquipos() {
             { nombre: "Fuera de servicio", valor: e.fuera_servicio ?? 0, color: "bg-red-500" },
           ]} />
           {d.alertas.length ? (
-            <ul className="mt-3 divide-y divide-ranch-marron/10 text-sm">
+            <ul className="mt-3 divide-y divide-ranch-marron/10 text-xs uppercase leading-tight">
               {d.alertas.map((a, i) => (
-                <li key={i} className="py-1.5"><Link href={a.href} className="hover:underline"><b>{a.titulo}</b></Link><span className="block text-xs text-ranch-marron/60">{a.detalle}</span></li>
+                <li key={i} className="flex items-center whitespace-nowrap py-0.5"><Link href={a.href} className="shrink-0 hover:underline"><b>{a.titulo}</b></Link><span title={a.detalle} className="ml-2 min-w-0 flex-1 truncate text-[10px] text-ranch-marron/60">{a.detalle}</span></li>
               ))}
             </ul>
           ) : <p className="mt-3 text-sm text-ranch-marron/40">Todo al día.</p>}
@@ -200,10 +203,10 @@ export async function TableroGranja() {
       <div className="grid gap-4 lg:grid-cols-3">
         <Tarjeta titulo="Alimento: para cuántos días alcanza" enlace={{ href: "/admin/animales?tab=alimentos", texto: "Alimentos" }}>
           {d.autonomia.length ? (
-            <ul className="divide-y divide-ranch-marron/10 text-sm">
+            <ul className="divide-y divide-ranch-marron/10 text-xs uppercase leading-tight">
               {d.autonomia.map((x) => (
-                <li key={x.nombre} className="flex justify-between gap-2 py-1.5">
-                  <span>{x.nombre}<span className="block text-xs text-ranch-marron/50">{x.existencia}</span></span>
+                <li key={x.nombre} className="flex items-center justify-between gap-2 whitespace-nowrap py-0.5">
+                  <span className="flex min-w-0 items-center"><span title={x.nombre} className="truncate">{x.nombre}</span><span className="ml-2 shrink-0 text-[10px] normal-case text-ranch-marron/50">{x.existencia}</span></span>
                   <b className={x.dias <= 1 ? "text-red-700" : x.dias <= 3 ? "text-amber-700" : "text-ranch-verde"}>{x.dias === 0 ? "Agotado" : `${x.dias} día${x.dias === 1 ? "" : "s"}`}</b>
                 </li>
               ))}
@@ -223,10 +226,10 @@ export async function TableroGranja() {
         </Tarjeta>
         <Tarjeta titulo="Tratamientos en curso" enlace={{ href: "/admin/granja/tratamientos", texto: "Tratamientos" }}>
           {d.tratamientos.length ? (
-            <ul className="divide-y divide-ranch-marron/10 text-sm">
+            <ul className="divide-y divide-ranch-marron/10 text-xs uppercase leading-tight">
               {d.tratamientos.map((t) => (
-                <li key={t.id} className="py-1.5"><Link href={`/admin/granja/tratamientos/${t.id}`} className="font-bold hover:underline">{t.animal}</Link>
-                  <span className="block text-xs text-ranch-marron/60">{t.diagnostico}{t.proxima && <b className={t.proxima <= d.hoy ? " text-red-700" : ""}> · revisión {fechaCorta(t.proxima)}</b>}</span></li>
+                <li key={t.id} className="flex items-center whitespace-nowrap py-0.5"><Link href={`/admin/granja/tratamientos/${t.id}`} className="shrink-0 font-bold hover:underline">{t.animal}</Link>
+                  <span title={t.diagnostico} className="ml-2 min-w-0 flex-1 truncate text-[10px] text-ranch-marron/60">{t.diagnostico}{t.proxima && <b className={t.proxima <= d.hoy ? " text-red-700" : ""}> · revisión {fechaCorta(t.proxima)}</b>}</span></li>
               ))}
             </ul>
           ) : <Vacio t="Ningún animal en tratamiento." />}

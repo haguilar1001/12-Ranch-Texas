@@ -51,6 +51,7 @@ export default function KardexVista({
   const cant = (v: number, it: ItemKardex, dec: number) => (Math.abs(v) < 1e-9 ? "—" : num(it.factor ? v / it.factor : v, dec));
   const kg = (v: number, it: ItemKardex) => (it.conKg && v ? `${num(Math.abs(v) / 1000, 1)} kg` : "");
   const conSigno = (v: number, it: ItemKardex, dec: number) => (v > 0 ? `+${cant(v, it, dec)}` : cant(v, it, dec));
+  const conPeso = items.some((it) => it.conKg);
   const periodoArchivo = periodo.fecha ?? periodo.etiqueta;
   const card = "rounded-2xl border-2 border-ranch-marron/15 bg-white";
   const th = "whitespace-nowrap px-2 py-1 text-right";
@@ -113,11 +114,11 @@ export default function KardexVista({
             <tr className="border-b border-ranch-marron/15 text-left text-[11px] text-ranch-marron/50">
               <th className="whitespace-nowrap px-2 py-1">{singular}</th><th className="px-2 py-1">Unidad</th>
               <th className={th}>Existencia inicial</th><th className={th}>Entradas</th><th className={th}>Salidas</th>
-              <th className={th}>Ajuste por conteo</th><th className={th}>Existencia final</th><th className={th}>Movimientos</th>
+              <th className={th}>Ajuste por conteo</th><th className={th}>Existencia final</th>{conPeso && <th className={th}>Peso</th>}<th className={th}>Movimientos</th>
             </tr>
           </thead>
           <tbody>
-            {!items.length && <tr><td colSpan={8} className="px-2 py-6 text-center normal-case text-ranch-marron/50">Sin movimientos en el período.</td></tr>}
+            {!items.length && <tr><td colSpan={conPeso ? 9 : 8} className="px-2 py-6 text-center normal-case text-ranch-marron/50">Sin movimientos en el período.</td></tr>}
             {items.map((it) => (
               <tr key={it.id} className="border-b border-ranch-marron/10">
                 <td className="whitespace-nowrap px-2 py-0.5">
@@ -129,7 +130,8 @@ export default function KardexVista({
                 <td className={`${td} text-ranch-verde`}>{it.k.entradas ? `+${cant(it.k.entradas, it, decResumen)}` : "—"}</td>
                 <td className={`${td} text-red-700`}>{it.k.salidas ? `−${cant(it.k.salidas, it, decResumen)}` : "—"}</td>
                 <td className={`${td} ${it.k.ajuste < 0 ? "text-red-700" : "text-ranch-marron/70"}`}>{conSigno(it.k.ajuste, it, decResumen)}</td>
-                <td className={`${td} font-bold ${it.k.final < 0 ? "text-red-700" : "text-ranch-marron"}`}>{cant(it.k.final, it, decResumen)}<Kg v={it.k.final} it={it} /></td>
+                <td className={`${td} font-bold ${it.k.final < 0 ? "text-red-700" : "text-ranch-marron"}`}>{cant(it.k.final, it, decResumen)}</td>
+                {conPeso && <td className={`${td} text-ranch-marron/50 normal-case`}>{it.conKg && it.k.final ? kg(it.k.final, it) : "—"}</td>}
                 <td className={`${td} text-ranch-marron/60`}>{it.k.lineas.length}</td>
               </tr>
             ))}

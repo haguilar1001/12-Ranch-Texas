@@ -133,26 +133,30 @@ export default async function TrazabilidadPage({ searchParams }: { searchParams:
       <div className="grid gap-5 lg:grid-cols-3">
         <section className="lg:col-span-2">
           <h2 className="mb-2 font-bold text-ranch-marron">A dónde fue (salidas del período)</h2>
-          <ul className={`${card} max-h-[28rem] divide-y divide-ranch-marron/10 overflow-y-auto text-sm`}>
-            {!salidas.length && <li className="px-3 py-6 text-center text-ranch-marron/50">Sin salidas.</li>}
-            {salidas.map((m) => (
-              <li key={m.id} className="flex justify-between gap-2 px-3 py-1.5">
-                <span><span className="text-xs text-ranch-marron/60">{fechaCorta(iso(m.fecha))}</span> · <b>{ETIQUETA_MOV_PRODUCTO[m.tipo as TipoMovProducto]}</b>
-                  {[m.cliente, m.empleado?.nombre, m.motivo].filter(Boolean).length > 0 && <span className="block text-xs text-ranch-marron/60">{[m.cliente, m.empleado?.nombre, m.motivo].filter(Boolean).join(" · ")}</span>}
-                </span>
-                <span className="whitespace-nowrap text-right tabular-nums">{m.tipo === "ajuste" ? "= " : "− "}{cant(Number(m.cantidad))} {unidadVista}{m.valor ? <span className="block text-xs">{formatearCOP(m.valor)}</span> : null}</span>
-              </li>
-            ))}
+          <ul className={`${card} max-h-[28rem] divide-y divide-ranch-marron/10 overflow-y-auto text-xs uppercase leading-tight`}>
+            {!salidas.length && <li className="px-3 py-6 text-center text-ranch-marron/50 normal-case">Sin salidas.</li>}
+            {salidas.map((m) => {
+              const detalle = [m.cliente, m.empleado?.nombre, m.motivo].filter(Boolean).join(" · ");
+              return (
+                <li key={m.id} className="flex items-center justify-between gap-2 whitespace-nowrap px-3 py-0.5">
+                  <span className="flex min-w-0 items-center">
+                    <span className="text-[10px] text-ranch-marron/60">{fechaCorta(iso(m.fecha))}</span><span className="mx-1">·</span><b>{ETIQUETA_MOV_PRODUCTO[m.tipo as TipoMovProducto]}</b>
+                    {detalle && <span title={detalle} className="ml-2 max-w-[18rem] truncate text-[10px] text-ranch-marron/60">{detalle}</span>}
+                  </span>
+                  <span className="text-right tabular-nums">{m.tipo === "ajuste" ? "= " : "− "}{cant(Number(m.cantidad))} <span className="normal-case">{unidadVista}</span>{m.valor ? <span className="ml-2 text-[10px]">{formatearCOP(m.valor)}</span> : null}</span>
+                </li>
+              );
+            })}
           </ul>
         </section>
         <section>
           <h2 className="mb-2 font-bold text-ranch-marron">Donaciones por trabajador</h2>
-          <ul className={`${card} divide-y divide-ranch-marron/10 text-sm`}>
-            {!porTrabajador.size && <li className="px-3 py-6 text-center text-ranch-marron/50">Sin donaciones.</li>}
+          <ul className={`${card} divide-y divide-ranch-marron/10 text-xs uppercase leading-tight`}>
+            {!porTrabajador.size && <li className="px-3 py-6 text-center text-ranch-marron/50 normal-case">Sin donaciones.</li>}
             {[...porTrabajador].sort((a, b) => b[1] - a[1]).map(([n, c]) => (
-              <li key={n} className="flex justify-between gap-2 px-3 py-1.5">
+              <li key={n} className="flex justify-between gap-2 whitespace-nowrap px-3 py-0.5">
                 <span>{n}</span>
-                <b className="tabular-nums">{huevos ? `${formatearNumero(huevosDe(prod, c), { max: 3 })} huevos (${formatearCantidad(huevosDe(prod, c) / 20)} bolsas)` : formatearCantidad(c, prod.unidad)}</b>
+                <b className="tabular-nums normal-case">{huevos ? `${formatearNumero(huevosDe(prod, c), { max: 3 })} huevos (${formatearCantidad(huevosDe(prod, c) / 20)} bolsas)` : formatearCantidad(c, prod.unidad)}</b>
               </li>
             ))}
           </ul>

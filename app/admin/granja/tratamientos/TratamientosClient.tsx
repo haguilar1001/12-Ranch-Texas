@@ -112,24 +112,23 @@ export default function TratamientosClient(p: Props) {
         </div>
       </div>
       {!visibles.length && <p className="text-sm text-ranch-marron/50">{filtro === "en_curso" ? "No hay tratamientos en curso." : "Todavía no hay tratamientos."}</p>}
-      <ul className="space-y-2">
-        {visibles.map((t) => (
-          <li key={t.id}>
-            <a href={`/admin/granja/tratamientos/${t.id}`} className={`block ${card} p-3 text-sm hover:border-ranch-marron/40`}>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <b className="text-ranch-marron">{t.animal}{t.codigo ? ` (${t.codigo})` : ""} <span className="font-normal text-ranch-marron/60">· {t.categoria}</span></b>
-                <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${COLOR[t.estado]}`}>{ETIQUETA_ESTADO_TRATAMIENTO[t.estado]}</span>
-              </div>
-              <p className="text-ranch-marron/80">{t.diagnostico}</p>
-              <p className="text-xs text-ranch-marron/50">
-                Desde {fechaCorta(t.fecha)}{t.estado === "en_curso" ? ` · día ${diasDeTratamiento(t.fecha, p.hoy)}` : ""}
-                {t.veterinario ? ` · Vet. ${t.veterinario}` : ""} · {t.seguimientos} seguimiento(s) · {t.fotos} foto(s)
-                {t.estado === "en_curso" && t.proxima && <b className={t.proxima <= p.hoy ? " text-red-700" : ""}> · revisión {fechaCorta(t.proxima)}</b>}
-                {t.resultado && ` · ${t.resultado}`}
-              </p>
-            </a>
-          </li>
-        ))}
+      <ul className={`${card} divide-y divide-ranch-marron/10 text-xs uppercase leading-tight`}>
+        {visibles.map((t) => {
+          const detalle = `Desde ${fechaCorta(t.fecha)}${t.estado === "en_curso" ? ` · día ${diasDeTratamiento(t.fecha, p.hoy)}` : ""}${t.veterinario ? ` · Vet. ${t.veterinario}` : ""} · ${t.seguimientos} seguimiento(s) · ${t.fotos} foto(s)${t.resultado ? ` · ${t.resultado}` : ""}`;
+          return (
+            <li key={t.id}>
+              <a href={`/admin/granja/tratamientos/${t.id}`} className="flex items-center gap-2 whitespace-nowrap px-3 py-0.5 hover:bg-ranch-crema/50">
+                <b className="shrink-0 text-ranch-marron">{t.animal}{t.codigo ? ` (${t.codigo})` : ""} <span className="font-normal text-ranch-marron/60">· {t.categoria}</span></b>
+                <span title={t.diagnostico} className="max-w-[16rem] truncate text-ranch-marron/80">{t.diagnostico}</span>
+                <span title={detalle} className="min-w-0 flex-1 truncate text-[10px] text-ranch-marron/50">
+                  {detalle}
+                  {t.estado === "en_curso" && t.proxima && <b className={t.proxima <= p.hoy ? " text-red-700" : ""}> · revisión {fechaCorta(t.proxima)}</b>}
+                </span>
+                <span className={`shrink-0 rounded-full px-2 py-0 text-[10px] font-bold ${COLOR[t.estado]}`}>{ETIQUETA_ESTADO_TRATAMIENTO[t.estado]}</span>
+              </a>
+            </li>
+          );
+        })}
       </ul>
     </main>
   );
