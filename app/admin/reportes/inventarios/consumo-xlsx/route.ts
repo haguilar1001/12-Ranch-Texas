@@ -39,8 +39,23 @@ export async function GET(req: Request) {
   cantidad.push(["TOTAL", ...cols.map((l) => (l.mesCompra === null ? l.mesPeso : l.mesCompra))]);
   valor.push(["TOTAL", ...cols.map((l) => l.costoMes), d.costoMes]);
 
+  // Por categorías: alimentos en filas, categorías en columnas (siempre por categoría).
+  const dc = agrupar === "categoria" ? d : await reporteConsumo("categoria");
+  const cats = dc.grupos;
+  const cantCat: CeldaExcel[][] = [["Alimento", "Unidad", ...cats.map((g) => g.nombre), "TOTAL"]];
+  const valCat: CeldaExcel[][] = [["Alimento", ...cats.map((g) => g.nombre), "TOTAL"]];
+  for (const l of dc.porAlimento) {
+    const q = (x: { mesCompra: number | null; mesPeso: number } | undefined) => (x ? (l.mesCompra === null ? x.mesPeso : x.mesCompra) : null);
+    cantCat.push([l.alimento.nombre, l.mesCompra === null ? l.unidadPeso : l.alimento.unidad_medida, ...cats.map((g) => q(g.lineas.find((x) => x.alimentoId === l.alimentoId))), q(l)]);
+    valCat.push([l.alimento.nombre, ...cats.map((g) => g.lineas.find((x) => x.alimentoId === l.alimentoId)?.costoMes ?? null), l.costoMes]);
+  }
+  cantCat.push(["TOTAL ($)", null, ...cats.map((g) => g.costoMes), dc.costoMes]);
+  valCat.push(["TOTAL", ...cats.map((g) => g.costoMes), dc.costoMes]);
+
   return respuestaXlsx(
     [
+      { nombre: "Categorías cantidad", filas: cantCat },
+      { nombre: "Categorías valorizado", filas: valCat },
       { nombre: "Cuadro cantidad", filas: cantidad },
       { nombre: "Cuadro valorizado", filas: valor },
       { nombre: agrupar === "categoria" ? "Por categoría" : "Por animal o grupo", filas: porGrupo },
