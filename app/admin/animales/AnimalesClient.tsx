@@ -22,7 +22,6 @@ import { CATEGORIAS_INSUMO, ETIQUETA_CATEGORIA, UNIDADES_INSUMO } from "@/lib/gr
 interface InsumoCompra { id: string; nombre: string; unidad: string }
 import type { ResultadoLectura } from "@/lib/facturas/leer-bd";
 import { precioConIva } from "@/lib/facturas/factura";
-import MenuAcciones from "@/components/MenuAcciones";
 import PlanillaAlimentacion from "./PlanillaAlimentacion";
 import { fechaAMD } from "@/lib/tiempo";
 import { unidadConsumo } from "@/lib/animales/unidades";
@@ -449,6 +448,8 @@ function Inventario({ busy, correr, animales, categorias, recintos, irANovedad, 
   );
 }
 
+const botonMini = "whitespace-nowrap rounded-md border border-ranch-marron/25 px-2 py-0.5 text-xs font-semibold text-ranch-marron hover:bg-ranch-crema/60 disabled:opacity-50";
+
 function FilaAnimal({
   a, busy, correr, recintos, traslado, setTraslado, edicion, setEdicion, historial, setHistorial, irANovedad,
 }: {
@@ -467,26 +468,26 @@ function FilaAnimal({
 
   return (
     <>
-      <tr className="border-t border-ranch-marron/10 align-top">
-        <td className="px-3 py-2 font-semibold text-ranch-marron">
+      <tr className="border-t border-ranch-marron/10 align-middle">
+        <td className="whitespace-nowrap px-3 py-1.5 font-semibold text-ranch-marron">
           {editando ? (
             <input className={`${input} w-40`} value={edicion.nombre} onChange={(e) => setEdicion({ ...edicion, nombre: e.target.value })} />
           ) : (
             <>
               {a.nombre}
-              {a.especie && <span className="block text-xs font-normal text-ranch-marron/50">{a.especie}</span>}
+              {a.especie && <span className="ml-2 text-xs font-normal text-ranch-marron/50">{a.especie}</span>}
             </>
           )}
         </td>
-        <td className="px-3 py-2 text-right font-bold text-ranch-marron">
+        <td className="px-3 py-1.5 text-right font-bold text-ranch-marron">
           {a.cantidad.toLocaleString("es-CO")}
         </td>
-        <td className="px-3 py-2 text-ranch-marron/70">{a.categoria}</td>
-        <td className="px-3 py-2 text-ranch-marron/70">
+        <td className="whitespace-nowrap px-3 py-1.5 text-ranch-marron/70">{a.categoria}</td>
+        <td className="whitespace-nowrap px-3 py-1.5 text-ranch-marron/70">
           {a.recinto ? (
             <>
               {a.recinto}
-              {a.ubicacion && <span className="block text-xs text-ranch-marron/45">{a.ubicacion}</span>}
+              {a.ubicacion && <span className="ml-2 text-xs text-ranch-marron/45">{a.ubicacion}</span>}
             </>
           ) : (
             <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-700">sin ubicar</span>
@@ -499,7 +500,7 @@ function FilaAnimal({
               {["activo", "enfermo", "cuarentena", "fallecido", "trasladado"].map((x) => <option key={x} value={x}>{x}</option>)}
             </select>
           ) : (
-            <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${ESTADO_COLOR[a.estado] ?? ""}`}>{a.estado}</span>
+            <span className={`rounded-full px-2 py-0.5 text-xs font-semibold uppercase ${ESTADO_COLOR[a.estado] ?? ""}`}>{a.estado}</span>
           )}
         </td>
         <td className="px-3 py-2">
@@ -516,22 +517,20 @@ function FilaAnimal({
                 <button className={botonSec} onClick={() => setEdicion(null)}>Cancelar</button>
               </>
             ) : (
-              <MenuAcciones
-                opciones={[
-                  { label: "Novedad (parto, muerte, venta…)", onClick: () => irANovedad(a.id) },
-                  { label: "Trasladar", onClick: () => setTraslado(trasladando ? null : { id: a.id, recinto_id: "", motivo: "", cantidad: String(a.cantidad) }) },
-                  { label: "Editar", onClick: () => setEdicion({ id: a.id, nombre: a.nombre, estado: a.estado }) },
-                  { label: historial === a.id ? "Ocultar historial" : "Historial", onClick: () => setHistorial(historial === a.id ? null : a.id) },
-                  {
-                    label: "Quitar de la lista", peligro: true, disabled: busy,
-                    onClick: () => {
-                      if (confirm(`¿Quitar "${a.nombre}" de la lista? No cambia el censo: para muertes, ventas o entregas usa una Novedad.`)) {
-                        correr(() => cambiarEstadoAnimal(a.id, false), "Grupo quitado de la lista.");
-                      }
-                    },
-                  },
-                ]}
-              />
+              <div className="flex flex-nowrap gap-1">
+                <button className={botonMini} title="Parto, muerte, venta…" onClick={() => irANovedad(a.id)}>Novedad</button>
+                <button className={botonMini} onClick={() => setTraslado(trasladando ? null : { id: a.id, recinto_id: "", motivo: "", cantidad: String(a.cantidad) })}>Trasladar</button>
+                <button className={botonMini} onClick={() => setEdicion({ id: a.id, nombre: a.nombre, estado: a.estado })}>Editar</button>
+                <button className={botonMini} onClick={() => setHistorial(historial === a.id ? null : a.id)}>{historial === a.id ? "Ocultar" : "Historial"}</button>
+                <button
+                  className={`${botonMini} border-red-300 text-red-700 hover:bg-red-50`} disabled={busy} title="Quitar de la lista"
+                  onClick={() => {
+                    if (confirm(`¿Quitar "${a.nombre}" de la lista? No cambia el censo: para muertes, ventas o entregas usa una Novedad.`)) {
+                      correr(() => cambiarEstadoAnimal(a.id, false), "Grupo quitado de la lista.");
+                    }
+                  }}
+                >Quitar</button>
+              </div>
             )}
           </div>
         </td>
