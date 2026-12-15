@@ -50,13 +50,14 @@ export default function KardexVista({
   const num = (v: number, dec: number) => formatearNumero(v, { max: dec });
   const cant = (v: number, it: ItemKardex, dec: number) => (Math.abs(v) < 1e-9 ? "—" : num(it.factor ? v / it.factor : v, dec));
   const kg = (v: number, it: ItemKardex) => (it.conKg && v ? `${num(Math.abs(v) / 1000, 1)} kg` : "");
+  // Saldo con decimales fijos (41,80 y no 41,8) para que la columna quede alineada.
+  const fijo = (v: number, it: ItemKardex, dec: number) => formatearNumero(it.factor ? v / it.factor : v, { max: dec, min: dec });
   const conSigno = (v: number, it: ItemKardex, dec: number) => (v > 0 ? `+${cant(v, it, dec)}` : cant(v, it, dec));
   const conPeso = items.some((it) => it.conKg);
   const periodoArchivo = periodo.fecha ?? periodo.etiqueta;
   const card = "rounded-2xl border-2 border-ranch-marron/15 bg-white";
   const th = "whitespace-nowrap px-2 py-1 text-right";
   const td = "whitespace-nowrap px-2 py-0.5 text-right tabular-nums";
-  const Kg = ({ v, it }: { v: number; it: ItemKardex }) => (it.conKg ? <span className="ml-1 text-[10px] font-normal normal-case text-ranch-marron/45">{kg(v, it)}</span> : null);
 
   return (
     <main className="mx-auto max-w-7xl p-4 sm:p-6 print:max-w-none print:px-[6mm] print:py-0">
@@ -164,13 +165,13 @@ export default function KardexVista({
                 <thead>
                   <tr className="border-b border-ranch-marron/15 text-left text-[11px] text-ranch-marron/50">
                     <th className="whitespace-nowrap px-2 py-1">Fecha</th><th className="whitespace-nowrap px-2 py-1">{soloDia ? "Registrado" : "Hora"}</th><th className="whitespace-nowrap px-2 py-1">Concepto</th><th className="whitespace-nowrap px-2 py-1">Detalle</th>
-                    <th className="whitespace-nowrap px-2 py-1">Movimiento</th><th className={th}>Cantidad</th><th className={th}>Saldo</th><th className="whitespace-nowrap px-2 py-1">Registró</th>
+                    <th className="whitespace-nowrap px-2 py-1">Movimiento</th><th className={th}>Cantidad</th>{it.conKg && <th className={th}>Peso</th>}<th className={th}>Saldo</th><th className="whitespace-nowrap px-2 py-1">Registró</th>
                   </tr>
                 </thead>
                 <tbody>
                   <tr className="border-b border-ranch-marron/10 font-semibold">
-                    <td className="px-2 py-0.5" colSpan={6}>Existencia inicial</td>
-                    <td className={td}>{cant(it.k.inicial, it, decDetalle)}</td><td />
+                    <td className="px-2 py-0.5" colSpan={it.conKg ? 7 : 6}>Existencia inicial</td>
+                    <td className={td}>{Math.abs(it.k.inicial) < 1e-9 ? "—" : fijo(it.k.inicial, it, decDetalle)}</td><td />
                   </tr>
                   {it.k.lineas.map((l, i) => {
                     // Una sola columna de cantidad con su signo; el tipo va en "Movimiento".
@@ -183,8 +184,9 @@ export default function KardexVista({
                         <td className="whitespace-nowrap px-2 py-0.5">{movimiento(l)}</td>
                         <td className="max-w-[28rem] truncate whitespace-nowrap px-2 py-0.5" title={detalle(l) || undefined}>{detalle(l)}</td>
                         <td className={`whitespace-nowrap px-2 py-0.5 font-semibold ${color}`}>{l.tipo === "entrada" ? "Entrada" : l.tipo === "salida" ? "Salida" : "Ajuste"}</td>
-                        <td className={`${td} ${color}`}>{v ? <>{v > 0 ? "+" : "−"}{cant(Math.abs(v), it, decDetalle)}<Kg v={v} it={it} /></> : "0"}</td>
-                        <td className={`${td} font-semibold ${l.saldo < 0 ? "text-red-700" : ""}`}>{Math.abs(l.saldo) < 1e-9 ? "0" : cant(l.saldo, it, decDetalle)}</td>
+                        <td className={`${td} ${color}`}>{v ? <>{v > 0 ? "+" : "−"}{cant(Math.abs(v), it, decDetalle)}</> : "0"}</td>
+                        {it.conKg && <td className={`${td} normal-case text-ranch-marron/50`}>{v ? kg(v, it) : ""}</td>}
+                        <td className={`${td} font-semibold ${l.saldo < 0 ? "text-red-700" : ""}`}>{fijo(Math.abs(l.saldo) < 1e-9 ? 0 : l.saldo, it, decDetalle)}</td>
                         <td className="whitespace-nowrap px-2 py-0.5 text-ranch-marron/60">{l.quien ?? "—"}</td>
                       </tr>
                     );
@@ -196,12 +198,13 @@ export default function KardexVista({
                         <td className="px-2 py-0.5" colSpan={4}>{t}</td>
                         <td className="px-2 py-0.5">{m}</td>
                         <td className={`${td} ${v < 0 ? "text-red-700" : m === "Entrada" ? "text-ranch-verde" : ""}`}>{v > 0 ? "+" : "−"}{cant(Math.abs(v), it, decDetalle)}</td>
+                        {it.conKg && <td className={`${td} normal-case font-normal text-ranch-marron/50`}>{kg(v, it)}</td>}
                         <td /><td />
                       </tr>
                     ))}
                   <tr className="kardex-total border-t-2 border-ranch-marron/20 font-bold text-ranch-marron">
-                    <td className="px-2 py-0.5" colSpan={6}>Existencia final</td>
-                    <td className={td}>{cant(it.k.final, it, decDetalle)}</td><td />
+                    <td className="px-2 py-0.5" colSpan={it.conKg ? 7 : 6}>Existencia final</td>
+                    <td className={td}>{fijo(Math.abs(it.k.final) < 1e-9 ? 0 : it.k.final, it, decDetalle)}</td><td />
                   </tr>
                 </tbody>
               </table>

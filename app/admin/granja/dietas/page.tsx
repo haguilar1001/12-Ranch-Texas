@@ -129,7 +129,7 @@ export default async function DietasPage({ searchParams }: { searchParams: Promi
       desde={desde}
       categorias={categorias}
       categoriaId={categoria.id}
-      filas={animales.map((a) => ({ id: a.id, nombre: a.nombre, cabezas: a.cantidad, recinto: a.recinto?.nombre ?? null, sinDieta: a.cantidad > 0 && deCategoria === 0 && !conDieta.has(a.id) && !dietaDesde.has(a.id), dietaDesde: conDieta.has(a.id) ? null : dietaDesde.get(a.id) ?? null }))}
+      filas={animales.map((a) => ({ id: a.id, nombre: a.nombre, cabezas: a.cantidad, recinto: a.recinto?.nombre ?? null, sinDieta: a.cantidad > 0 && !a.sin_dieta_bodega && deCategoria === 0 && !conDieta.has(a.id) && !dietaDesde.has(a.id), dietaDesde: conDieta.has(a.id) ? null : dietaDesde.get(a.id) ?? null }))}
       columnas={columnas}
       celdas={celdas}
       alimentos={alimentos.map((a) => {

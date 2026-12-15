@@ -197,6 +197,7 @@ export default async function AnimalesPage({ searchParams }: { searchParams: Pro
     sexo: a.sexo,
     estado: a.estado,
     observaciones: a.observaciones,
+    sinDietaBodega: a.sin_dieta_bodega,
     raciones: raciones.filter((r) => r.activo && ((r.esGrupo && r.destino_id === a.id) || (!r.esGrupo && r.destino_id === a.categoria_id))).length,
     historial: a.traslados.map((t) => ({
       fecha: formatearFechaHoraCortaBogota(t.fecha),

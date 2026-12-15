@@ -175,6 +175,8 @@ interface EntradaAnimal {
   raza?: string | null;
   sexo?: string;
   observaciones?: string | null;
+  /** No come de la bodega: no sale en la alerta "sin dieta". */
+  sin_dieta_bodega?: boolean;
 }
 
 const SEXOS = ["macho", "hembra", "desconocido"] as const;
@@ -256,6 +258,7 @@ export async function editarAnimal(id: string, cambios: Partial<EntradaAnimal> &
   if (cambios.especie !== undefined) data.especie = texto(cambios.especie);
   if (cambios.raza !== undefined) data.raza = texto(cambios.raza);
   if (cambios.observaciones !== undefined) data.observaciones = texto(cambios.observaciones);
+  if (cambios.sin_dieta_bodega !== undefined) data.sin_dieta_bodega = !!cambios.sin_dieta_bodega;
   if (cambios.sexo !== undefined && SEXOS.includes(cambios.sexo as (typeof SEXOS)[number])) {
     data.sexo = cambios.sexo as (typeof SEXOS)[number];
   }

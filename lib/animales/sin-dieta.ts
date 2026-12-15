@@ -10,6 +10,8 @@ import { fechaBogota } from "@/lib/tiempo";
 
 export interface AnimalParaDieta {
   id: string; nombre: string; categoria_id: string; categoria: string; cantidad: number; estado: string; recintoTipo: string | null;
+  /** Marcado "no come de la bodega": nunca se alerta. */
+  sinDietaBodega?: boolean;
 }
 export interface RacionParaDieta { animal_id: string | null; categoria_animal_id: string | null; cantidad: number }
 export interface AnimalSinDieta { id: string; nombre: string; categoria_id: string; categoria: string }
@@ -23,7 +25,7 @@ export function calcularSinDieta(animales: AnimalParaDieta[], raciones: RacionPa
     else if (r.categoria_animal_id) conCategoria.add(r.categoria_animal_id);
   }
   return animales
-    .filter((a) => a.cantidad > 0 && !["fallecido", "trasladado"].includes(a.estado) && !esRecintoExterno(a.recintoTipo))
+    .filter((a) => a.cantidad > 0 && !a.sinDietaBodega && !["fallecido", "trasladado"].includes(a.estado) && !esRecintoExterno(a.recintoTipo))
     .filter((a) => !conAnimal.has(a.id) && !conCategoria.has(a.categoria_id))
     .map((a) => ({ id: a.id, nombre: a.nombre, categoria_id: a.categoria_id, categoria: a.categoria }))
     .sort((a, b) => a.categoria.localeCompare(b.categoria) || a.nombre.localeCompare(b.nombre));
@@ -33,7 +35,7 @@ export async function animalesSinDieta(): Promise<AnimalSinDieta[]> {
   const [animales, raciones] = await Promise.all([
     prisma.animal.findMany({
       where: { activo: true },
-      select: { id: true, nombre: true, categoria_id: true, cantidad: true, estado: true, categoria: { select: { nombre: true } }, recinto: { select: { tipo: true } } },
+      select: { id: true, nombre: true, categoria_id: true, cantidad: true, estado: true, sin_dieta_bodega: true, categoria: { select: { nombre: true } }, recinto: { select: { tipo: true } } },
     }),
     // Vigentes hoy o programadas para después: basta con que no hayan terminado antes de hoy.
     prisma.racion.findMany({
@@ -42,7 +44,7 @@ export async function animalesSinDieta(): Promise<AnimalSinDieta[]> {
     }),
   ]);
   return calcularSinDieta(
-    animales.map((a) => ({ id: a.id, nombre: a.nombre, categoria_id: a.categoria_id, categoria: a.categoria.nombre, cantidad: a.cantidad, estado: a.estado, recintoTipo: a.recinto?.tipo ?? null })),
+    animales.map((a) => ({ id: a.id, nombre: a.nombre, categoria_id: a.categoria_id, categoria: a.categoria.nombre, cantidad: a.cantidad, estado: a.estado, recintoTipo: a.recinto?.tipo ?? null, sinDietaBodega: a.sin_dieta_bodega })),
     raciones,
   );
 }

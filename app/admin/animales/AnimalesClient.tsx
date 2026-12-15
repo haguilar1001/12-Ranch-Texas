@@ -39,7 +39,7 @@ export interface AnimalVista {
   id: string; nombre: string; codigo: string | null; categoria_id: string; categoria: string;
   recinto_id: string | null; recinto: string | null; ubicacion: string | null; cantidad: number;
   especie: string | null; raza: string | null; sexo: string; estado: string; observaciones: string | null;
-  raciones: number; historial: Traslado[];
+  raciones: number; historial: Traslado[]; sinDietaBodega: boolean;
 }
 
 export interface RecintoVista {
@@ -349,7 +349,7 @@ function Inventario({ busy, correr, animales, categorias, recintos, irANovedad, 
   const [nuevo, setNuevo] = useState(vacio);
   const [abierto, setAbierto] = useState(false);
   const [traslado, setTraslado] = useState<{ id: string; recinto_id: string; motivo: string; cantidad: string } | null>(null);
-  const [edicion, setEdicion] = useState<{ id: string; nombre: string; estado: string } | null>(null);
+  const [edicion, setEdicion] = useState<{ id: string; nombre: string; estado: string; sinDietaBodega: boolean } | null>(null);
   const [historial, setHistorial] = useState<string | null>(null);
   const { buscar, categoria, recinto, verCero } = filtro;
   const setBuscar = (v: string) => setFiltro({ ...filtro, buscar: v });
@@ -482,8 +482,8 @@ function FilaAnimal({
   irANovedad: (id: string) => void;
   traslado: { id: string; recinto_id: string; motivo: string; cantidad: string } | null;
   setTraslado: (v: { id: string; recinto_id: string; motivo: string; cantidad: string } | null) => void;
-  edicion: { id: string; nombre: string; estado: string } | null;
-  setEdicion: (v: { id: string; nombre: string; estado: string } | null) => void;
+  edicion: { id: string; nombre: string; estado: string; sinDietaBodega: boolean } | null;
+  setEdicion: (v: { id: string; nombre: string; estado: string; sinDietaBodega: boolean } | null) => void;
   historial: string | null;
   setHistorial: (v: string | null) => void;
 }) {
@@ -517,12 +517,17 @@ function FilaAnimal({
             <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-700">sin ubicar</span>
           )}
         </td>
-        <td className="px-3 py-0.5 text-center text-ranch-marron/70">{a.raciones || "—"}</td>
+        <td className="px-3 py-0.5 text-center text-ranch-marron/70" title={a.sinDietaBodega ? "No come de la bodega" : undefined}>{a.raciones || (a.sinDietaBodega ? "NO APLICA" : "—")}</td>
         <td className="px-3 py-0.5">
           {editando ? (
+            <>
             <select className={input} value={edicion.estado} onChange={(e) => setEdicion({ ...edicion, estado: e.target.value })}>
               {["activo", "enfermo", "cuarentena", "fallecido", "trasladado"].map((x) => <option key={x} value={x}>{x}</option>)}
             </select>
+            <label className="ml-2 inline-flex items-center gap-1 text-[10px] normal-case text-ranch-marron/70" title="Se alimenta por otro lado: no sale en la alerta de animales sin dieta">
+              <input type="checkbox" checked={edicion.sinDietaBodega} onChange={(e) => setEdicion({ ...edicion, sinDietaBodega: e.target.checked })} /> no come de la bodega
+            </label>
+            </>
           ) : (
             <span className={`rounded-full px-2 py-0.5 text-xs font-semibold uppercase ${ESTADO_COLOR[a.estado] ?? ""}`}>{a.estado}</span>
           )}
@@ -534,7 +539,7 @@ function FilaAnimal({
                 <button
                   className={botonSec} disabled={busy}
                   onClick={async () => {
-                    const ok = await correr(() => editarAnimal(a.id, { nombre: edicion.nombre, estado: edicion.estado }), "Grupo actualizado.");
+                    const ok = await correr(() => editarAnimal(a.id, { nombre: edicion.nombre, estado: edicion.estado, sin_dieta_bodega: edicion.sinDietaBodega }), "Grupo actualizado.");
                     if (ok) setEdicion(null);
                   }}
                 >Guardar</button>
@@ -544,7 +549,7 @@ function FilaAnimal({
               <div className="flex flex-nowrap gap-1">
                 <button className={botonIcono} title="Novedad (parto, muerte, venta…)" aria-label="Novedad" onClick={() => irANovedad(a.id)}>📝</button>
                 <button className={botonIcono} title="Trasladar a otro recinto" aria-label="Trasladar" onClick={() => setTraslado(trasladando ? null : { id: a.id, recinto_id: "", motivo: "", cantidad: formatearNumero(a.cantidad) })}>🚚</button>
-                <button className={botonIcono} title="Editar nombre y estado" aria-label="Editar" onClick={() => setEdicion({ id: a.id, nombre: a.nombre, estado: a.estado })}>✏️</button>
+                <button className={botonIcono} title="Editar nombre y estado" aria-label="Editar" onClick={() => setEdicion({ id: a.id, nombre: a.nombre, estado: a.estado, sinDietaBodega: a.sinDietaBodega })}>✏️</button>
                 <button className={`${botonIcono} ${historial === a.id ? "bg-ranch-crema" : ""}`} title={historial === a.id ? "Ocultar historial" : "Ver historial de ubicación"} aria-label="Historial" onClick={() => setHistorial(historial === a.id ? null : a.id)}>🕘</button>
                 <button
                   className={`${botonIcono} border-red-300 hover:bg-red-50`} disabled={busy} title="Quitar de la lista" aria-label="Quitar de la lista"

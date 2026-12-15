@@ -1527,6 +1527,8 @@ model Animal {
   estado           EstadoAnimal @default(activo)
   observaciones    String?
   activo           Boolean      @default(true)
+  /// true = no come de la bodega (se alimenta por otro lado): no sale en la alerta "sin dieta".
+  sin_dieta_bodega Boolean      @default(false)
 
   categoria      CategoriaAnimal        @relation(fields: [categoria_id], references: [id])
   recinto        Recinto?               @relation(fields: [recinto_id], references: [id])
