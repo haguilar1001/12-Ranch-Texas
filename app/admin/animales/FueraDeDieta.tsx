@@ -6,7 +6,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { cargarSuplementos, registrarFueraDeDieta, terminarSuplemento, type SuplementoVista } from "./actions";
-import { MOTIVOS_EXTRA } from "@/lib/animales/fuera-dieta";
+import { MOTIVOS_EXTRA, PRIMER_DIA_REGISTRO } from "@/lib/animales/fuera-dieta";
 import { unidadInicialColumna } from "@/lib/animales/dietas";
 import { sumarDias } from "@/lib/animales/vigencia";
 import InputNumero from "@/components/InputNumero";
@@ -19,12 +19,14 @@ const th = "px-3 py-1 text-xs uppercase text-ranch-marron/60";
 interface AnimalOpcion { id: string; nombre: string; categoria: string; cantidad: number }
 interface AlimentoOpcion { id: string; nombre: string; unidad_medida: string; equivalencia_g: number | null; costo_unitario: number | null; activo: boolean; consumo_en_unidad_compra: boolean }
 
-const VACIO = { animal_id: "", alimento_id: "", cantidad: "", unidad: "g", motivo_extra: "", ordenado_por: "", nota: "", duracion: "una_vez" as "una_vez" | "varios_dias", hasta: "" };
+const VACIO = { animal_id: "", alimento_id: "", cantidad: "", unidad: "g", motivo_extra: "", ordenado_por: "", nota: "", duracion: "una_vez" as "una_vez" | "varios_dias", hasta: "", fecha: "" };
 
 export default function FueraDeDieta({
-  hoy, busy, correr, animales, alimentos, version, esSupervisor, onCambio,
+  hoy, fechaPlanilla, busy, correr, animales, alimentos, version, esSupervisor, onCambio,
 }: {
   hoy: string;
+  /** Fecha que tiene la planilla: es la que se propone para registrar. */
+  fechaPlanilla?: string;
   busy: boolean;
   correr: (fn: () => Promise<{ ok: boolean; error?: string; aviso?: string }>, exito: string) => Promise<boolean>;
   animales: AnimalOpcion[];
@@ -57,7 +59,7 @@ export default function FueraDeDieta({
       () => registrarFueraDeDieta({
         animal_id: f.animal_id, alimento_id: f.alimento_id, cantidad: f.cantidad, unidad: unidadFija,
         motivo_extra: f.motivo_extra, ordenado_por: f.ordenado_por, nota: f.nota,
-        duracion: f.duracion, hasta: f.duracion === "varios_dias" ? f.hasta : null,
+        duracion: f.duracion, hasta: f.duracion === "varios_dias" ? f.hasta : null, fecha: f.fecha || hoy,
       }),
       f.duracion === "una_vez" ? "Entrega registrada." : "Suplemento creado: saldrá en la planilla cada turno hasta la fecha fin.",
     );
@@ -77,7 +79,7 @@ export default function FueraDeDieta({
 
   return (
     <div className="mb-3">
-      <button className={botonSec} onClick={() => setAbierto(!abierto)}>{abierto ? "Cerrar" : "+ Fuera de dieta"}</button>
+      <button className={botonSec} onClick={() => { if (!abierto) setF((x) => ({ ...x, fecha: fechaPlanilla && fechaPlanilla <= hoy ? fechaPlanilla : hoy })); setAbierto(!abierto); }}>{abierto ? "Cerrar" : "+ Fuera de dieta"}</button>
 
       {abierto && (
         <div className="mt-3 rounded-xl border border-amber-300 bg-amber-50/50 p-3">
@@ -115,7 +117,11 @@ export default function FueraDeDieta({
           </div>
 
           <fieldset className="mt-3 flex flex-wrap items-center gap-4 text-sm text-ranch-marron">
-            <legend className="mb-1 text-xs font-semibold text-ranch-marron/60">¿Por cuánto tiempo?</legend>
+            <legend className="mb-1 text-xs font-semibold text-ranch-marron/60">¿Cuándo y por cuánto tiempo?</legend>
+            <label className="flex items-center gap-2 text-xs">
+              {f.duracion === "una_vez" ? "Fecha" : "Desde"}
+              <input type="date" className={input} min={PRIMER_DIA_REGISTRO} max={hoy} value={f.fecha || hoy} onChange={(e) => setF({ ...f, fecha: e.target.value })} />
+            </label>
             <label className="flex items-center gap-1">
               <input type="radio" name="duracion" checked={f.duracion === "una_vez"} onChange={() => setF({ ...f, duracion: "una_vez" })} /> Solo esta vez
             </label>
@@ -125,14 +131,14 @@ export default function FueraDeDieta({
             {f.duracion === "varios_dias" && (
               <label className="flex items-center gap-2 text-xs">
                 hasta
-                <input type="date" className={input} min={hoy} value={f.hasta} onChange={(e) => setF({ ...f, hasta: e.target.value })} />
+                <input type="date" className={input} min={f.fecha || hoy} value={f.hasta} onChange={(e) => setF({ ...f, hasta: e.target.value })} />
               </label>
             )}
           </fieldset>
           <p className="mt-1 text-[11px] text-ranch-marron/50">
             {f.duracion === "una_vez"
-              ? "Se registra ya la entrega y descuenta de bodega."
-              : "La cantidad es el TOTAL por día para ese animal o grupo; la planilla la reparte entre los turnos hasta la fecha fin, y luego deja de salir sola."}
+              ? (f.fecha && f.fecha < hoy ? "Se registra con la fecha elegida (día anterior) y descuenta de bodega." : "Se registra ya la entrega y descuenta de bodega.")
+              : `La cantidad es el TOTAL por día para ese animal o grupo; la planilla la reparte entre los turnos hasta la fecha fin, y luego deja de salir sola.${f.fecha && f.fecha < hoy ? " Los días ya pasados quedan registrados de una vez como entregados." : ""}`}
           </p>
 
           <button className={`${boton} mt-3`} disabled={busy} onClick={guardar}>

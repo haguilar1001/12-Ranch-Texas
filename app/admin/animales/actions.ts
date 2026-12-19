@@ -13,7 +13,8 @@ import { fechaBogota, fechaAMD } from "@/lib/tiempo";
 import { filtroVigencia, diaComoFecha, racionVigenteEn, suplementoAplicaEnTurno } from "@/lib/animales/vigencia";
 import { parseNumero } from "@/lib/animales/dietas";
 import { claveBloque, estadoDeBloque, repartirProporcional, vaEnBloque } from "@/lib/animales/bloques";
-import { esMotivoExtra, errorFechaFinSuplemento, etiquetaMotivoExtra } from "@/lib/animales/fuera-dieta";
+import { esMotivoExtra, errorFechaFinSuplemento, errorFechaRegistro, diasEntre, etiquetaMotivoExtra } from "@/lib/animales/fuera-dieta";
+import { sumarDias } from "@/lib/animales/vigencia";
 import { TODAS_LAS_FRANJAS, esConsumoLibre, franjasValidas, type Franja } from "@/lib/animales/auto-alimentacion";
 import {
   ETIQUETA_FRANJA, aValorPlanilla, claveRegistro, fechaDelTurno, estadoDeEntrega, resolverReal, teoricoEnFranja, textoPlanilla, unidadPlanilla,
@@ -1565,6 +1566,8 @@ export async function registrarFueraDeDieta(e: {
   duracion: "una_vez" | "varios_dias";
   hasta?: string | null;
   empleado_id?: string | null;
+  /** Día en que se dio ("solo esta vez") o desde cuándo ("varios días"). Vacío = hoy. Puede ser un día anterior. */
+  fecha?: string | null;
 }): Promise<Resultado> {
   const s = await granja();
   if (!s) return { ok: false, error: SIN_PERMISO_GRANJA };
@@ -1576,10 +1579,16 @@ export async function registrarFueraDeDieta(e: {
   if (e.duracion !== "una_vez" && e.duracion !== "varios_dias") return { ok: false, error: "Indica por cuánto tiempo." };
 
   const hoy = fechaBogota();
+  const errFecha = errorFechaRegistro(e.fecha, hoy);
+  if (errFecha) return { ok: false, error: errFecha };
+  const dia = e.fecha || hoy;
+  // Un día anterior se registra a mediodía de ese día; hoy, con la hora actual.
+  const fechaDe = (d: string) => (d === hoy ? undefined : new Date(`${d}T12:00:00-05:00`));
   if (e.duracion === "varios_dias") {
     // Un suplemento de varios días es una ración (cambia lo que sale cada turno): igual que crearRacion.
     if (!tieneRol(s.rol, "supervisor")) return { ok: false, error: "Un suplemento de varios días lo crea un supervisor. «Solo esta vez» sí lo puede registrar granja." };
-    const err = errorFechaFinSuplemento(e.hasta, hoy);
+    if (!e.hasta || e.hasta < dia) return { ok: false, error: "La fecha «hasta» no puede ser anterior a la fecha «desde»." };
+    const err = e.hasta >= hoy ? errorFechaFinSuplemento(e.hasta, hoy) : null;
     if (err) return { ok: false, error: err };
   }
 
@@ -1618,11 +1627,12 @@ export async function registrarFueraDeDieta(e: {
         observaciones: nota,
         creado_por: s.id,
         motivoMovimiento: `Fuera de dieta · ${etiquetaMotivoExtra(motivoExtra)}`,
+        fecha: fechaDe(dia),
       }),
     );
     await registrarAuditoria({
       usuario_id: s.id, entidad: "alimentacion", entidad_id: alimento.id, accion: "fuera_de_dieta",
-      datos_despues: { animal_id: animal.id, entregada, motivo: motivoExtra, ordenado_por: ordenado },
+      datos_despues: { animal_id: animal.id, entregada, motivo: motivoExtra, ordenado_por: ordenado, fecha: dia },
     });
     revalidatePath(RUTA);
     return {
@@ -1637,29 +1647,57 @@ export async function registrarFueraDeDieta(e: {
     return { ok: false, error: `No se puede convertir "${norm.unidad}" para ${alimento.nombre}.` };
   }
 
-  const r = await prisma.racion.create({
-    data: {
-      animal_id: animal.id,
-      alimento_id: alimento.id,
-      cantidad: norm.cantidad,
-      unidad: norm.unidad,
-      modo: "grupal", // la cantidad es el total del día para este animal o grupo
-      frecuencia: "diaria",
-      observaciones: nota,
-      tipo: "suplemento",
-      vigente_desde: diaComoFecha(hoy),
-      vigente_hasta: diaComoFecha(e.hasta!),
-      motivo_extra: motivoExtra,
-      ordenado_por: ordenado,
-      creado_por: s.id,
-    },
-  });
+  // Días ya pasados (desde … ayer): se registran de una vez como entregas de cada día, porque la
+  // planilla de esos días ya se cerró. De hoy en adelante va como suplemento en la planilla.
+  const pasados = dia < hoy ? diasEntre(dia, e.hasta! < hoy ? e.hasta! : sumarDias(hoy, -1)) : [];
+  const porDia = aBase(norm.cantidad, norm.unidad, alimento)!;
+  let saldo = 0;
+  if (pasados.length) {
+    await prisma.$transaction(async (tx) => {
+      for (const d of pasados) {
+        ({ saldo } = await registrarEntregaConKardex(tx, {
+          racion_id: null, animal_id: animal.id, recinto_id: animal.recinto_id, alimento_id: alimento.id,
+          cantidad_planeada: null, cantidad_entregada: porDia, costo: costoCOP(porDia, alimento), estado: "realizada",
+          empleado_id: texto(e.empleado_id), usuario_id: s.id, motivo_extra: motivoExtra, ordenado_por: ordenado,
+          observaciones: nota, creado_por: s.id, motivoMovimiento: `Fuera de dieta · ${etiquetaMotivoExtra(motivoExtra)}`,
+          fecha: new Date(`${d}T12:00:00-05:00`),
+        }));
+      }
+    }, { timeout: 60000 });
+  }
+  let racionId: string | null = null;
+  if (e.hasta! >= hoy) {
+    const r = await prisma.racion.create({
+      data: {
+        animal_id: animal.id,
+        alimento_id: alimento.id,
+        cantidad: norm.cantidad,
+        unidad: norm.unidad,
+        modo: "grupal", // la cantidad es el total del día para este animal o grupo
+        frecuencia: "diaria",
+        observaciones: nota,
+        tipo: "suplemento",
+        vigente_desde: diaComoFecha(dia > hoy ? dia : hoy),
+        vigente_hasta: diaComoFecha(e.hasta!),
+        motivo_extra: motivoExtra,
+        ordenado_por: ordenado,
+        creado_por: s.id,
+      },
+    });
+    racionId = r.id;
+  }
   await registrarAuditoria({
-    usuario_id: s.id, entidad: "racion", entidad_id: r.id, accion: "crear_suplemento",
-    datos_despues: { animal: animal.nombre, alimento: alimento.nombre, cantidad: norm.cantidad, unidad: norm.unidad, hasta: e.hasta, motivo: motivoExtra, ordenado_por: ordenado },
+    usuario_id: s.id, entidad: "racion", entidad_id: racionId ?? alimento.id, accion: "crear_suplemento",
+    datos_despues: { animal: animal.nombre, alimento: alimento.nombre, cantidad: norm.cantidad, unidad: norm.unidad, desde: dia, hasta: e.hasta, dias_pasados_registrados: pasados, motivo: motivoExtra, ordenado_por: ordenado },
   });
   revalidatePath(RUTA);
-  return { ok: true };
+  return {
+    ok: true,
+    aviso: [
+      pasados.length ? `Se registraron ${pasados.length} día(s) ya pasados (${pasados.map((d) => `${d.slice(8, 10)}/${d.slice(5, 7)}`).join(", ")}).` : null,
+      pasados.length && saldo < 0 ? `${alimento.nombre} quedó con existencia negativa.` : null,
+    ].filter(Boolean).join(" ") || undefined,
+  };
 }
 
 /** Suplementos que todavía rigen (o rigen más adelante). */

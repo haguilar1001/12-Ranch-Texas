@@ -186,7 +186,7 @@ export default function PlanillaAlimentacion({
         </div>
       </div>
 
-      <FueraDeDieta hoy={hoy} busy={busy} correr={correr} animales={animales} alimentos={alimentos} version={version} esSupervisor={esSupervisor} onCambio={() => setRecarga((n) => n + 1)} />
+      <FueraDeDieta hoy={hoy} fechaPlanilla={fecha} busy={busy} correr={correr} animales={animales} alimentos={alimentos} version={version} esSupervisor={esSupervisor} onCambio={() => setRecarga((n) => n + 1)} />
 
       {planilla && !planilla.ok && <p className="mb-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{planilla.error}</p>}
 

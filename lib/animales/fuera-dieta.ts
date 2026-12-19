@@ -31,3 +31,22 @@ export function errorFechaFinSuplemento(hasta: string | null | undefined, hoy: s
   if (hasta > sumarDias(hoy, MAX_DIAS_SUPLEMENTO)) return `Un suplemento dura como máximo ${MAX_DIAS_SUPLEMENTO} días; si es permanente, cambia la dieta.`;
   return null;
 }
+
+/** Primer día que se puede registrar hacia atrás: el día 1 del kardex de alimentos (15/12/2026). */
+export const PRIMER_DIA_REGISTRO = "2026-12-15";
+
+/** Valida la fecha (o el "desde") de lo fuera de dieta: entre el día 1 del kardex y hoy. */
+export function errorFechaRegistro(fecha: string | null | undefined, hoy: string): string | null {
+  if (!fecha) return null;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) return "Fecha no válida.";
+  if (fecha > hoy) return "No se puede registrar con fecha futura.";
+  if (fecha < PRIMER_DIA_REGISTRO) return "El kardex de alimentos arranca el 15/12/2026: no se puede registrar antes.";
+  return null;
+}
+
+/** Días entre `desde` y `hasta` (ambos incluidos), en YYYY-MM-DD. */
+export function diasEntre(desde: string, hasta: string): string[] {
+  const dias: string[] = [];
+  for (let d = desde; d <= hasta && dias.length < 400; d = sumarDias(d, 1)) dias.push(d);
+  return dias;
+}
