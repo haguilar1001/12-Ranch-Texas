@@ -30,3 +30,12 @@ describe("despacho del día", () => {
     expect(textoDespacho(697500, heno as any)).toMatch(/46,5 pacas/);
   });
 });
+
+import { diaEntrega, textoEntrega } from "@/lib/animales/despacho";
+describe("hoja del jornalero", () => {
+  it("dice el día corto y las cantidades en gramos", () => {
+    expect(diaEntrega("2026-12-20")).toBe("Diciembre 20");
+    expect(textoEntrega(23000, { unidad_medida: "bulto", equivalencia_g: 25000, costo_unitario: 1, consumo_en_unidad_compra: false } as any)).toBe("23.000 g");
+    expect(textoEntrega(697500, { unidad_medida: "paca", equivalencia_g: 15000, costo_unitario: 1, consumo_en_unidad_compra: true } as any)).toMatch(/46,5 pacas/);
+  });
+});

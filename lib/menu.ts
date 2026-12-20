@@ -183,6 +183,9 @@ function definicionMenu(): SeccionDef[] {
             ["🥕", "Dieta", "/admin/animales?tab=dieta", "Raciones por grupo", granja],
             ["📊", "Cuadro de dietas", "/admin/granja/dietas", "Dieta de cada animal en un cuadro: editar en lote con fecha de vigencia", consultaOGranja],
             ["📖", "Bitácora", "/admin/animales?tab=bitacora", "Registro de alimentación", granja],
+            ["🧾", "Entrega al jornalero", "/admin/reportes/inventarios?r=entrega", "Hoja corta del día: alimento y cantidad, en PDF", consultaOGranja],
+            ["🚚", "Despacho de alimentos del día", "/admin/reportes/inventarios?r=despacho", "Lo que sale de bodega para los jornaleros, por turno", consultaOGranja],
+            ["⚖️", "Consumo diario por animal", "/admin/reportes/inventarios?r=diario", "Kilos, bultos y pesos por día y mes de cada alimento, con Excel", consultaOGranja],
           ],
         },
         {

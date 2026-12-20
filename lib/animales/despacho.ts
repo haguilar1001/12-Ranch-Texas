@@ -15,6 +15,20 @@ export function textoDespacho(base: number, alimento: AlimentoUnidad): string {
   return `${formatearNumero(base / 1000, { max: 1 })} ${u === "ml" ? "L" : "kg"}`;
 }
 
+/** Para la hoja del jornalero: gramos (o ml, o unidades) enteros; lo que va por paca, en pacas. */
+export function textoEntrega(base: number, alimento: AlimentoUnidad): string {
+  if (alimento.consumo_en_unidad_compra && alimento.equivalencia_g) return textoConsumo(base, alimento);
+  const u = unidadBase(alimento);
+  return `${formatearNumero(Math.round(base), { max: 0 })} ${u}`;
+}
+
+const MESES_ENTREGA = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+/** "Diciembre 20" */
+export function diaEntrega(fecha: string): string {
+  const m = MESES_ENTREGA[Number(fecha.slice(5, 7)) - 1];
+  return `${m[0].toUpperCase()}${m.slice(1)} ${Number(fecha.slice(8, 10))}`;
+}
+
 export type RacionDespacho = RacionPlanilla & {
   alimento: AlimentoUnidad & { id: string; nombre: string };
   existencia: number | null;

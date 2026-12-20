@@ -9,7 +9,7 @@ import { pluralizarUnidad } from "@/lib/animales/unidades";
 import BotonImprimir from "./BotonImprimir";
 import { formatearNumero } from "@/lib/dinero/numero";
 import { racionesParaPlanilla } from "@/lib/animales/planilla-bd";
-import { armarDespacho, textoDespacho, type Despacho } from "@/lib/animales/despacho";
+import { armarDespacho, diaEntrega, textoDespacho, textoEntrega, type Despacho } from "@/lib/animales/despacho";
 import { ETIQUETA_FRANJA } from "@/lib/animales/planilla";
 import { textoCompra } from "@/lib/animales/unidades";
 import { sumarDias } from "@/lib/animales/vigencia";
@@ -17,8 +17,9 @@ import { prisma } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
-type Clave = "despacho" | "diario" | "animales" | "alimentos" | "dietas" | "consumo" | "equipos";
+type Clave = "entrega" | "despacho" | "diario" | "animales" | "alimentos" | "dietas" | "consumo" | "equipos";
 const REPORTES: Array<{ clave: Clave; titulo: string; granja: boolean }> = [
+  { clave: "entrega", titulo: "Entrega de alimentos al jornalero", granja: true },
   { clave: "despacho", titulo: "Despacho de alimentos del día", granja: true },
   { clave: "diario", titulo: "Consumo diario por animal", granja: true },
   { clave: "animales", titulo: "Inventario de animales", granja: true },
@@ -68,7 +69,10 @@ export default async function ReportesInventarioPage({
     : [];
   let cuerpo: ReactNode;
   let horizontal = false;
-  if (actual.clave === "despacho") {
+  if (actual.clave === "entrega") {
+    cuerpo = <EntregaJornalero datos={armarDespacho(await racionesParaPlanilla(fechaDespacho), fechaDespacho)} />;
+  }
+  else if (actual.clave === "despacho") {
     cuerpo = <DespachoDia datos={armarDespacho(await racionesParaPlanilla(fechaDespacho), fechaDespacho)} />;
   }
   else if (actual.clave === "diario") {
@@ -109,7 +113,7 @@ export default async function ReportesInventarioPage({
               <input type="month" name="mes" defaultValue={mes} max={hoy.slice(0, 7)} className="rounded border border-ranch-marron/30 px-2 py-1" />
             </label>
           )}
-          {actual.clave === "despacho" && (
+          {(actual.clave === "despacho" || actual.clave === "entrega") && (
             <label className="flex items-center gap-2 text-ranch-marron/70">
               Día
               <input type="date" name="fecha" defaultValue={fechaDespacho} max={sumarDias(hoy, 7)} className="rounded border border-ranch-marron/30 px-2 py-1" />
@@ -792,5 +796,26 @@ function ConsumoDiario({ datos }: { datos: Awaited<ReturnType<typeof reporteCons
         </tfoot>
       </table>
     </>
+  );
+}
+
+function EntregaJornalero({ datos }: { datos: Despacho }) {
+  if (datos.alimentos.length === 0) return <p>No hay dietas vigentes para ese día.</p>;
+  return (
+    <div className="max-w-md text-base">
+      <p className="mb-4 text-xl font-black">Día: {diaEntrega(datos.fecha)}</p>
+      <table className="w-full border-collapse">
+        <tbody>
+          {datos.alimentos.map((a) => (
+            <tr key={a.alimento_id} className="border-b border-ranch-marron/20">
+              <td className="py-1.5 pr-4 font-semibold uppercase">{a.alimento.nombre}</td>
+              <td className="py-1.5 text-right font-bold tabular-nums">{textoEntrega(a.total, a.alimento)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="mt-10 text-sm">Entregó: ______________________</p>
+      <p className="mt-6 text-sm">Recibió: ______________________</p>
+    </div>
   );
 }
