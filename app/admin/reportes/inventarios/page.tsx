@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { obtenerSesion, tieneRol, puedeOperarGranja } from "@/lib/auth/sesion";
 import { fechaBogota, formatearFechaHoraBogota } from "@/lib/tiempo";
 import { formatearCOP, formatearMiles } from "@/lib/dinero/cop";
-import { reporteAlimentos, reporteAnimales, reporteConsumo, reporteDietas, reporteEquipos, type Novedad } from "@/lib/reportes/inventario";
+import { reporteAlimentos, reporteAnimales, reporteConsumo, reporteConsumoDiario, reporteDietas, reporteEquipos, type Novedad } from "@/lib/reportes/inventario";
 import type { Agrupacion, LineaConsumo } from "@/lib/animales/consumo-mensual";
 import { pluralizarUnidad } from "@/lib/animales/unidades";
 import BotonImprimir from "./BotonImprimir";
@@ -13,12 +13,14 @@ import { armarDespacho, textoDespacho, type Despacho } from "@/lib/animales/desp
 import { ETIQUETA_FRANJA } from "@/lib/animales/planilla";
 import { textoCompra } from "@/lib/animales/unidades";
 import { sumarDias } from "@/lib/animales/vigencia";
+import { prisma } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
-type Clave = "despacho" | "animales" | "alimentos" | "dietas" | "consumo" | "equipos";
+type Clave = "despacho" | "diario" | "animales" | "alimentos" | "dietas" | "consumo" | "equipos";
 const REPORTES: Array<{ clave: Clave; titulo: string; granja: boolean }> = [
   { clave: "despacho", titulo: "Despacho de alimentos del día", granja: true },
+  { clave: "diario", titulo: "Consumo diario por animal", granja: true },
   { clave: "animales", titulo: "Inventario de animales", granja: true },
   { clave: "alimentos", titulo: "Inventario de alimentos", granja: true },
   { clave: "dietas", titulo: "Dietas vigentes", granja: true },
@@ -39,7 +41,7 @@ const der = "text-right tabular-nums";
 export default async function ReportesInventarioPage({
   searchParams,
 }: {
-  searchParams: Promise<{ r?: string; mes?: string; dias?: string; ag?: string; fecha?: string }>;
+  searchParams: Promise<{ r?: string; mes?: string; dias?: string; ag?: string; fecha?: string; al?: string }>;
 }) {
   const s = await obtenerSesion();
   if (!s) redirect("/login");
@@ -61,10 +63,16 @@ export default async function ReportesInventarioPage({
   const dias = Math.min(90, Math.max(1, Number(sp.dias) || 15));
   const agrupar: Agrupacion = sp.ag === "grupo" ? "grupo" : "categoria";
 
+  const listaAlimentos = actual.clave === "diario"
+    ? await prisma.alimento.findMany({ where: { activo: true }, select: { id: true, nombre: true }, orderBy: { nombre: "asc" } })
+    : [];
   let cuerpo: ReactNode;
   let horizontal = false;
   if (actual.clave === "despacho") {
     cuerpo = <DespachoDia datos={armarDespacho(await racionesParaPlanilla(fechaDespacho), fechaDespacho)} />;
+  }
+  else if (actual.clave === "diario") {
+    cuerpo = <ConsumoDiario datos={await reporteConsumoDiario(sp.al || null)} />;
   }
   else if (actual.clave === "animales") {
     horizontal = true;
@@ -107,6 +115,15 @@ export default async function ReportesInventarioPage({
               <input type="date" name="fecha" defaultValue={fechaDespacho} max={sumarDias(hoy, 7)} className="rounded border border-ranch-marron/30 px-2 py-1" />
             </label>
           )}
+          {actual.clave === "diario" && (
+            <label className="flex items-center gap-2 text-ranch-marron/70">
+              Alimento
+              <select name="al" defaultValue={sp.al ?? ""} className="rounded border border-ranch-marron/30 px-2 py-1">
+                <option value="">Todos</option>
+                {listaAlimentos.map((a) => <option key={a.id} value={a.id}>{a.nombre}</option>)}
+              </select>
+            </label>
+          )}
           {actual.clave === "alimentos" && (
             <label className="flex items-center gap-2 text-ranch-marron/70">
               Comprar para
@@ -127,6 +144,9 @@ export default async function ReportesInventarioPage({
             <button className="rounded border border-ranch-marron/30 px-3 py-1 font-semibold text-ranch-marron">Ver</button>
           )}
           <span className="ml-auto" />
+          {actual.clave === "diario" && (
+            <a href={`/admin/reportes/inventarios/diario-xlsx${sp.al ? `?al=${encodeURIComponent(sp.al)}` : ""}`} className="rounded-lg border border-ranch-marron/30 px-4 py-1.5 text-sm font-semibold text-ranch-marron hover:bg-white">⬇ Excel</a>
+          )}
           {actual.clave === "animales" && (
             <a href="/admin/animales/xlsx" className="rounded-lg border border-ranch-marron/30 px-4 py-1.5 text-sm font-semibold text-ranch-marron hover:bg-white">⬇ Excel inventario</a>
           )}
@@ -712,6 +732,65 @@ function DespachoDia({ datos }: { datos: Despacho }) {
         ))}
       </div>
       <p className="mt-6 text-xs">Entregó (bodega): ______________________ &nbsp;&nbsp; Recibió (jornalero): ______________________</p>
+    </>
+  );
+}
+
+function ConsumoDiario({ datos }: { datos: Awaited<ReturnType<typeof reporteConsumoDiario>> }) {
+  if (datos.alimentos.length === 0) return <p>No hay dietas vigentes con ese alimento.</p>;
+  const n = (v: number | null, max = 2) => (v === null ? "—" : formatearNumero(v, { max }));
+  return (
+    <>
+      <p className="mb-3 text-xs text-ranch-marron/70">
+        Según las dietas y suplementos vigentes hoy. El mes se calcula a 30 días. Total: <strong>{formatearCOP(datos.costoDia)} al día</strong> · {formatearCOP(datos.costoMes)} al mes.
+      </p>
+      <table className="w-full border-collapse text-xs uppercase leading-tight whitespace-nowrap">
+        <thead>
+          <tr>
+            <th className={th}>Animal / grupo</th>
+            <th className={th}>Categoría</th>
+            <th className={`${th} ${der}`}>Cabezas</th>
+            <th className={`${th} ${der}`}>Peso / día</th>
+            <th className={`${th} ${der}`}>Unidad compra / día</th>
+            <th className={`${th} ${der}`}>$ / día</th>
+            <th className={`${th} ${der}`}>$ / mes</th>
+          </tr>
+        </thead>
+        {datos.alimentos.map((a) => (
+          <tbody key={a.alimento.id}>
+            <tr className="bg-ranch-crema/60 font-bold">
+              <td className={td} colSpan={3}>
+                {a.alimento.nombre} · {a.lineas.length} {a.lineas.length === 1 ? "animal o grupo" : "animales o grupos"}
+                <span className="ml-2 font-normal text-ranch-marron/60">
+                  bodega {n(a.existencia)} {a.existencia === null ? "" : pluralizarUnidad(a.alimento.unidad_medida, a.existencia)}{a.autonomia !== null ? ` · alcanza ${a.autonomia} ${a.autonomia === 1 ? "día" : "días"}` : ""}
+                </span>
+              </td>
+              <td className={`${td} ${der}`}>{n(a.pesoDia)} {a.unidadPeso}</td>
+              <td className={`${td} ${der}`}>{a.compraDia === null ? "—" : `${n(a.compraDia)} ${pluralizarUnidad(a.alimento.unidad_medida, a.compraDia)}`}</td>
+              <td className={`${td} ${der}`}>{formatearCOP(a.costoDia)}</td>
+              <td className={`${td} ${der}`}>{formatearCOP(a.costoMes)}</td>
+            </tr>
+            {a.lineas.map((l, i) => (
+              <tr key={i} className={l.suplemento ? "bg-amber-50" : undefined}>
+                <td className={td}>{l.destino}{l.suplemento ? " · SUPL." : ""}</td>
+                <td className={td}>{l.categoria}</td>
+                <td className={`${td} ${der}`}>{formatearMiles(l.cabezas)}</td>
+                <td className={`${td} ${der}`}>{n(l.pesoDia)} {a.unidadPeso}</td>
+                <td className={`${td} ${der}`}>{l.compraDia === null ? "—" : n(l.compraDia, 3)}</td>
+                <td className={`${td} ${der}`}>{formatearCOP(l.costoDia)}</td>
+                <td className={`${td} ${der}`}>{formatearCOP(l.costoMes)}</td>
+              </tr>
+            ))}
+          </tbody>
+        ))}
+        <tfoot>
+          <tr className="font-black">
+            <td className={td} colSpan={5}>TOTAL</td>
+            <td className={`${td} ${der}`}>{formatearCOP(datos.costoDia)}</td>
+            <td className={`${td} ${der}`}>{formatearCOP(datos.costoMes)}</td>
+          </tr>
+        </tfoot>
+      </table>
     </>
   );
 }

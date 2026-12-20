@@ -1065,7 +1065,10 @@ function FilaAlimento({
         </td>
         <td className="whitespace-nowrap px-3 py-0.5 text-right text-ranch-marron">
           {editando && edicion ? (
-            <InputNumero decimales={0} className={`${input} w-28 text-right`} placeholder="equiv. g" value={edicion.equivalencia_g} onChange={(t) => setEdicion({ ...edicion, equivalencia_g: t })} />
+            <label className="flex items-center justify-end gap-1 text-[11px] font-semibold uppercase text-ranch-marron/60" title="Gramos que trae una unidad de compra (bulto de 25 kg = 25.000). Ojo: cambiarlo no corrige la existencia ya contada; después haz un ajuste por conteo.">
+              <InputNumero decimales={0} className={`${input} w-28 text-right`} placeholder="g por unidad" value={edicion.equivalencia_g} onChange={(t) => setEdicion({ ...edicion, equivalencia_g: t })} />
+              g por {edicion.unidad_medida.toLowerCase() || "unidad"}
+            </label>
           ) : (
             <span title={a.existenciaPeso ?? undefined}>{a.existenciaTexto ?? "—"}</span>
           )}

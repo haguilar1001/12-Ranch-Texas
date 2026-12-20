@@ -7,6 +7,7 @@ import { consumoBaseDiario, costoMensual } from "@/lib/animales/racion";
 import { filtroVigencia } from "@/lib/animales/vigencia";
 import { fechaBogota } from "@/lib/tiempo";
 import { consumoMensual, type Agrupacion, type RacionConsumo } from "@/lib/animales/consumo-mensual";
+import { consumoDiario, type RacionDiaria } from "@/lib/animales/consumo-diario";
 import { aBase, baseporUnidadCompra, costoCOP, textoCompra, textoConsumo, textoPeso } from "@/lib/animales/unidades";
 import { resumirPorTipo, ETIQUETA_ANIMAL, ETIQUETA_EQUIPO, type TipoMovAnimal, type TipoMovEquipo } from "@/lib/inventario/kardex";
 
@@ -163,6 +164,24 @@ export async function reporteConsumo(agrupar: Agrupacion) {
     costoMes: x.costoMes,
   }));
   return consumoMensual(items, agrupar);
+}
+
+/** Consumo diario por animal de cada alimento (o de uno solo). */
+export async function reporteConsumoDiario(alimentoId?: string | null) {
+  const raciones = await racionesConCalculo();
+  const categorias = await prisma.categoriaAnimal.findMany({ select: { id: true, nombre: true } });
+  const nombreCat = new Map(categorias.map((c) => [c.id, c.nombre]));
+  const items: RacionDiaria[] = raciones
+    .filter((x) => !alimentoId || x.r.alimento_id === alimentoId)
+    .map((x) => ({
+      destino: x.r.animal?.nombre ?? `${x.r.categoria?.nombre ?? "SIN CATEGORÍA"} (CATEGORÍA)`,
+      categoria: (x.r.animal ? nombreCat.get(x.r.animal.categoria_id) : x.r.categoria?.nombre) ?? "SIN CATEGORÍA",
+      cabezas: x.cabezas,
+      alimento: x.r.alimento,
+      diarioBase: x.diarioBase,
+      suplemento: x.r.tipo === "suplemento",
+    }));
+  return consumoDiario(items);
 }
 
 // ------------------------------------------------------------------- EQUIPOS
