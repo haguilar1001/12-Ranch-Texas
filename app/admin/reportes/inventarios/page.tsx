@@ -17,6 +17,14 @@ import { prisma } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
+/** El nombre del PDF sale del título de la página: "Alimentos 20-12-2026" en las hojas de alimentos del día. */
+export async function generateMetadata({ searchParams }: { searchParams: Promise<{ r?: string; fecha?: string }> }) {
+  const sp = await searchParams;
+  if (sp.r !== "entrega" && sp.r !== "despacho") return {};
+  const f = /^\d{4}-\d{2}-\d{2}$/.test(sp.fecha ?? "") ? sp.fecha! : fechaBogota();
+  return { title: { absolute: `Alimentos ${f.slice(8, 10)}-${f.slice(5, 7)}-${f.slice(0, 4)}${sp.r === "despacho" ? " despacho" : ""}` } };
+}
+
 type Clave = "entrega" | "despacho" | "diario" | "animales" | "alimentos" | "dietas" | "consumo" | "equipos";
 const REPORTES: Array<{ clave: Clave; titulo: string; granja: boolean }> = [
   { clave: "entrega", titulo: "Entrega de alimentos al jornalero", granja: true },
@@ -73,6 +81,7 @@ export default async function ReportesInventarioPage({
     cuerpo = <EntregaJornalero datos={armarDespacho(await racionesParaPlanilla(fechaDespacho), fechaDespacho)} />;
   }
   else if (actual.clave === "despacho") {
+    horizontal = true;
     cuerpo = <DespachoDia datos={armarDespacho(await racionesParaPlanilla(fechaDespacho), fechaDespacho)} />;
   }
   else if (actual.clave === "diario") {
@@ -90,7 +99,7 @@ export default async function ReportesInventarioPage({
 
   return (
     <main className="mx-auto max-w-6xl p-4 print:max-w-none print:p-0">
-      <style>{`@media print { @page { size: letter ${horizontal ? "landscape" : "portrait"}; margin: 10mm } body { background: white !important } tr, td, th { break-inside: avoid } thead { display: table-header-group } }`}</style>
+      <style>{`@media print { @page { size: letter ${horizontal ? "landscape" : "portrait"}; margin: 12mm } body { background: white !important } tr, td, th { break-inside: avoid } thead { display: table-header-group } }`}</style>
 
       {/* Barra de control: no se imprime. */}
       <div className="mb-4 space-y-3 print:hidden">
@@ -178,7 +187,7 @@ export default async function ReportesInventarioPage({
         {cuerpo}
 
         <footer className="mt-10 grid grid-cols-2 gap-10 text-xs text-ranch-marron/70" style={{ breakInside: "avoid" }}>
-          {["Elaboró", "Revisó"].map((f) => (
+          {(actual.clave === "entrega" || actual.clave === "despacho" ? ["Entregó (bodega)", "Recibió (jornalero)"] : ["Elaboró", "Revisó"]).map((f) => (
             <div key={f}>
               <div className="mt-8 border-t border-ranch-marron/60 pt-1">{f} — nombre y firma</div>
             </div>
@@ -699,7 +708,6 @@ function DespachoDia({ datos }: { datos: Despacho }) {
             <th className={`${th} ${der}`}>Total día</th>
             <th className={`${th} ${der}`}>En unidad de compra</th>
             <th className={`${th} ${der}`}>En bodega</th>
-            <th className={th}>Entregó / recibió</th>
           </tr>
         </thead>
         <tbody>
@@ -710,32 +718,30 @@ function DespachoDia({ datos }: { datos: Despacho }) {
               <td className={`${td} ${der} font-bold`}>{textoDespacho(a.total, a.alimento)}</td>
               <td className={`${td} ${der}`}>{textoCompra(a.total, a.alimento)}</td>
               <td className={`${td} ${der} ${a.falta ? "font-bold text-red-700" : ""}`}>{a.existencia === null ? "—" : textoCompra(Math.max(0, a.existencia), a.alimento)}{a.falta ? " ⚠" : ""}</td>
-              <td className={`${td} w-32`}></td>
             </tr>
           ))}
         </tbody>
       </table>
       <h2 className="mb-1 text-xs font-black uppercase">2. Por turno y categoría</h2>
-      <div className="grid gap-4 sm:grid-cols-3 print:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-3 print:grid-cols-3">
         {datos.turnos.map((t) => (
-          <table key={t.franja} className="w-full border-collapse self-start text-xs uppercase leading-tight whitespace-nowrap">
+          <table key={t.franja} className="w-full table-fixed border-collapse self-start text-xs uppercase leading-tight print:text-[10px]">
             <thead>
               <tr><th colSpan={3} className={`${th} text-center`}>{ETIQUETA_FRANJA[t.franja]}</th></tr>
-              <tr><th className={th}>Categoría</th><th className={th}>Alimento</th><th className={`${th} ${der}`}>Cantidad</th></tr>
+              <tr><th className={`${th} w-[34%]`}>Categoría</th><th className={th}>Alimento</th><th className={`${th} ${der} w-[24%]`}>Cantidad</th></tr>
             </thead>
             <tbody>
               {t.lineas.map((l, i) => (
                 <tr key={i} className={l.suplemento ? "bg-amber-50" : undefined}>
                   <td className={td}>{l.categoria}{l.suplemento ? " · SUPL." : ""}</td>
                   <td className={td}>{l.alimento.nombre}</td>
-                  <td className={`${td} ${der}`}>{textoDespacho(l.base, l.alimento)}</td>
+                  <td className={`${td} ${der} whitespace-nowrap`}>{textoDespacho(l.base, l.alimento)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         ))}
       </div>
-      <p className="mt-6 text-xs">Entregó (bodega): ______________________ &nbsp;&nbsp; Recibió (jornalero): ______________________</p>
     </>
   );
 }
@@ -814,8 +820,6 @@ function EntregaJornalero({ datos }: { datos: Despacho }) {
           ))}
         </tbody>
       </table>
-      <p className="mt-10 text-sm">Entregó: ______________________</p>
-      <p className="mt-6 text-sm">Recibió: ______________________</p>
     </div>
   );
 }
