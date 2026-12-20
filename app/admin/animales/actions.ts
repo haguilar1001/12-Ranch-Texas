@@ -15,6 +15,7 @@ import { parseNumero } from "@/lib/animales/dietas";
 import { claveBloque, estadoDeBloque, repartirProporcional, vaEnBloque } from "@/lib/animales/bloques";
 import { esMotivoExtra, errorFechaFinSuplemento, errorFechaRegistro, diasEntre, etiquetaMotivoExtra } from "@/lib/animales/fuera-dieta";
 import { sumarDias } from "@/lib/animales/vigencia";
+import { racionesParaPlanilla } from "@/lib/animales/planilla-bd";
 import { TODAS_LAS_FRANJAS, esConsumoLibre, franjasValidas, type Franja } from "@/lib/animales/auto-alimentacion";
 import {
   ETIQUETA_FRANJA, aValorPlanilla, claveRegistro, fechaDelTurno, estadoDeEntrega, resolverReal, teoricoEnFranja, textoPlanilla, unidadPlanilla,
@@ -1263,48 +1264,6 @@ export interface Planilla {
   turnos: Array<{ franja: Franja; etiqueta: string; filas: FilaPlanilla[]; bloques: BloquePlanilla[] }>;
 }
 
-type RacionDePlanilla = RacionPlanilla & {
-  existencia: number | null; animal_id: string | null; categoria_animal_id: string | null; recinto_id: string | null;
-  suplemento: boolean; motivo_extra: "enfermedad" | "desnutricion" | "recuperacion" | "tratamiento" | "otro" | null;
-  ordenado_por: string | null; vigente_hasta: Date | null; creado_en: Date;
-};
-
-/** Raciones que aplican en el día `fecha` (activas y dentro de su vigencia). */
-async function racionesParaPlanilla(fecha: string): Promise<RacionDePlanilla[]> {
-  const raciones = await prisma.racion.findMany({
-    where: filtroVigencia(fecha),
-    include: { alimento: true, categoria: true, animal: { include: { categoria: true } } },
-  });
-  const grupos = await prisma.animal.findMany({ where: { activo: true }, select: { categoria_id: true, cantidad: true } });
-  const porCategoria = new Map<string, number>();
-  for (const g of grupos) porCategoria.set(g.categoria_id, (porCategoria.get(g.categoria_id) ?? 0) + g.cantidad);
-  return raciones
-    .filter((r) => r.animal || r.categoria)
-    .map((r) => ({
-      id: r.id,
-      destino: r.animal ? r.animal.nombre : `${r.categoria!.nombre} (categoría)`,
-      categoria: r.animal ? r.animal.categoria.nombre : r.categoria!.nombre,
-      cabezas: r.animal ? r.animal.cantidad : porCategoria.get(r.categoria_animal_id!) ?? 0,
-      cantidad: r.cantidad,
-      unidad: r.unidad,
-      modo: r.modo,
-      frecuencia: r.frecuencia,
-      horario: r.horario,
-      franjas: r.franjas,
-      alimento: r.alimento,
-      existencia: r.alimento.existencia_base,
-      animal_id: r.animal_id,
-      categoria_animal_id: r.categoria_animal_id,
-      recinto_id: r.animal?.recinto_id ?? null,
-      suplemento: r.tipo === "suplemento",
-      motivo_extra: r.motivo_extra,
-      ordenado_por: r.ordenado_por,
-      vigente_hasta: r.vigente_hasta,
-      creado_en: r.creado_en,
-    }));
-}
-
-/** Lo que toca dar en cada turno del día, con lo que ya se registró. */
 export async function cargarPlanilla(fecha: string): Promise<Planilla> {
   const vacia = { fecha, turnos: [] };
   const s = await granja();

@@ -8,11 +8,17 @@ import type { Agrupacion, LineaConsumo } from "@/lib/animales/consumo-mensual";
 import { pluralizarUnidad } from "@/lib/animales/unidades";
 import BotonImprimir from "./BotonImprimir";
 import { formatearNumero } from "@/lib/dinero/numero";
+import { racionesParaPlanilla } from "@/lib/animales/planilla-bd";
+import { armarDespacho, textoDespacho, type Despacho } from "@/lib/animales/despacho";
+import { ETIQUETA_FRANJA } from "@/lib/animales/planilla";
+import { textoCompra } from "@/lib/animales/unidades";
+import { sumarDias } from "@/lib/animales/vigencia";
 
 export const dynamic = "force-dynamic";
 
-type Clave = "animales" | "alimentos" | "dietas" | "consumo" | "equipos";
+type Clave = "despacho" | "animales" | "alimentos" | "dietas" | "consumo" | "equipos";
 const REPORTES: Array<{ clave: Clave; titulo: string; granja: boolean }> = [
+  { clave: "despacho", titulo: "Despacho de alimentos del día", granja: true },
   { clave: "animales", titulo: "Inventario de animales", granja: true },
   { clave: "alimentos", titulo: "Inventario de alimentos", granja: true },
   { clave: "dietas", titulo: "Dietas vigentes", granja: true },
@@ -33,7 +39,7 @@ const der = "text-right tabular-nums";
 export default async function ReportesInventarioPage({
   searchParams,
 }: {
-  searchParams: Promise<{ r?: string; mes?: string; dias?: string; ag?: string }>;
+  searchParams: Promise<{ r?: string; mes?: string; dias?: string; ag?: string; fecha?: string }>;
 }) {
   const s = await obtenerSesion();
   if (!s) redirect("/login");
@@ -43,8 +49,10 @@ export default async function ReportesInventarioPage({
   if (disponibles.length === 0) return <main className="p-6">Sin acceso.</main>;
 
   const sp = await searchParams;
-  const actual = disponibles.find((x) => x.clave === sp.r) ?? disponibles[0];
   const hoy = fechaBogota();
+  // Sin reporte elegido abre el inventario de animales, como antes; el despacho se pide con r=despacho.
+  const actual = disponibles.find((x) => x.clave === sp.r) ?? disponibles.find((x) => x.clave === "animales") ?? disponibles[0];
+  const fechaDespacho = /^\d{4}-\d{2}-\d{2}$/.test(sp.fecha ?? "") ? sp.fecha! : hoy;
   const mes = /^\d{4}-\d{2}$/.test(sp.mes ?? "") && sp.mes! <= hoy.slice(0, 7) ? sp.mes! : hoy.slice(0, 7);
   const [anio, m] = mes.split("-").map(Number);
   const desde = new Date(`${mes}-01T00:00:00-05:00`);
@@ -55,7 +63,10 @@ export default async function ReportesInventarioPage({
 
   let cuerpo: ReactNode;
   let horizontal = false;
-  if (actual.clave === "animales") {
+  if (actual.clave === "despacho") {
+    cuerpo = <DespachoDia datos={armarDespacho(await racionesParaPlanilla(fechaDespacho), fechaDespacho)} />;
+  }
+  else if (actual.clave === "animales") {
     horizontal = true;
     const [datos, consumo, porCategoria] = await Promise.all([reporteAnimales(desde, hasta), reporteConsumo("grupo"), reporteConsumo("categoria")]);
     cuerpo = <Animales datos={datos} nombreMes={nombreMes} consumo={consumo} porCategoria={porCategoria} />;
@@ -88,6 +99,12 @@ export default async function ReportesInventarioPage({
             <label className="flex items-center gap-2 text-ranch-marron/70">
               Novedades del mes
               <input type="month" name="mes" defaultValue={mes} max={hoy.slice(0, 7)} className="rounded border border-ranch-marron/30 px-2 py-1" />
+            </label>
+          )}
+          {actual.clave === "despacho" && (
+            <label className="flex items-center gap-2 text-ranch-marron/70">
+              Día
+              <input type="date" name="fecha" defaultValue={fechaDespacho} max={sumarDias(hoy, 7)} className="rounded border border-ranch-marron/30 px-2 py-1" />
             </label>
           )}
           {actual.clave === "alimentos" && (
@@ -625,6 +642,76 @@ function MatrizCategorias({ datos }: { datos: Awaited<ReturnType<typeof reporteC
       <p className="mt-1 text-[10px] text-ranch-marron/60">Bultos, pacas y libras no se suman entre sí: el total de cada categoría va en pesos.</p>
       <h2 className="mb-1 mt-6 text-xs font-black uppercase">Consumo mensual por categoría — valorizado (COP)</h2>
       <div className="overflow-x-auto">{cuadro(true)}</div>
+    </>
+  );
+}
+
+const DIAS_SEMANA = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
+function fechaLarga(f: string): string {
+  const d = new Date(`${f}T12:00:00-05:00`);
+  return `${DIAS_SEMANA[d.getUTCDay()]} ${f.slice(8, 10)}/${f.slice(5, 7)}/${f.slice(0, 4)}`;
+}
+
+function DespachoDia({ datos }: { datos: Despacho }) {
+  const faltan = datos.alimentos.filter((a) => a.falta);
+  if (datos.alimentos.length === 0) return <p>No hay dietas vigentes para ese día.</p>;
+  return (
+    <>
+      <p className="mb-2 text-sm font-bold uppercase">Día: {fechaLarga(datos.fecha)}</p>
+      <p className="mb-3 text-xs text-ranch-marron/70">
+        Lo que sale de bodega para cumplir la planilla del día (dietas y suplementos vigentes). No incluye lo fuera de dieta de «solo esta vez».
+      </p>
+      {faltan.length > 0 && (
+        <p className="mb-3 rounded border border-red-300 bg-red-50 px-2 py-1 text-xs font-semibold uppercase text-red-700">
+          ⚠ No alcanza en bodega: {faltan.map((a) => a.alimento.nombre).join(", ")}
+        </p>
+      )}
+      <h2 className="mb-1 text-xs font-black uppercase">1. Total por alimento</h2>
+      <table className="mb-5 w-full border-collapse text-xs uppercase leading-tight whitespace-nowrap">
+        <thead>
+          <tr>
+            <th className={th}>Alimento</th>
+            {(["07:00", "12:00", "16:00"] as const).map((f) => <th key={f} className={`${th} ${der}`}>{ETIQUETA_FRANJA[f]}</th>)}
+            <th className={`${th} ${der}`}>Total día</th>
+            <th className={`${th} ${der}`}>En unidad de compra</th>
+            <th className={`${th} ${der}`}>En bodega</th>
+            <th className={th}>Entregó / recibió</th>
+          </tr>
+        </thead>
+        <tbody>
+          {datos.alimentos.map((a) => (
+            <tr key={a.alimento_id} className={a.falta ? "bg-red-50" : undefined}>
+              <td className={`${td} font-semibold`}>{a.alimento.nombre}</td>
+              {(["07:00", "12:00", "16:00"] as const).map((f) => <td key={f} className={`${td} ${der}`}>{textoDespacho(a.porTurno[f], a.alimento)}</td>)}
+              <td className={`${td} ${der} font-bold`}>{textoDespacho(a.total, a.alimento)}</td>
+              <td className={`${td} ${der}`}>{textoCompra(a.total, a.alimento)}</td>
+              <td className={`${td} ${der} ${a.falta ? "font-bold text-red-700" : ""}`}>{a.existencia === null ? "—" : textoCompra(Math.max(0, a.existencia), a.alimento)}{a.falta ? " ⚠" : ""}</td>
+              <td className={`${td} w-32`}></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <h2 className="mb-1 text-xs font-black uppercase">2. Por turno y categoría</h2>
+      <div className="grid gap-4 sm:grid-cols-3 print:grid-cols-3">
+        {datos.turnos.map((t) => (
+          <table key={t.franja} className="w-full border-collapse self-start text-xs uppercase leading-tight whitespace-nowrap">
+            <thead>
+              <tr><th colSpan={3} className={`${th} text-center`}>{ETIQUETA_FRANJA[t.franja]}</th></tr>
+              <tr><th className={th}>Categoría</th><th className={th}>Alimento</th><th className={`${th} ${der}`}>Cantidad</th></tr>
+            </thead>
+            <tbody>
+              {t.lineas.map((l, i) => (
+                <tr key={i} className={l.suplemento ? "bg-amber-50" : undefined}>
+                  <td className={td}>{l.categoria}{l.suplemento ? " · SUPL." : ""}</td>
+                  <td className={td}>{l.alimento.nombre}</td>
+                  <td className={`${td} ${der}`}>{textoDespacho(l.base, l.alimento)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ))}
+      </div>
+      <p className="mt-6 text-xs">Entregó (bodega): ______________________ &nbsp;&nbsp; Recibió (jornalero): ______________________</p>
     </>
   );
 }
