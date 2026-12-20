@@ -99,7 +99,8 @@ export default async function ReportesInventarioPage({
 
   return (
     <main className="mx-auto max-w-6xl p-4 print:max-w-none print:p-0">
-      <style>{`@media print { @page { size: letter ${horizontal ? "landscape" : "portrait"}; margin: 12mm } body { background: white !important } tr, td, th { break-inside: avoid } thead { display: table-header-group } }`}</style>
+      <style>{`@media print { @page { size: letter ${horizontal ? "landscape" : "portrait"}; margin: 0 } .marco > tbody > tr, .marco > tbody > tr > td { break-inside: auto !important } }
+        .marco-hueco { display: none } @media print { .marco-hueco { display: block; height: 13mm } body { background: white !important } tr, td, th { break-inside: avoid } thead { display: table-header-group } }`}</style>
 
       {/* Barra de control: no se imprime. */}
       <div className="mb-4 space-y-3 print:hidden">
@@ -174,7 +175,11 @@ export default async function ReportesInventarioPage({
         </p>
       </div>
 
-      <section className="rounded-2xl border-2 border-ranch-marron/20 bg-white p-5 text-sm text-ranch-marron print:rounded-none print:border-0 print:p-0">
+      {/* Márgenes de impresión propios: la página va a 0 y el hueco de arriba y abajo se repite en
+          cada hoja (thead/tfoot de este marco), así no dependen de la opción «Márgenes» del navegador. */}
+      <table className="marco w-full border-collapse"><thead><tr><td className="p-0"><div className="marco-hueco" /></td></tr></thead>
+      <tfoot><tr><td className="p-0"><div className="marco-hueco" /></td></tr></tfoot><tbody><tr><td className="p-0 align-top">
+      <section className="rounded-2xl border-2 border-ranch-marron/20 bg-white p-5 text-sm text-ranch-marron print:rounded-none print:border-0 print:px-[14mm] print:py-0">
         <header className="mb-4 flex items-center gap-4 border-b-2 border-ranch-marron pb-3">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/logo.png" alt="Ranch Texas" className="h-14 w-auto" />
@@ -194,6 +199,7 @@ export default async function ReportesInventarioPage({
           ))}
         </footer>
       </section>
+      </td></tr></tbody></table>
     </main>
   );
 }
