@@ -508,3 +508,77 @@ del responsable:
 - Una cuenta por cobrar de origen `bonos` **no se anula desde Cartera**: se anula la entrega en Bonos empresariales.
 - Límites: máximo 20.000 bonos por línea, valor unitario hasta $ 10.000.000 y totales por debajo de $ 2.147.483.647
   (columnas INTEGER).
+
+## Bonos empresariales — parte 2: redención en taquilla (2026-12-21)
+- **Dónde:** en la taquilla, botón **"Redimir bono"** (cualquier cajero, sin autorización). El cajero escoge la empresa,
+  luego el lote/año + paquete (la lista muestra fecha(s) de entrega, vencimiento y saldo para cotejar con el lote y la
+  fecha impresos) y la cantidad (≤ saldo, descontando lo que ya está en el tiquete). Un tiquete puede mezclar entradas
+  normales y bonos. Los saldos se piden frescos al abrir el selector (`bonosRedimibles`, server action).
+- **Una manilla por bono.** La línea de la venta usa el tipo nuevo `bono_empresarial` ("BONO EMPRESARIAL", prepagado,
+  sin tarifa, sin escaneo), creado por la migración `20261221150000_bonos_taquilla` (un `INSERT … ON CONFLICT DO NOTHING`,
+  sin bloqueos). No sale como botón (la taquilla lo filtra por código) y el servidor rechaza mandarlo como línea suelta.
+- **Precio:** el valor de **parque** fotografiado en la línea de entrega (`EntregaBonoDetalle.valor_parque`), nunca el
+  del cliente ni una tarifa. Cuenta como venta del día y se paga con **PREPAGADO** (no entra al recaudo); la pantalla lo
+  sugiere solo, con el mismo mecanismo de los prepagados de siempre. El restaurante no entra a la venta. Paquetes en $ 0
+  (cortesía, eventos) redimen en $ 0 y sí generan manilla. Si el reparto FIFO toma de dos entregas con valores distintos,
+  salen **dos líneas** (una por valor): el encabezado sigue recalculándose del detalle.
+- **Servidor (`crearVenta`):** la entrada trae `bonos` (empresa, año, lote, paquete, cantidad). Se juntan los repetidos y
+  se ordenan (año, lote, paquete) para bloquear siempre en el mismo orden. Dentro de la MISMA transacción de la venta:
+  `registrarRedencionTx` bloquea entregas y líneas del lote (`FOR UPDATE`), rechaza vencido / sin saldo / lote de otra
+  empresa, y crea las redenciones; con eso se arman las líneas, se valida la venta completa (pagos incluidos) y se ligan
+  las redenciones a `venta_id` / `venta_detalle_id`. Cualquier error deshace todo (no quedan redenciones huérfanas).
+  El vencimiento se juzga con el día de Bogotá; el día del vencimiento todavía se redime. Sin excepciones.
+- **Corrección:** la original se anula con un `updateMany … estado ≠ anulada` (si otro ya la anuló o corrigió, se rechaza;
+  antes dos correcciones simultáneas podían crear dos ventas nuevas), sus redenciones se anulan (motivo
+  "CORRECCIÓN: …") y la venta nueva vuelve a redimir, todo en la misma transacción: ni se pierden ni se cuentan dos veces.
+  La pantalla de corrección trae los bonos de la original y el selector suma de vuelta lo que ella redimió.
+- **Anulación** de la venta (`anularVenta`): anula sus redenciones en la misma transacción (el saldo vuelve al lote) y la
+  auditoría guarda cuántas. También quedó condicionada a `estado ≠ anulada`.
+- **Sin internet no hay redención.** La taquilla no tiene cola offline de ventas (la cola de `lib/offline` es solo de
+  escaneos de acceso); el reintento con la misma `clave_idempotencia` devuelve la venta ya creada, así que tampoco se
+  redime dos veces. El selector avisa que se necesita conexión.
+- **Tipos viejos** (BONO COMFAMILIAR `bono_comfamiliar`, BONO COOMEVA `bono_coomeva`, REDENCIÓN BONO `redencion_bono` /
+  `coomeva_qr` en producción): funcionan hasta el **2026-12-31** para los bonos 2026 del Excel. Desde el 2027-01-01
+  (Bogotá) la taquilla no los muestra y el servidor los rechaza. Lo decide la constante `FIN_BONOS_VIEJOS` en
+  `lib/bonos/taquilla.ts` (con prueba); no hay que correr nada. Su casilla "Escanear el bono" sigue igual hasta entonces;
+  la redención nueva no la pide. PÁGINA WEB no cambia.
+- **Auditoría:** cada venta con bonos deja `venta / redimir_bonos` con lo redimido; las filas de `RedencionBono` llevan
+  `creado_por` y, al anularse, motivo/usuario/fecha.
+- **Detalle del lote** (`/admin/bonos/lote/[anio]/[numero]`): cada redención enlaza a su venta (número y fecha).
+- Pendiente: anular UNA manilla suelta (`/admin/manillas`) no devuelve el bono (se usa para reponer manillas); para
+  devolver bonos se anula o corrige la venta.
+
+### Parte 2 — correcciones de la revisión (2026-12-21)
+- **Anular después del cierre.** `anularRedencionesVentaTx` ahora bloquea las entregas de esas redenciones y luego sus
+  líneas (mismo orden que en todo lado) y lee después del bloqueo. Si la entrega **ya se cerró** por vencimiento, lo
+  devuelto pasa a **vencido = ingreso del parque** en la misma transacción (`revencerLineasTx`: crea o suma el
+  `VencimientoBono` de la línea, con fecha = vence de la entrega), así `ingresosPorVencimiento` lo toma y el saldo queda
+  en 0. **Decisión distinta a lo pedido para "vencida pero sin cerrar":** ahí el saldo vuelve a la línea y el cierre de
+  siempre se lo lleva. Si se creara ya el `VencimientoBono` con solo lo devuelto, `cerrarVencidos` vería la línea como
+  "ya cerrada" y perdería el resto de su saldo. La carrera con `cerrarVencidos` queda cubierta por el bloqueo de la entrega.
+- **Corregir después del vencimiento.** En una corrección, por lote y paquete la venta nueva **retoma** hasta lo que
+  redimió la original, sobre las mismas líneas y con la **fecha de la redención original** (`retomarRedencionesTx`): no
+  es redención nueva y no choca con "lote vencido" ni con entrega cerrada. Lo que pase de esa cantidad es redención nueva
+  validada con hoy. Lo que la original tenía y la nueva no retoma: vuelve al saldo, o pasa a vencido si la entrega ya
+  se cerró. El selector de la corrección (`saldosRedimibles` con `devolver`) muestra esos bonos aunque estén vencidos o
+  cerrados, solo hasta la cantidad devuelta (`retoma`), y la vista previa los toma primero, igual que el servidor.
+- **Flujo de caja (`lib/flujo/flujo-bd.ts`).** La plata de Página Web y de los bonos viejos NO se registra en ningún otro
+  lado del flujo (no hay abono ni movimiento de tesorería para ella): su PREPAGADO de taquilla se sigue contando. Lo
+  único que se aparta es el PREPAGADO de las líneas de **bono empresarial** (por venta, lo menor entre el PREPAGADO y el
+  valor de esas líneas), porque esa plata ya entró como abono de la empresa a su cuenta por cobrar ("Pagos de clientes").
+  Ojo: si una entrega se registró sin cuenta por cobrar ("ya cobrada por fuera"), ese dinero no aparece en el flujo por
+  ningún lado; hay que registrarlo como abono o movimiento de tesorería.
+- **Tope de PREPAGADO en el servidor.** La suma pagada con PREPAGADO no puede pasar del valor de las líneas prepagadas
+  (bono empresarial + tipos con `es_prepagado`). Riesgo: si en caja se usaba PREPAGADO para cobrar otros tipos pagados
+  por transferencia (p. ej. eventos), ahora se rechaza: hay que marcar esos tipos como prepagados o usar TRANSFERENCIA.
+- **Bonos viejos en una corrección.** Desde el 2027-01-01, una venta que tenga BONO COMFAMILIAR / BONO COOMEVA /
+  REDENCIÓN BONO no se puede corregir (se perderían esas personas, la taquilla ya no los ofrece): solo se anula. Se
+  bloquea en la pantalla y en el servidor.
+- **Nota (sin cambio):** el "recaudado" por turno del cierre (`lib/reportes/cierre.ts`, `total_cobrado`) y la capa
+  `analitica` cuentan las líneas de bono empresarial como venta del día, PREPAGADO incluido. Es lo esperado ("venta del
+  día que no entra al cajón"), pero quien lea "recaudado" por turno debe saber que incluye lo prepagado; el arqueo
+  sí lo separa (`yaRecaudado`).
+- Concurrencia: una corrección bloquea las entregas de la original y luego las de los lotes nuevos. Si dos operaciones
+  cruzan lotes en orden contrario, PostgreSQL detecta el interbloqueo y una de las dos falla con "intenta de nuevo";
+  no se corrompe nada.
+

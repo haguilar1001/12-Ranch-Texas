@@ -1,4 +1,5 @@
 import type { TipoLinea } from "./calculo";
+import type { EntradaBono } from "../bonos/taquilla";
 
 export interface EntradaLinea {
   tipo_visitante_id: string;
@@ -28,6 +29,11 @@ export interface EntradaPago {
 
 export interface EntradaVenta {
   lineas: EntradaLinea[];
+  /**
+   * Bonos empresariales a redimir en este tiquete (empresa + lote/año + paquete + cantidad).
+   * El precio NO viene de aquí: el servidor lo toma de la línea de entrega del bono, bajo bloqueo.
+   */
+  bonos?: EntradaBono[];
   pagos: EntradaPago[];
   /**
    * Llave que identifica ESTE intento de registro. La taquilla la genera una vez por
@@ -56,4 +62,6 @@ export interface ContextoVenta {
   usuarioRol: string;
   turnoId: string;
   cajaNombre: string;
+  /** Día de Bogotá (YYYY-MM-DD) con el que se juzgan vencimientos y el corte de los bonos viejos. Por defecto, hoy. Solo para scripts de prueba. */
+  hoy?: string;
 }

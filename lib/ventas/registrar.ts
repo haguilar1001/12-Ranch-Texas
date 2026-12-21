@@ -11,6 +11,19 @@ import { textoManilla, type DatosManilla } from "../impresion";
 import type { ContextoVenta, EntradaVenta, ResultadoVenta } from "./tipos";
 import { fechaBogota } from "../tiempo";
 import { crearCxcVentaTx, anularCxcVentaTx, CODIGO_CREDITO } from "../cxc/cxc-bd";
+import {
+  registrarRedencionTx, anularRedencionesConDetalleTx, revencerLineasTx, retomarRedencionesTx,
+  type FilaRedencion, type RedencionAnulada,
+} from "../bonos/bonos-bd";
+import {
+  CODIGO_TIPO_BONO, bonoViejoRetirado, bonosViejosRetiradosEn, errorPrepagado, lineasDeRedencion, normalizarBonos,
+  FIN_BONOS_VIEJOS, type EntradaBono,
+} from "../bonos/taquilla";
+import { montoPrepagado } from "../caja/medios";
+import { registrarAuditoria } from "../audit";
+
+/** Error de negocio dentro de la transacción de la venta: deshace todo y se le muestra al cajero. */
+class ErrorVenta extends Error {}
 
 const PARQUE = "Ranch Texas";
 
@@ -34,7 +47,12 @@ export async function crearVenta(
   entrada: EntradaVenta,
   correccion?: CorreccionVenta,
 ): Promise<ResultadoVenta> {
-  if (!entrada.lineas?.length) return { ok: false, error: "La venta no tiene líneas." };
+  const entradaLineas = entrada.lineas ?? [];
+  if (!entradaLineas.length && !entrada.bonos?.length) return { ok: false, error: "La venta no tiene líneas." };
+  const hoy = ctx.hoy ?? fechaBogota();
+  const nb = normalizarBonos(entrada.bonos);
+  if (!nb.ok) return { ok: false, error: nb.error };
+  const bonos: EntradaBono[] = nb.bonos;
 
   // ¿Este intento ya había entrado? Pasa cuando se cae el internet justo después de
   // que el servidor grabó: el cajero no vio respuesta y volvió a darle "Registrar".
@@ -47,13 +65,38 @@ export async function crearVenta(
     if (yaEsta) return { ok: true, numero_venta: yaEsta.numero_venta, venta_id: yaEsta.id, repetida: true };
   }
 
-  const ids = [...new Set(entrada.lineas.map((l) => l.tipo_visitante_id))];
+  const ids = [...new Set(entradaLineas.map((l) => l.tipo_visitante_id))];
   const tiposInfo = new Map(
     (await prisma.tipoVisitante.findMany({
       where: { id: { in: ids } },
-      select: { id: true, codigo: true, nombre: true, requiere_escaneo: true, permite_descuento: true, disponible_dias: true, solo_administrador: true },
+      select: { id: true, codigo: true, nombre: true, requiere_escaneo: true, permite_descuento: true, disponible_dias: true, solo_administrador: true, es_prepagado: true },
     })).map((t) => [t.id, t]),
   );
+
+  // Bonos empresariales: la línea de redención solo nace de `bonos` (precio de la entrega, bajo
+  // bloqueo), nunca como línea suelta. Y los tipos viejos de bono se retiran solos después del corte.
+  for (const l of entradaLineas) {
+    const t = tiposInfo.get(l.tipo_visitante_id);
+    if (t?.codigo === CODIGO_TIPO_BONO) return { ok: false, error: "Los bonos empresariales se redimen con el botón «Redimir bono» (empresa y lote)." };
+    if (bonoViejoRetirado(t?.codigo, hoy)) {
+      return { ok: false, error: `${t!.nombre} ya no se recibe en taquilla (solo hasta el ${FIN_BONOS_VIEJOS}): redímelo con «Redimir bono» por empresa y lote.` };
+    }
+  }
+  // Corregir una venta que tiene bonos viejos ya retirados los dejaría por fuera (la taquilla ya no
+  // los ofrece): esa venta solo se puede anular.
+  if (correccion) {
+    const det = await prisma.ventaDetalle.findMany({ where: { venta_id: correccion.ventaId }, select: { tipo_visitante: { select: { codigo: true, nombre: true } } } });
+    const viejos = bonosViejosRetiradosEn(det.map((d) => d.tipo_visitante), hoy);
+    if (viejos.length) {
+      return { ok: false, error: `Esa venta tiene ${viejos.join(", ")}, que ya no se recibe desde el ${FIN_BONOS_VIEJOS}: no se puede corregir sin perder esas personas. Solo se puede anular.` };
+    }
+  }
+
+  let tipoBono: { id: string; nombre: string } | null = null;
+  if (bonos.length) {
+    tipoBono = await prisma.tipoVisitante.findUnique({ where: { codigo: CODIGO_TIPO_BONO }, select: { id: true, nombre: true } });
+    if (!tipoBono) return { ok: false, error: "Falta el tipo de visitante de bonos empresariales: avísale al administrador (migración pendiente)." };
+  }
 
   // Recalcular precios en el SERVIDOR desde la tarifa vigente (no confiar en el cliente).
   const tarifas = new Map<string, { tarifa_id: string | null; valor: number }>();
@@ -65,7 +108,7 @@ export async function crearVenta(
     tarifas.set(id, { tarifa_id: t?.id ?? null, valor: t?.valor ?? 0 });
   }
 
-  const lineas: LineaVenta[] = entrada.lineas.map((l) => {
+  const lineas: LineaVenta[] = entradaLineas.map((l) => {
     const valor = tarifas.get(l.tipo_visitante_id)!.valor;
     const cobrado = resolverValorCobrado(valor, l.tipo_linea, l.valor_cobrado);
     return {
@@ -90,8 +133,17 @@ export async function crearVenta(
     };
   });
 
-  const val = validarVenta(lineas, entrada.pagos ?? []);
-  if (!val.ok) return { ok: false, error: val.errores.join(" ") };
+  // Sin bonos se valida ya. Con bonos, el valor de sus líneas solo se sabe dentro de la transacción
+  // (bajo bloqueo), así que ahí se valida la venta completa, pagos incluidos.
+  // PREPAGADO solo cubre lo que ya venía pago (bonos y tipos prepagados).
+  const medioPrepagado = await prisma.medioPago.findUnique({ where: { codigo: "prepagado" }, select: { id: true } });
+  const esLineaPrepagada = (id: string) => (!!tipoBono && id === tipoBono.id) || !!tiposInfo.get(id)?.es_prepagado;
+  if (!bonos.length) {
+    const val = validarVenta(lineas, entrada.pagos ?? []);
+    if (!val.ok) return { ok: false, error: val.errores.join(" ") };
+    const ep = errorPrepagado(entrada.pagos ?? [], medioPrepagado?.id ?? null, montoPrepagado(lineas, esLineaPrepagada));
+    if (ep) return { ok: false, error: ep };
+  }
 
   // Quién exige escaneo lo dice la BD, no el cliente: de la taquilla solo se cree la
   // marca de que el cajero sí lo hizo.
@@ -100,7 +152,6 @@ export async function crearVenta(
     return { ok: false, error: `Falta escanear en la aplicación de bonos: ${sinEscanear.join(", ")}.` };
   }
 
-  const totales = calcularTotales(lineas);
   const vencimiento = finDelDiaOperativo();
 
   // Venta a CRÉDITO: queda en cartera a nombre de la empresa, así que exige razón social y NIT.
@@ -113,10 +164,13 @@ export async function crearVenta(
   try {
     const res = await prisma.$transaction(async (tx) => {
       // Corrección: primero se cae la original (con sus manillas) y después nace la nueva.
+      let devueltos: RedencionAnulada[] = [];
       if (correccion) {
         const ahora = new Date();
-        await tx.venta.update({
-          where: { id: correccion.ventaId },
+        // Condicionado a que siga viva: si otro supervisor la anuló o la corrigió mientras tanto,
+        // esta corrección no sigue (si no, sus bonos se redimirían dos veces).
+        const anulada = await tx.venta.updateMany({
+          where: { id: correccion.ventaId, estado: { not: "anulada" } },
           data: {
             estado: "anulada",
             motivo_anulacion: correccion.motivo,
@@ -125,6 +179,7 @@ export async function crearVenta(
             actualizado_por: ctx.usuarioId,
           },
         });
+        if (anulada.count !== 1) throw new ErrorVenta("Esa venta ya fue anulada o corregida por otra persona. Recarga la página.");
         await tx.manilla.updateMany({
           where: { venta_detalle: { venta_id: correccion.ventaId }, estado: { not: "anulada" } },
           data: { estado: "anulada", anulada_en: ahora, anulada_por: ctx.usuarioId, motivo_anulacion: correccion.motivo },
@@ -135,7 +190,50 @@ export async function crearVenta(
         });
         // Si la original era a crédito, su cuenta por cobrar se anula (lo abonado queda a favor).
         await anularCxcVentaTx(tx, correccion.ventaId, correccion.motivo, ctx.usuarioId);
+        // Sus bonos se anulan ANTES de redimir los de la venta nueva, que los vuelve a tomar (con la
+        // fecha original) en esta misma transacción: ni se pierden ni se cuentan dos veces.
+        devueltos = await anularRedencionesConDetalleTx(tx, correccion.ventaId, `CORRECCIÓN: ${correccion.motivo}`, ctx.usuarioId);
       }
+
+      // Bonos empresariales: se redimen aquí, bajo bloqueo del lote (FOR UPDATE), y su precio es el
+      // valor de PARQUE de la línea de entrega. Una línea de venta por cada valor distinto.
+      const itemsBono: { linea: LineaVenta; redencionIds: string[] }[] = [];
+      for (const b of bonos) {
+        // En una corrección, primero se retoma lo que había redimido la original de ese lote y paquete;
+        // solo lo que pase de ahí es redención nueva (con la fecha y el vencimiento de hoy).
+        const filas: FilaRedencion[] = [];
+        let falta = b.cantidad;
+        if (devueltos.length) {
+          const rt = await retomarRedencionesTx(tx, devueltos, b, ctx.usuarioId);
+          filas.push(...rt.filas);
+          falta -= rt.tomado;
+        }
+        if (falta > 0) {
+          const r = await registrarRedencionTx(tx, { ...b, cantidad: falta, fecha: hoy, usuarioId: ctx.usuarioId });
+          if (!r.ok) throw new ErrorVenta(`Bono del lote ${b.lote}/${b.anio}: ${r.error}`);
+          filas.push(...r.datos.filas);
+        }
+        for (const g of lineasDeRedencion(filas)) {
+          itemsBono.push({
+            redencionIds: g.redencionIds,
+            linea: {
+              tipo_visitante_id: tipoBono!.id, codigo: CODIGO_TIPO_BONO, cantidad: g.cantidad,
+              valor_lista: g.valorParque, valor_cobrado: g.valorParque, tipo_linea: "pago",
+              escaneado: false, permite_descuento: false, disponible_hoy: true, permitido_rol: true,
+            },
+          });
+        }
+      }
+      // Lo que la original redimió y la nueva no retomó: si su entrega ya se cerró, pasa a vencido (ingreso).
+      if (devueltos.length) await revencerLineasTx(tx, devueltos.map((d) => d.detalleId), ctx.usuarioId);
+      const todas: LineaVenta[] = [...lineas, ...itemsBono.map((i) => i.linea)];
+      if (bonos.length) {
+        const val = validarVenta(todas, entrada.pagos ?? []);
+        if (!val.ok) throw new ErrorVenta(val.errores.join(" ") + " (Si el valor del bono cambió, quítalo y vuelve a agregarlo.)");
+        const ep = errorPrepagado(entrada.pagos ?? [], medioPrepagado?.id ?? null, montoPrepagado(todas, esLineaPrepagada));
+        if (ep) throw new ErrorVenta(ep);
+      }
+      const totales = calcularTotales(todas);
 
       const agg = await tx.venta.aggregate({ where: { turno_id: ctx.turnoId }, _max: { numero_venta: true } });
       const numero = (agg._max.numero_venta ?? 0) + 1;
@@ -209,13 +307,16 @@ export async function crearVenta(
       }
 
       let correlativo = 0;
-      for (const l of lineas) {
-        const info = tiposInfo.get(l.tipo_visitante_id);
+      const items = [...lineas.map((l) => ({ linea: l, redencionIds: [] as string[] })), ...itemsBono];
+      for (const { linea: l, redencionIds } of items) {
+        const esBono = redencionIds.length > 0;
+        const info = esBono ? { codigo: CODIGO_TIPO_BONO, nombre: tipoBono!.nombre } : tiposInfo.get(l.tipo_visitante_id);
         const det = await tx.ventaDetalle.create({
           data: {
             venta_id: venta.id,
             tipo_visitante_id: l.tipo_visitante_id,
-            tarifa_id: tarifas.get(l.tipo_visitante_id)!.tarifa_id,
+            // La línea de bono no tiene tarifa: su precio es el de la entrega del bono.
+            tarifa_id: esBono ? null : tarifas.get(l.tipo_visitante_id)!.tarifa_id,
             tipo_linea: l.tipo_linea,
             cantidad: l.cantidad,
             valor_lista: l.valor_lista,
@@ -228,6 +329,9 @@ export async function crearVenta(
             creado_por: ctx.usuarioId,
           },
         });
+        if (esBono) {
+          await tx.redencionBono.updateMany({ where: { id: { in: redencionIds } }, data: { venta_id: venta.id, venta_detalle_id: det.id } });
+        }
 
         // Los bebés entran en brazos y no llevan manilla: cuentan como asistentes
         // para el aforo, pero no se les imprime ni se les genera un QR que escanear.
@@ -271,8 +375,15 @@ export async function crearVenta(
       return { numero, venta_id: venta.id };
     });
 
+    if (bonos.length) {
+      await registrarAuditoria({
+        usuario_id: ctx.usuarioId, entidad: "venta", entidad_id: res.venta_id, accion: "redimir_bonos",
+        datos_despues: { numero_venta: res.numero, fecha: hoy, bonos: bonos.map((b) => ({ ...b })) },
+      });
+    }
     return { ok: true, numero_venta: res.numero, venta_id: res.venta_id };
   } catch (e) {
+    if (e instanceof ErrorVenta) return { ok: false, error: e.message };
     // Dos peticiones con la MISMA llave a la vez: una ganó la carrera y la otra choca
     // contra el índice único. No es un error para el cajero: la venta sí quedó.
     if (entrada.clave_idempotencia && (e as { code?: string })?.code === "P2002") {

@@ -80,7 +80,7 @@ export default async function LotePage({ params }: { params: Promise<{ anio: str
                     {e.redenciones.map((r) => (
                       <tr key={r.id} className={`border-t border-ranch-marron/10 ${r.anulada ? "text-gray-400 line-through" : ""}`}>
                         <td className="py-1">{fechaAMD(r.fecha)}</td><td>{r.paquete}</td><td className="text-right">{r.cantidad}</td>
-                        <td className="text-right">{formatearCOP(r.valorParque)}</td><td className="text-right">{formatearCOP(r.valorRestaurante)}</td><td>{r.ventaNumero ?? "—"}</td>
+                        <td className="text-right">{formatearCOP(r.valorParque)}</td><td className="text-right">{formatearCOP(r.valorRestaurante)}</td><td>{r.ventaId ? <Link href={`/imprimir/venta/${r.ventaId}`} className="underline">#{r.ventaNumero} · {r.ventaFecha ? fechaAMD(r.ventaFecha) : ""}</Link> : "—"}{r.anulada && r.motivoAnulacion ? <span className="block no-underline">{r.motivoAnulacion}</span> : null}</td>
                       </tr>
                     ))}
                   </tbody>

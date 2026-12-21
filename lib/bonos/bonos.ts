@@ -208,6 +208,37 @@ export function validarRedencion(cantidad: number, lineas: LineaRedimible[], hoy
   return { ok: true, datos: r.aplicaciones };
 }
 
+/**
+ * Bonos que hay que pasar a vencido en una línea cuya entrega YA SE CERRÓ: lo que quedó con saldo por
+ * una redención anulada después del cierre. Entregas abiertas (aunque vencidas) o anuladas: 0.
+ */
+export function cantidadARevencer(l: { cerrada: boolean; anulada: boolean; cantidad: number; redimido: number; vencido: number }): number {
+  if (!l.cerrada || l.anulada) return 0;
+  return saldoLinea(l);
+}
+
+/**
+ * Corrección: de las redenciones anuladas de la venta original (`pool`), cuáles vuelve a tomar la venta
+ * nueva para este lote y paquete, hasta `cantidad`, primero la entrega más vieja.
+ */
+export function repartirRetoma(
+  b: { clienteId: string; anio: number; lote: number; paqueteId: string; cantidad: number },
+  pool: { clienteId: string; anio: number; lote: number; paqueteId: string; cantidad: number; fechaEntrega: string }[],
+): { indice: number; cantidad: number }[] {
+  let resto = b.cantidad;
+  const out: { indice: number; cantidad: number }[] = [];
+  const idx = pool.map((o, i) => ({ o, i }))
+    .filter(({ o }) => o.cantidad > 0 && o.clienteId === b.clienteId && o.anio === b.anio && o.lote === b.lote && o.paqueteId === b.paqueteId)
+    .sort((x, y) => x.o.fechaEntrega.localeCompare(y.o.fechaEntrega) || x.i - y.i);
+  for (const { o, i } of idx) {
+    if (resto <= 0) break;
+    const c = Math.min(resto, o.cantidad);
+    out.push({ indice: i, cantidad: c });
+    resto -= c;
+  }
+  return out;
+}
+
 // ------------------------------------------------------------------ Validaciones de captura
 
 export interface LineaEntregaEntrada { paqueteId: string; cantidad: number; descripcion?: string | null }

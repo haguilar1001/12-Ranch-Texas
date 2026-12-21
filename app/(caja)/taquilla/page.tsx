@@ -6,6 +6,8 @@ import { turnoAbiertoDe } from "@/lib/caja/turno";
 import { diaOperativoDe } from "@/lib/tarifas/disponibilidad";
 import { etiquetaMedio } from "@/lib/caja/medios";
 import TaquillaClient, { type VentaACorregir } from "./TaquillaClient";
+import { fechaBogota } from "@/lib/tiempo";
+import { CODIGO_TIPO_BONO, FIN_BONOS_VIEJOS, bonosViejosRetiradosEn, tipoEnBotonera } from "@/lib/bonos/taquilla";
 
 export const dynamic = "force-dynamic";
 
@@ -18,6 +20,27 @@ function Aviso({ texto }: { texto: string }) {
       </Link>
     </main>
   );
+}
+
+type RedencionCargada = {
+  cantidad: number; valor_parque: number;
+  detalle: { paquete_id: string; paquete: { nombre: string }; entrega: { lote: { anio: number; numero: number; cliente_id: string; cliente: { nombre: string } } } };
+};
+
+/** Redenciones de la venta original agrupadas como las arma la taquilla (empresa + lote + paquete). */
+function bonosDeVenta(rs: RedencionCargada[]): VentaACorregir["bonos"] {
+  const m = new Map<string, VentaACorregir["bonos"][number]>();
+  for (const r of rs) {
+    const lo = r.detalle.entrega.lote;
+    const k = `${lo.cliente_id}|${lo.anio}|${lo.numero}|${r.detalle.paquete_id}`;
+    const x = m.get(k) ?? { clienteId: lo.cliente_id, cliente: lo.cliente.nombre, anio: lo.anio, lote: lo.numero, paqueteId: r.detalle.paquete_id, paquete: r.detalle.paquete.nombre, cantidad: 0, partes: [] };
+    x.cantidad += r.cantidad;
+    const unit = r.cantidad > 0 ? Math.round(r.valor_parque / r.cantidad) : 0;
+    const p = x.partes.find((y) => y.valorParque === unit);
+    if (p) p.cantidad += r.cantidad; else x.partes.push({ valorParque: unit, cantidad: r.cantidad });
+    m.set(k, x);
+  }
+  return [...m.values()];
 }
 
 export default async function TaquillaPage({
@@ -54,8 +77,12 @@ export default async function TaquillaPage({
     const v = await prisma.venta.findUnique({
       where: { id: corrige },
       include: {
-        detalle: true,
+        detalle: { include: { tipo_visitante: { select: { codigo: true, nombre: true } } } },
         pagos: true,
+        redenciones_bono: {
+          where: { anulada: false },
+          include: { detalle: { include: { paquete: { select: { nombre: true } }, entrega: { include: { lote: { include: { cliente: { select: { nombre: true } } } } } } } } },
+        },
         usuario: { select: { nombre: true } },
         turno: { include: { caja: { select: { nombre: true } } } },
       },
@@ -66,12 +93,18 @@ export default async function TaquillaPage({
     if (!["abierto", "reabierto"].includes(v.turno.estado)) {
       return <Aviso texto="El turno de esa venta ya está cerrado: a estas alturas solo se puede anular, no corregir." />;
     }
+    // Bonos viejos ya retirados: corregirla los dejaría por fuera (la taquilla ya no los ofrece).
+    const viejos = bonosViejosRetiradosEn(v.detalle.map((d) => d.tipo_visitante), fechaBogota());
+    if (viejos.length) {
+      return <Aviso texto={`Esa venta tiene ${viejos.join(", ")}, que ya no se recibe desde el ${FIN_BONOS_VIEJOS}: no se puede corregir sin perder esas personas. Solo se puede anular.`} />;
+    }
 
     correccion = {
       id: v.id,
       numero: v.numero_venta,
       cajeroOriginal: v.usuario?.nombre ?? "—",
-      lineas: v.detalle.map((d) => ({
+      // Las líneas de bono no se editan como tipo: vuelven como bonos (abajo) y se redimen de nuevo.
+      lineas: v.detalle.filter((d) => d.tipo_visitante.codigo !== CODIGO_TIPO_BONO).map((d) => ({
         tipo_visitante_id: d.tipo_visitante_id,
         cantidad: d.cantidad,
         tipo_linea: d.tipo_linea as VentaACorregir["lineas"][number]["tipo_linea"],
@@ -83,6 +116,7 @@ export default async function TaquillaPage({
         motivo_descuento: d.motivo_descuento,
         autorizado_por: d.autorizado_por,
       })),
+      bonos: bonosDeVenta(v.redenciones_bono),
       pagos: v.pagos.map((p) => ({ medio_pago_id: p.medio_pago_id, monto: p.monto })),
       comprador: {
         nombre: v.comprador_nombre ?? "",
@@ -139,7 +173,9 @@ export default async function TaquillaPage({
     }),
   ]);
 
-  const tipos = tiposRaw.map((t) => ({
+  // Ni el tipo de redención (entra por "Redimir bono") ni los bonos viejos después del corte.
+  const hoy = fechaBogota();
+  const tipos = tiposRaw.filter((t) => tipoEnBotonera(t.codigo, hoy)).map((t) => ({
     id: t.id,
     nombre: t.nombre,
     codigo: t.codigo,

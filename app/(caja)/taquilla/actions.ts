@@ -8,6 +8,8 @@ import { turnoAbiertoDe } from "@/lib/caja/turno";
 import { crearVenta } from "@/lib/ventas/registrar";
 import type { EntradaVenta, ResultadoVenta } from "@/lib/ventas/tipos";
 import { esCelularColombiano, esEmailValido } from "@/lib/contacto";
+import { saldosRedimibles, type SaldoRedimible } from "@/lib/bonos/bonos-bd";
+import { fechaBogota } from "@/lib/tiempo";
 
 /**
  * Sin nombre y celular del comprador no hay venta.
@@ -55,6 +57,28 @@ export async function buscarClientePorCelular(celular: string): Promise<ClienteE
     select: { nombre: true, documento: true, email: true, razon_social: true, nit: true, activo: true },
   });
   return cliente?.activo ? cliente : null;
+}
+
+/**
+ * Bonos empresariales que se pueden redimir HOY (Bogotá): lote + paquete con saldo, sin vencer ni
+ * cerrar. Se pide fresco cada vez que el cajero abre "Redimir bono"; el servidor vuelve a validar
+ * todo bajo bloqueo al registrar la venta.
+ *
+ * `corrigeVentaId` (solo supervisor): lo que redimió esa venta vuelve a contar como disponible,
+ * porque al guardar la corrección esas redenciones se anulan y la venta nueva las vuelve a tomar.
+ */
+export async function bonosRedimibles(corrigeVentaId?: string | null): Promise<{ ok: true; hoy: string; filas: SaldoRedimible[] } | { ok: false; error: string }> {
+  const s = await obtenerSesion();
+  if (!s || !["cajero", "supervisor", "administrador"].includes(s.rol)) return { ok: false, error: "Tu rol no puede redimir bonos." };
+  const hoy = fechaBogota();
+  let devolver: Map<string, number> | undefined;
+  if (corrigeVentaId) {
+    if (!tieneRol(s.rol, "supervisor")) return { ok: false, error: "Solo un supervisor puede corregir una venta." };
+    const rs = await prisma.redencionBono.findMany({ where: { venta_id: corrigeVentaId, anulada: false }, select: { detalle_id: true, cantidad: true } });
+    devolver = new Map();
+    for (const r of rs) devolver.set(r.detalle_id, (devolver.get(r.detalle_id) ?? 0) + r.cantidad);
+  }
+  return { ok: true, hoy, filas: await saldosRedimibles(hoy, undefined, devolver) };
 }
 
 export async function registrarVenta(entrada: EntradaVenta): Promise<ResultadoVenta> {

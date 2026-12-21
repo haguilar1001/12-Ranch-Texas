@@ -454,5 +454,18 @@ Notas de la fase:
 ## Bonos empresariales — parte 1 (pantallas)
 - [x] Capa de datos y lógica pura (`lib/bonos`) + migración (sin aplicar en local)
 - [x] Pantallas `/admin/bonos` (tablero, nueva entrega, detalle de lote, paquetes, cierre de vencidos, Excel) + menú
-- [ ] Probar contra Postgres local con la migración aplicada
-- [ ] Parte 2: redención en taquilla
+- [x] Probar contra Postgres local con la migración aplicada
+- [x] Parte 2: redención en taquilla (2026-12-21, ver abajo)
+
+## Bonos empresariales — parte 2 (redención en taquilla) (2026-12-21)
+- [x] Tipo `bono_empresarial` (migración `20261221150000_bonos_taquilla`, aplicada en LOCAL; falta producción con el deploy)
+- [x] "Redimir bono" en taquilla: empresa → lote/año + paquete (entrega, vence, saldo) → cantidad; PREPAGADO sugerido
+- [x] Servidor: redime dentro de la transacción de la venta (bloqueo del lote), precio = parque de la entrega, una línea por valor
+- [x] Anular venta devuelve los bonos; corrección anula y vuelve a redimir en la misma transacción
+- [x] Tipos viejos (Bono Comfamiliar, Bono Coomeva, Redención Bono) se retiran solos el 2027-01-01 (`FIN_BONOS_VIEJOS`)
+- [x] Detalle del lote: redenciones con enlace a la venta
+- [x] Pruebas: `tests/bonos-taquilla.test.ts` + `scripts/verificar-bonos-taquilla.ts` (base local, 45 verificaciones en verde)
+- [x] Correcciones de la revisión: anular tras el cierre → vencido; corrección tras el vencimiento retoma con la fecha
+      original; flujo sin doble conteo de bonos; tope de PREPAGADO; corrección bloqueada con bonos viejos retirados
+- [ ] Producción: confirmar los códigos de los tipos viejos (`SELECT codigo, nombre FROM tipos_visitante WHERE nombre ILIKE '%bono%'`)
+- [ ] Prueba manual del cajero en taquilla con un lote real 2027

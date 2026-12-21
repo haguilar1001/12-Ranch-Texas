@@ -2,10 +2,11 @@ import { Prisma } from "@prisma/client";
 import { prisma, type Tx } from "@/lib/db";
 import { registrarAuditoria } from "@/lib/audit";
 import { aplicarSaldoAFavorTx } from "@/lib/cxc/cxc-bd";
+import { fechaBogota } from "@/lib/tiempo";
 import {
   validarEntrega, validarAnulacionEntrega, validarCambioVencimiento, validarValorPaquete, validarRedencion,
   valorVigente, totalesEntrega, totalizar, estadoLinea, saldoLinea, cantidadActiva, vencimientosPorRegistrar, estaVencida,
-  validarTotalesEntrega, entregaCerrable, ingresoVencidos,
+  validarTotalesEntrega, entregaCerrable, ingresoVencidos, cantidadARevencer, repartirRetoma,
   type EntregaEntrada, type EstadoBono, type Res, type Totales, type ValorPaquete,
 } from "./bonos";
 
@@ -299,7 +300,9 @@ export interface RedencionEntrada {
  * (FOR UPDATE) para que dos cajas no rediman el mismo saldo a la vez. Rechaza lote vencido o sin saldo.
  * Puede partirse en varias filas si el saldo está repartido en varias entregas del mismo lote.
  */
-export async function registrarRedencionTx(tx: Tx, r: RedencionEntrada): Promise<Res<{ redencionIds: string[]; valorParque: number; valorRestaurante: number }>> {
+export interface FilaRedencion { redencionId: string; detalleId: string; cantidad: number; valorParqueUnitario: number; valorRestauranteUnitario: number }
+
+export async function registrarRedencionTx(tx: Tx, r: RedencionEntrada): Promise<Res<{ redencionIds: string[]; valorParque: number; valorRestaurante: number; filas: FilaRedencion[] }>> {
   const lote = await tx.loteBono.findUnique({ where: { anio_numero: { anio: r.anio, numero: r.lote } } });
   if (!lote || lote.cliente_id !== r.clienteId) return { ok: false, error: `El lote ${r.lote} de ${r.anio} no es de esa empresa.` };
   // Orden de bloqueo: entregas del lote y luego las líneas (igual que cierre y anulación).
@@ -318,7 +321,7 @@ export async function registrarRedencionTx(tx: Tx, r: RedencionEntrada): Promise
     saldo: l.entrega.cerrada_en ? 0 : saldoLinea({ cantidad: l.cantidad, redimido: cantidadActiva(l.redenciones), vencido: l.vencimiento?.cantidad ?? 0 }),
   })), r.fecha);
   if (!v.ok) return v;
-  const out = { redencionIds: [] as string[], valorParque: 0, valorRestaurante: 0 };
+  const out = { redencionIds: [] as string[], valorParque: 0, valorRestaurante: 0, filas: [] as FilaRedencion[] };
   for (const a of v.datos) {
     const l = lineas.find((x) => x.id === a.detalleId)!;
     const vp = a.cantidad * l.valor_parque, vr = a.cantidad * l.valor_restaurante;
@@ -326,17 +329,106 @@ export async function registrarRedencionTx(tx: Tx, r: RedencionEntrada): Promise
       data: { detalle_id: l.id, fecha: aFecha(r.fecha), cantidad: a.cantidad, valor_parque: vp, valor_restaurante: vr, venta_id: r.ventaId ?? null, venta_detalle_id: r.ventaDetalleId ?? null, creado_por: r.usuarioId },
     });
     out.redencionIds.push(red.id); out.valorParque += vp; out.valorRestaurante += vr;
+    out.filas.push({ redencionId: red.id, detalleId: l.id, cantidad: a.cantidad, valorParqueUnitario: l.valor_parque, valorRestauranteUnitario: l.valor_restaurante });
   }
   return { ok: true, datos: out };
 }
 
-/** Al anular una venta de taquilla, sus redenciones se anulan y el saldo vuelve al lote. */
-export async function anularRedencionesVentaTx(tx: Tx, ventaId: string, motivo: string, usuarioId: string): Promise<number> {
-  const u = await tx.redencionBono.updateMany({
+/** Redención anulada de una venta, con lo necesario para volver a tomarla en una corrección. */
+export interface RedencionAnulada {
+  detalleId: string; entregaId: string; clienteId: string; anio: number; lote: number; paqueteId: string;
+  fechaEntrega: string; cantidad: number; fecha: string; valorParqueUnitario: number; valorRestauranteUnitario: number;
+}
+
+/**
+ * Anula las redenciones activas de una venta. Bloquea primero sus entregas y luego las líneas (el mismo
+ * orden que redención, cierre y anulación de entregas) y lee DESPUÉS del bloqueo. No decide qué pasa
+ * con el saldo devuelto: eso lo hace `revencerLineasTx` (o lo deja así quien llama).
+ */
+export async function anularRedencionesConDetalleTx(tx: Tx, ventaId: string, motivo: string, usuarioId: string): Promise<RedencionAnulada[]> {
+  const previas = await tx.redencionBono.findMany({ where: { venta_id: ventaId, anulada: false }, select: { detalle: { select: { entrega_id: true } } } });
+  if (!previas.length) return [];
+  const entregas = [...new Set(previas.map((p) => p.detalle.entrega_id))].sort();
+  await tx.$queryRaw`SELECT id FROM entregas_bono WHERE id = ANY(${entregas}) ORDER BY id FOR UPDATE`;
+  await tx.$queryRaw`SELECT id FROM entregas_bono_detalle WHERE entrega_id = ANY(${entregas}) ORDER BY id FOR UPDATE`;
+  const rs = await tx.redencionBono.findMany({
     where: { venta_id: ventaId, anulada: false },
+    include: { detalle: { select: { id: true, paquete_id: true, valor_parque: true, valor_restaurante: true, entrega: { select: { id: true, fecha_entrega: true, lote: { select: { cliente_id: true, anio: true, numero: true } } } } } } },
+  });
+  if (!rs.length) return [];
+  await tx.redencionBono.updateMany({
+    where: { id: { in: rs.map((r) => r.id) }, anulada: false },
     data: { anulada: true, motivo_anulacion: motivo.trim(), anulado_por: usuarioId, anulado_en: new Date(), actualizado_por: usuarioId },
   });
-  return u.count;
+  return rs.map((r) => ({
+    detalleId: r.detalle_id, entregaId: r.detalle.entrega.id, clienteId: r.detalle.entrega.lote.cliente_id, anio: r.detalle.entrega.lote.anio,
+    lote: r.detalle.entrega.lote.numero, paqueteId: r.detalle.paquete_id, fechaEntrega: dia(r.detalle.entrega.fecha_entrega), cantidad: r.cantidad, fecha: dia(r.fecha),
+    valorParqueUnitario: r.detalle.valor_parque, valorRestauranteUnitario: r.detalle.valor_restaurante,
+  }));
+}
+
+/**
+ * Líneas de entregas YA CERRADAS por vencimiento que quedaron con saldo (porque se anuló una redención
+ * después del cierre): ese saldo ya no se puede redimir ni se volvería a cerrar, así que pasa a vencido
+ * (ingreso del parque) en su `VencimientoBono` (se crea o se le suma), con fecha = vence de la entrega.
+ * Las entregas vencidas pero aún sin cerrar no se tocan: el cierre se lleva ese saldo como siempre.
+ * Quien llama ya tiene bloqueadas las entregas y líneas. Devuelve cuántos bonos pasaron a vencidos.
+ */
+export async function revencerLineasTx(tx: Tx, detalleIds: string[], usuarioId: string): Promise<number> {
+  if (!detalleIds.length) return 0;
+  const ls = await tx.entregaBonoDetalle.findMany({
+    where: { id: { in: [...new Set(detalleIds)] } },
+    include: { entrega: { select: { estado: true, cerrada_en: true, vence: true } }, redenciones: { select: { cantidad: true, anulada: true } }, vencimiento: true },
+  });
+  let total = 0;
+  for (const l of ls) {
+    const c = cantidadARevencer({ cerrada: !!l.entrega.cerrada_en, anulada: l.entrega.estado !== "activa", cantidad: l.cantidad, redimido: cantidadActiva(l.redenciones), vencido: l.vencimiento?.cantidad ?? 0 });
+    if (c <= 0) continue;
+    if (l.vencimiento) {
+      await tx.vencimientoBono.update({
+        where: { id: l.vencimiento.id },
+        data: { cantidad: { increment: c }, valor_parque: { increment: c * l.valor_parque }, valor_restaurante: { increment: c * l.valor_restaurante }, actualizado_por: usuarioId },
+      });
+    } else {
+      await tx.vencimientoBono.create({
+        data: { detalle_id: l.id, fecha: l.entrega.vence, cantidad: c, valor_parque: c * l.valor_parque, valor_restaurante: c * l.valor_restaurante, creado_por: usuarioId },
+      });
+    }
+    total += c;
+  }
+  return total;
+}
+
+/**
+ * Al anular una venta de taquilla, sus redenciones se anulan: el saldo vuelve al lote si la entrega sigue
+ * abierta, o pasa a vencido (ingreso) si ya se cerró por vencimiento. Devuelve cuántas filas anuló.
+ */
+export async function anularRedencionesVentaTx(tx: Tx, ventaId: string, motivo: string, usuarioId: string): Promise<number> {
+  const rs = await anularRedencionesConDetalleTx(tx, ventaId, motivo, usuarioId);
+  await revencerLineasTx(tx, rs.map((r) => r.detalleId), usuarioId);
+  return rs.length;
+}
+
+/**
+ * Corrección: la venta nueva vuelve a tomar (hasta `cantidad`) los MISMOS bonos que redimió la original
+ * de ese lote y paquete, con la fecha de la redención original. Así una corrección hecha después del
+ * vencimiento no choca con "lote vencido" ni cuenta como redención nueva. `pool` se consume.
+ */
+export async function retomarRedencionesTx(tx: Tx, pool: RedencionAnulada[], b: { clienteId: string; anio: number; lote: number; paqueteId: string; cantidad: number }, usuarioId: string): Promise<{ tomado: number; filas: FilaRedencion[] }> {
+  const aplic = repartirRetoma(b, pool);
+  const filas: FilaRedencion[] = [];
+  for (const a of aplic) {
+    const o = pool[a.indice];
+    o.cantidad -= a.cantidad;
+    const red = await tx.redencionBono.create({
+      data: {
+        detalle_id: o.detalleId, fecha: aFecha(o.fecha), cantidad: a.cantidad, valor_parque: a.cantidad * o.valorParqueUnitario,
+        valor_restaurante: a.cantidad * o.valorRestauranteUnitario, creado_por: usuarioId,
+      },
+    });
+    filas.push({ redencionId: red.id, detalleId: o.detalleId, cantidad: a.cantidad, valorParqueUnitario: o.valorParqueUnitario, valorRestauranteUnitario: o.valorRestauranteUnitario });
+  }
+  return { tomado: filas.reduce((t, f) => t + f.cantidad, 0), filas };
 }
 
 // ------------------------------------------------------------------ Consultas
@@ -432,7 +524,7 @@ export async function consultaLote(anio: number, numero: number, hoy: string) {
             include: {
               paquete: { select: { nombre: true } },
               vencimiento: true,
-              redenciones: { orderBy: { fecha: "asc" }, include: { venta: { select: { numero_venta: true } } } },
+              redenciones: { orderBy: { fecha: "asc" }, include: { venta: { select: { numero_venta: true, creado_en: true } } } },
             },
           },
         },
@@ -450,22 +542,43 @@ export async function consultaLote(anio: number, numero: number, hoy: string) {
       cuentaCobrar: e.cuenta_cobrar,
       redenciones: e.detalle.flatMap((d) => d.redenciones.map((x) => ({
         id: x.id, detalleId: d.id, paquete: d.paquete.nombre, fecha: dia(x.fecha), cantidad: x.cantidad, valorParque: x.valor_parque, valorRestaurante: x.valor_restaurante,
-        ventaNumero: x.venta?.numero_venta ?? null, anulada: x.anulada, motivoAnulacion: x.motivo_anulacion,
+        ventaNumero: x.venta?.numero_venta ?? null, ventaId: x.venta_id, ventaFecha: x.venta ? fechaBogota(x.venta.creado_en) : null,
+        anulada: x.anulada, motivoAnulacion: x.motivo_anulacion,
       }))),
     })),
   };
 }
 
-/** Para la taquilla (parte 2): lotes y paquetes que se pueden redimir hoy, con su saldo. */
-export async function saldosRedimibles(hoy: string, clienteId?: string) {
-  const ls = (await lineasBonos(hoy, { clienteId })).filter((l) => l.saldo > 0 && !l.cerrada && !estaVencida(l.vence, hoy));
-  const m = new Map<string, { clienteId: string; cliente: string; anio: number; lote: number; paqueteId: string; paquete: string; saldo: number; vence: string }>();
+export interface SaldoRedimible {
+  clienteId: string; cliente: string; nit: string | null; anio: number; lote: number; paqueteId: string; paquete: string; saldo: number; vence: string;
+  /** Líneas de entrega con saldo, de la más vieja a la más nueva (el servidor redime en ese orden). */
+  lineas: { detalleId: string; fechaEntrega: string; vence: string; saldo: number; valorParque: number; retoma: number }[];
+}
+
+/**
+ * Para la taquilla (parte 2): lotes y paquetes que se pueden redimir hoy, con su saldo.
+ * `devolver` suma saldo de vuelta (detalleId → cantidad): en una corrección, lo que redimió la venta
+ * original vuelve a estar disponible para la venta nueva.
+ */
+export async function saldosRedimibles(hoy: string, clienteId?: string, devolver?: Map<string, number>): Promise<SaldoRedimible[]> {
+  // Lo que devuelve una corrección se puede volver a tomar aunque la entrega ya esté vencida o cerrada
+  // (se retoma con la fecha original); el resto del saldo solo si la entrega sigue vigente.
+  const ls = (await lineasBonos(hoy, { clienteId }))
+    .map((l) => {
+      const retoma = !l.anulada ? devolver?.get(l.detalleId) ?? 0 : 0;
+      const normal = !l.cerrada && !estaVencida(l.vence, hoy) ? l.saldo : 0;
+      return { ...l, saldo: normal + retoma, retoma };
+    })
+    .filter((l) => l.saldo > 0);
+  const m = new Map<string, SaldoRedimible>();
   for (const l of ls) {
     const k = `${l.loteId}|${l.paqueteId}`;
+    const linea = { detalleId: l.detalleId, fechaEntrega: l.fechaEntrega, vence: l.vence, saldo: l.saldo, valorParque: l.valorParque, retoma: l.retoma };
     const x = m.get(k);
-    if (x) { x.saldo += l.saldo; if (l.vence > x.vence) x.vence = l.vence; }
-    else m.set(k, { clienteId: l.clienteId, cliente: l.cliente, anio: l.anio, lote: l.lote, paqueteId: l.paqueteId, paquete: l.paquete, saldo: l.saldo, vence: l.vence });
+    if (x) { x.saldo += l.saldo; if (l.vence > x.vence) x.vence = l.vence; x.lineas.push(linea); }
+    else m.set(k, { clienteId: l.clienteId, cliente: l.cliente, nit: l.nit, anio: l.anio, lote: l.lote, paqueteId: l.paqueteId, paquete: l.paquete, saldo: l.saldo, vence: l.vence, lineas: [linea] });
   }
+  for (const x of m.values()) x.lineas.sort((a, b) => a.fechaEntrega.localeCompare(b.fechaEntrega) || a.vence.localeCompare(b.vence));
   return [...m.values()].sort((a, b) => a.cliente.localeCompare(b.cliente) || a.lote - b.lote || a.paquete.localeCompare(b.paquete));
 }
 

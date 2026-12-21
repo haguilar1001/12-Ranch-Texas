@@ -9,6 +9,11 @@ import { calcularTotales, validarVenta, type LineaVenta } from "@/lib/ventas/cal
 import { esCelularColombiano, esEmailValido } from "@/lib/contacto";
 import { formatearCOP, formatearMiles, parseCOP } from "@/lib/dinero/cop";
 import { medioInicial, montoPrepagado } from "@/lib/caja/medios";
+import { errorPrepagado, etiquetaBono } from "@/lib/bonos/taquilla";
+import RedimirBono, { type BonoTiquete } from "./RedimirBono";
+
+/** Prefijo de las líneas de bono en la vista previa del tiquete (no son tipos de la botonera). */
+const PREFIJO_BONO = "bono:";
 
 interface Tipo {
   id: string;
@@ -70,6 +75,8 @@ export interface VentaACorregir {
     motivo_descuento: string | null;
     autorizado_por: string | null;
   }[];
+  /** Bonos empresariales que redimió la venta original: se vuelven a redimir al guardar. */
+  bonos: Omit<BonoTiquete, "key">[];
   pagos: { medio_pago_id: string; monto: number }[];
   comprador: { nombre: string; documento: string; celular: string; email: string };
   /** Solo si la venta quedó a nombre de una empresa. */
@@ -161,6 +168,9 @@ export default function TaquillaClient({
       })),
   );
   const [motivoCorreccion, setMotivoCorreccion] = useState("");
+  // Bonos empresariales del tiquete. Para cambiar la cantidad se quita y se vuelve a agregar.
+  const [bonos, setBonos] = useState<BonoTiquete[]>(() => (correccion?.bonos ?? []).map((b, i) => ({ ...b, key: -(i + 1000) })));
+  const [pickerBono, setPickerBono] = useState(false);
   const [pagos, setPagos] = useState<FilaPago[]>(() =>
     correccion?.pagos.length
       ? correccion.pagos.map((p, i) => ({ key: -(i + 1), medio_pago_id: p.medio_pago_id, monto: String(p.monto) }))
@@ -217,8 +227,14 @@ export default function TaquillaClient({
         escaneado: !!escaneados[co.tipo_visitante_id],
       });
     }
+    // Bonos: una línea por valor de parque (igual que las arma el servidor). Valen lo del bono.
+    for (const b of bonos) {
+      for (const p of b.partes) {
+        ls.push({ tipo_visitante_id: `${PREFIJO_BONO}${b.key}`, cantidad: p.cantidad, valor_lista: p.valorParque, valor_cobrado: p.valorParque, tipo_linea: "pago" });
+      }
+    }
     return ls;
-  }, [cant, descuentos, cortesias, tipos, tipoPorId, escaneados]);
+  }, [cant, descuentos, cortesias, tipos, tipoPorId, escaneados, bonos]);
 
   const totales = useMemo(() => calcularTotales(lineas), [lineas]);
 
@@ -237,7 +253,8 @@ export default function TaquillaClient({
   }, [hayCredito]);
   const montoPrepagoSugerido = useMemo(() => {
     if (!medioPrepagoId) return 0;
-    return montoPrepagado(lineas, (id) => !!tipoPorId.get(id)?.es_prepagado);
+    // Los bonos empresariales ya los pagó la empresa: también van a PREPAGADO.
+    return montoPrepagado(lineas, (id) => id.startsWith(PREFIJO_BONO) || !!tipoPorId.get(id)?.es_prepagado);
   }, [lineas, tipoPorId, medioPrepagoId]);
   /** Último valor que ESTE efecto puso en la fila de prepago; sirve para notar si el cajero lo cambió. */
   const prepagoAutoValorRef = useRef<number | null>(null);
@@ -343,8 +360,14 @@ export default function TaquillaClient({
   );
   const faltaEscaneo = porEscanear.length > 0;
 
+  // PREPAGADO solo cubre lo que ya venía pago (bonos y tipos prepagados); el servidor lo exige igual.
+  const excesoPrepagado = useMemo(() => {
+    if (!medioPrepagoId) return null;
+    return errorPrepagado(pagosAjustados, medioPrepagoId, montoPrepagado(lineas, (id) => id.startsWith(PREFIJO_BONO) || !!tipoPorId.get(id)?.es_prepagado));
+  }, [pagosAjustados, medioPrepagoId, lineas, tipoPorId]);
+
   const puedeVender =
-    lineas.length > 0 && validacion.ok && !faltaComprador && !faltaBeneficiario && !faltaEscaneo && !enviando;
+    lineas.length > 0 && validacion.ok && !faltaComprador && !faltaBeneficiario && !faltaEscaneo && !excesoPrepagado && !enviando;
 
   function setCantidad(id: string, delta: number) {
     setCant((prev) => {
@@ -402,7 +425,7 @@ export default function TaquillaClient({
   }
 
   function limpiar() {
-    setCant({}); setCortesias([]); setDescuentos({}); setEscaneados({});
+    setCant({}); setCortesias([]); setDescuentos({}); setEscaneados({}); setBonos([]);
     setComprador({ nombre: "", documento: "", celular: "", email: "" });
     setEsEmpresa(false); setEmpresa({ razon_social: "", nit: "" });
     setSugerenciaCliente(null); setCelularBuscado(null);
@@ -434,7 +457,9 @@ export default function TaquillaClient({
     setSinRespuesta(false);
     const entrada: EntradaVenta = {
       clave_idempotencia: claveRef.current,
-      lineas: lineas.map((l) => ({
+      // Las líneas de bono no viajan como líneas: el servidor las arma desde `bonos` con su precio.
+      bonos: bonos.map((b) => ({ clienteId: b.clienteId, anio: b.anio, lote: b.lote, paqueteId: b.paqueteId, cantidad: b.cantidad })),
+      lineas: lineas.filter((l) => !l.tipo_visitante_id.startsWith(PREFIJO_BONO)).map((l) => ({
         tipo_visitante_id: l.tipo_visitante_id, cantidad: l.cantidad, tipo_linea: l.tipo_linea,
         motivo_cortesia_id: l.motivo_cortesia_id ?? null, beneficiario: l.beneficiario ?? null,
         escaneado: !!l.escaneado,
@@ -786,6 +811,44 @@ export default function TaquillaClient({
             </div>
           )}
 
+          {/* Bonos empresariales: se redimen por empresa + lote; cada bono es una manilla. */}
+          <div className="rounded-2xl border-2 border-ranch-dorado/40 bg-white p-3 shadow-sm">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-bold text-ranch-marron">🎟️ Bonos empresariales</h2>
+              <button
+                onClick={() => setPickerBono(true)}
+                className="min-h-[3rem] rounded-xl bg-ranch-dorado px-5 py-2 text-base font-bold text-white hover:opacity-90 active:scale-95"
+              >
+                + Redimir bono
+              </button>
+            </div>
+            {bonos.length === 0 && (
+              <p className="text-sm text-ranch-marron/50">Sin bonos. Escoge la empresa y el lote impreso en el bono. Se necesita internet.</p>
+            )}
+            <div className="space-y-2">
+              {bonos.map((b) => (
+                <div key={b.key} className="flex items-center justify-between gap-2 rounded-lg bg-ranch-crema/40 px-3 py-2">
+                  <span className="text-sm font-semibold text-ranch-marron">{etiquetaBono(b)}</span>
+                  <span className="flex items-center gap-2">
+                    <span className="text-sm font-bold">{formatearCOP(b.partes.reduce((t, p) => t + p.valorParque * p.cantidad, 0))}</span>
+                    <button
+                      onClick={() => setBonos((prev) => prev.filter((x) => x.key !== b.key))}
+                      className="h-10 rounded-lg bg-red-100 px-3 text-sm font-semibold text-red-700 hover:bg-red-200"
+                    >Quitar</button>
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+          {pickerBono && (
+            <RedimirBono
+              enTiquete={bonos}
+              corrigeVentaId={correccion?.id ?? null}
+              onCerrar={() => setPickerBono(false)}
+              onAgregar={(b) => { setBonos((prev) => [...prev, { ...b, key: nextKey() }]); setPickerBono(false); }}
+            />
+          )}
+
           {/* Cortesías */}
           <div className="rounded-2xl border-2 border-ranch-marron/15 bg-white p-3 shadow-sm">
             <div className="mb-2 flex items-center justify-between">
@@ -869,7 +932,7 @@ export default function TaquillaClient({
             </div>
             {medioPrepagoId && pagos.some((p) => p.medio_pago_id === medioPrepagoId) && (
               <p className="mt-1 text-xs text-ranch-marron/50">
-                PREPAGADO se agregó solo por los bonos / Página Web de este tiquete — no pide efectivo. Si no aplica, cámbialo.
+                PREPAGADO se agregó solo por los bonos (empresariales o de convenio) / Página Web de este tiquete — no pide efectivo. Si no aplica, cámbialo.
               </p>
             )}
             {/* Los billetes que circulan: se va sumando uno por cada uno que recibe. */}
@@ -1004,6 +1067,9 @@ export default function TaquillaClient({
           )}
           {!validacion.ok && lineas.length > 0 && (
             <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">{validacion.errores[0]}</p>
+          )}
+          {excesoPrepagado && (
+            <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">{excesoPrepagado}</p>
           )}
           {faltaEscaneo && (
             <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">

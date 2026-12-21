@@ -1,6 +1,7 @@
 "use server";
 
 import { anularCxcVentaTx } from "@/lib/cxc/cxc-bd";
+import { anularRedencionesVentaTx } from "@/lib/bonos/bonos-bd";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
 import { obtenerSesion, tieneRol } from "@/lib/auth/sesion";
@@ -62,25 +63,32 @@ export async function anularVenta(ventaId: string, motivo: string): Promise<Resu
   if (venta.estado === "anulada") return { ok: false, error: "La venta ya está anulada." };
 
   const ahora = new Date();
-  await prisma.$transaction(async (tx) => {
-    await tx.venta.update({
-      where: { id: ventaId },
+  const hecho = await prisma.$transaction(async (tx) => {
+    // Condicionado a que siga viva: dos anulaciones (o una anulación y una corrección) a la vez
+    // no deben devolver dos veces los bonos ni repetir la auditoría.
+    const u = await tx.venta.updateMany({
+      where: { id: ventaId, estado: { not: "anulada" } },
       data: { estado: "anulada", motivo_anulacion: motivo.trim(), anulada_por: s.id, anulada_en: ahora, actualizado_por: s.id },
     });
+    if (u.count !== 1) return false;
     await tx.manilla.updateMany({
       where: { venta_detalle: { venta_id: ventaId }, estado: { not: "anulada" } },
       data: { estado: "anulada", anulada_en: ahora, anulada_por: s.id, motivo_anulacion: motivo.trim() },
     });
     // Venta a crédito: su cuenta por cobrar se anula; lo que ya se había abonado queda a favor del cliente.
     await anularCxcVentaTx(tx, ventaId, motivo.trim(), s.id);
+    // Bonos empresariales redimidos en esta venta: vuelven al saldo de su lote.
+    const bonosDevueltos = await anularRedencionesVentaTx(tx, ventaId, motivo.trim(), s.id);
     await registrarAuditoria({
       usuario_id: s.id,
       entidad: "venta",
       entidad_id: ventaId,
       accion: "anular",
-      datos_despues: { motivo: motivo.trim() },
+      datos_despues: { motivo: motivo.trim(), ...(bonosDevueltos ? { redenciones_bono_anuladas: bonosDevueltos } : {}) },
     });
+    return true;
   });
+  if (!hecho) return { ok: false, error: "La venta ya está anulada." };
 
   revalidatePath(`/imprimir/venta/${ventaId}`);
   return { ok: true };

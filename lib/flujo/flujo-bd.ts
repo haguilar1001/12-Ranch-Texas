@@ -20,17 +20,45 @@ async function grupoDeRubro(): Promise<(id: string) => string> {
   };
 }
 
+/**
+ * Entradas de taquilla por día y medio, sin crédito (entra cuando paguen) y sin el PREPAGADO de los bonos
+ * empresariales (ya entró como abono de la empresa). Pura, para probarla.
+ */
+export function entradasTaquilla(
+  taquilla: { dia: string; medio: string; codigo: string; monto: number }[],
+  bonosPrepagados: { dia: string; monto: number }[],
+): Item[] {
+  const apartar = new Map(bonosPrepagados.map((b) => [b.dia, b.monto]));
+  return taquilla
+    .filter((t) => t.codigo !== "por_cobrar")
+    .map((t) => ({ fecha: t.dia, concepto: `Taquilla · ${t.medio}`, valor: t.codigo === "prepagado" ? t.monto - (apartar.get(t.dia) ?? 0) : t.monto }))
+    .filter((t) => t.valor !== 0);
+}
+
 /** Entradas y salidas reales entre dos fechas (inclusive), como movimientos sueltos. */
 export async function movimientosReales(desde: string, hasta: string): Promise<{ entradas: Item[]; salidas: Item[] }> {
   const ini = inicioBogota(desde), fin = inicioBogota(hasta);
   fin.setUTCDate(fin.getUTCDate() + 1);
-  const [taquilla, otras, abonos, pagos, sinPago, caja, grupo] = await Promise.all([
+  const [taquilla, bonosPrepagados, otras, abonos, pagos, sinPago, caja, grupo] = await Promise.all([
     prisma.$queryRaw<{ dia: string; medio: string; codigo: string; monto: number }[]>`
       SELECT to_char((v.creado_en AT TIME ZONE 'UTC') AT TIME ZONE 'America/Bogota', 'YYYY-MM-DD') AS dia, m.nombre AS medio, m.codigo AS codigo, SUM(vp.monto)::int AS monto
       FROM venta_pagos vp JOIN ventas v ON v.id = vp.venta_id JOIN medios_pago m ON m.id = vp.medio_pago_id
       JOIN turnos_caja t ON t.id = v.turno_id JOIN cajas c ON c.id = t.caja_id
       WHERE v.estado = 'completada' AND c.es_prueba = false AND v.creado_en >= ${ini} AND v.creado_en < ${fin}
       GROUP BY 1, 2, 3`,
+    // Bonos empresariales redimidos con PREPAGADO: esa plata ya entró cuando la empresa pagó la entrega
+    // (abono a su cuenta por cobrar, que ya está en "Pagos de clientes"). Contarla otra vez en taquilla
+    // la duplicaría. Por venta se aparta lo menor entre el PREPAGADO y el valor de sus líneas de bono.
+    // Página Web y los bonos viejos NO se apartan: su plata no se registra en ningún otro lado del flujo.
+    prisma.$queryRaw<{ dia: string; monto: number }[]>`
+      SELECT x.dia, SUM(LEAST(x.pre, x.bono))::int AS monto FROM (
+        SELECT to_char((v.creado_en AT TIME ZONE 'UTC') AT TIME ZONE 'America/Bogota', 'YYYY-MM-DD') AS dia,
+          (SELECT COALESCE(SUM(vp.monto), 0) FROM venta_pagos vp JOIN medios_pago m ON m.id = vp.medio_pago_id WHERE vp.venta_id = v.id AND m.codigo = 'prepagado') AS pre,
+          (SELECT COALESCE(SUM(d.valor_cobrado * d.cantidad), 0) FROM venta_detalle d JOIN tipos_visitante tv ON tv.id = d.tipo_visitante_id WHERE d.venta_id = v.id AND tv.codigo = 'bono_empresarial') AS bono
+        FROM ventas v JOIN turnos_caja t ON t.id = v.turno_id JOIN cajas c ON c.id = t.caja_id
+        WHERE v.estado = 'completada' AND c.es_prueba = false AND v.creado_en >= ${ini} AND v.creado_en < ${fin}
+          AND EXISTS (SELECT 1 FROM venta_detalle d JOIN tipos_visitante tv ON tv.id = d.tipo_visitante_id WHERE d.venta_id = v.id AND tv.codigo = 'bono_empresarial')
+      ) x GROUP BY 1`,
     // Las que van por cartera (arriendos, cuentas de cobro) entran cuando el cliente paga.
     prisma.ventaOtra.findMany({ where: { estado: "activa", cuenta_cobrar: null, fecha: { gte: new Date(`${desde}T00:00:00Z`), lte: new Date(`${hasta}T00:00:00Z`) } }, select: { fecha: true, linea: true, valor: true } }),
     prisma.abonoCliente.findMany({ where: { anulado: false, fecha: { gte: new Date(`${desde}T00:00:00Z`), lte: new Date(`${hasta}T00:00:00Z`) } }, select: { fecha: true, valor: true } }),
@@ -41,7 +69,7 @@ export async function movimientosReales(desde: string, hasta: string): Promise<{
     grupoDeRubro(),
   ]);
   const entradas: Item[] = [
-    ...taquilla.filter((t) => t.codigo !== "por_cobrar").map((t) => ({ fecha: t.dia, concepto: `Taquilla · ${t.medio}`, valor: t.monto })),
+    ...entradasTaquilla(taquilla, bonosPrepagados),
     ...otras.map((o) => ({ fecha: dia(o.fecha), concepto: `Fuera de taquilla · ${o.linea}`, valor: o.valor })),
     ...abonos.map((a) => ({ fecha: dia(a.fecha), concepto: "Pagos de clientes (cartera)", valor: a.valor })),
   ];
