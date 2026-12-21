@@ -450,3 +450,9 @@ Notas de la fase:
 - **Extra:** cargada la venta histórica del Excel a `ventas_historicas` (5.302 filas, 2020–2026,
   $20.906.273.922). Tabla + migración `ventas_historicas` + `scripts/import-historico.ts`. Insumo
   para comparativos año vs año (F7/F8). Ver decisiones.md.
+
+## Bonos empresariales — parte 1 (pantallas)
+- [x] Capa de datos y lógica pura (`lib/bonos`) + migración (sin aplicar en local)
+- [x] Pantallas `/admin/bonos` (tablero, nueva entrega, detalle de lote, paquetes, cierre de vencidos, Excel) + menú
+- [ ] Probar contra Postgres local con la migración aplicada
+- [ ] Parte 2: redención en taquilla

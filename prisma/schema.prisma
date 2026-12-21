@@ -483,14 +483,15 @@ model Venta {
   /// Nada se edita en sitio — así el cuadre y la auditoría conservan las dos caras.
   corrige_venta_id String? @unique
 
-  turno         TurnoCaja      @relation(fields: [turno_id], references: [id])
-  usuario       Usuario        @relation(fields: [usuario_id], references: [id])
-  cliente       Cliente?       @relation(fields: [cliente_id], references: [id])
-  corrige       Venta?         @relation("CorreccionVenta", fields: [corrige_venta_id], references: [id])
-  correccion    Venta?         @relation("CorreccionVenta")
-  detalle       VentaDetalle[]
-  pagos         VentaPago[]
-  cuenta_cobrar CuentaCobrar?
+  turno            TurnoCaja       @relation(fields: [turno_id], references: [id])
+  usuario          Usuario         @relation(fields: [usuario_id], references: [id])
+  cliente          Cliente?        @relation(fields: [cliente_id], references: [id])
+  corrige          Venta?          @relation("CorreccionVenta", fields: [corrige_venta_id], references: [id])
+  correccion       Venta?          @relation("CorreccionVenta")
+  detalle          VentaDetalle[]
+  pagos            VentaPago[]
+  cuenta_cobrar    CuentaCobrar?
+  redenciones_bono RedencionBono[]
 
   creado_en       DateTime @default(now())
   creado_por      String?
@@ -556,11 +557,12 @@ model VentaDetalle {
   /// Solo se exige en los tipos con `requiere_escaneo`.
   escaneado Boolean @default(false)
 
-  venta           Venta           @relation(fields: [venta_id], references: [id])
-  tipo_visitante  TipoVisitante   @relation(fields: [tipo_visitante_id], references: [id])
-  tarifa          Tarifa?         @relation(fields: [tarifa_id], references: [id])
-  motivo_cortesia MotivoCortesia? @relation(fields: [motivo_cortesia_id], references: [id])
-  manillas        Manilla[]
+  venta            Venta           @relation(fields: [venta_id], references: [id])
+  tipo_visitante   TipoVisitante   @relation(fields: [tipo_visitante_id], references: [id])
+  tarifa           Tarifa?         @relation(fields: [tarifa_id], references: [id])
+  motivo_cortesia  MotivoCortesia? @relation(fields: [motivo_cortesia_id], references: [id])
+  manillas         Manilla[]
+  redenciones_bono RedencionBono[]
 
   creado_en       DateTime @default(now())
   creado_por      String?
@@ -2797,6 +2799,8 @@ enum OrigenCuentaCobrar {
   taquilla
   arriendo
   manual
+  /// Entrega de bonos empresariales (prepago de la empresa).
+  bonos
 }
 
 enum EstadoCuentaCobrar {
@@ -2818,9 +2822,10 @@ model ClienteCredito {
   observaciones String?
   activo        Boolean            @default(true)
 
-  cuentas   CuentaCobrar[]
-  abonos    AbonoCliente[]
-  contratos ContratoArriendo[]
+  cuentas    CuentaCobrar[]
+  abonos     AbonoCliente[]
+  contratos  ContratoArriendo[]
+  lotes_bono LoteBono[]
 
   creado_en       DateTime @default(now())
   creado_por      String?
@@ -2854,20 +2859,22 @@ model ContratoArriendo {
 }
 
 model CuentaCobrar {
-  id            String             @id @default(uuid())
-  numero        Int                @unique @default(autoincrement())
-  cliente_id    String
-  origen        OrigenCuentaCobrar
-  venta_id      String?            @unique
-  venta_otra_id String?            @unique
-  contrato_id   String?
+  id              String             @id @default(uuid())
+  numero          Int                @unique @default(autoincrement())
+  cliente_id      String
+  origen          OrigenCuentaCobrar
+  venta_id        String?            @unique
+  venta_otra_id   String?            @unique
+  contrato_id     String?
+  /// Entrega de bonos empresariales que originó la cuenta.
+  entrega_bono_id String?            @unique
   /// Mes de la cuota de arriendo (YYYY-MM).
-  periodo       String?
-  fecha         DateTime           @db.Date
-  vence         DateTime           @db.Date
-  concepto      String
-  valor         Int
-  estado        EstadoCuentaCobrar @default(pendiente)
+  periodo         String?
+  fecha           DateTime           @db.Date
+  vence           DateTime           @db.Date
+  concepto        String
+  valor           Int
+  estado          EstadoCuentaCobrar @default(pendiente)
 
   motivo_anulacion String?
   anulado_por      String?
@@ -2877,6 +2884,7 @@ model CuentaCobrar {
   venta        Venta?            @relation(fields: [venta_id], references: [id])
   venta_otra   VentaOtra?        @relation(fields: [venta_otra_id], references: [id])
   contrato     ContratoArriendo? @relation(fields: [contrato_id], references: [id])
+  entrega_bono EntregaBono?      @relation(fields: [entrega_bono_id], references: [id])
   aplicaciones AplicacionAbono[]
 
   creado_en       DateTime @default(now())
@@ -2939,6 +2947,198 @@ model AplicacionAbono {
   @@index([abono_id])
   @@index([cuenta_cobrar_id])
   @@map("aplicaciones_abono")
+}
+
+// ------------------------- BONOS EMPRESARIALES -------------------------
+// Bonos que se venden (prepagados) a empresas en LOTES. El número de lote va impreso en el bono y
+// es único por año. Un lote recibe una o varias entregas en el año; cada entrega trae líneas por
+// paquete con el valor unitario de parque y restaurante FOTOGRAFIADO del catálogo del día.
+// Saldo de una línea = cantidad − redenciones no anuladas − vencimiento (cierre de año).
+// Lógica pura en lib/bonos/bonos.ts; operaciones y consultas en lib/bonos/bonos-bd.ts.
+
+enum EstadoEntregaBono {
+  activa
+  anulada
+}
+
+/// Paquete de bono (OPCION 1 ADULTO, OPCION 4 NIÑOS, CORTESIA…). Sus valores van en PaqueteBonoValor.
+model PaqueteBono {
+  id          String  @id @default(uuid())
+  nombre      String  @unique
+  descripcion String?
+  orden       Int     @default(0)
+  activo      Boolean @default(true)
+
+  valores  PaqueteBonoValor[]
+  detalles EntregaBonoDetalle[]
+
+  creado_en       DateTime @default(now())
+  creado_por      String?
+  actualizado_en  DateTime @updatedAt
+  actualizado_por String?
+
+  @@map("paquetes_bono")
+}
+
+/// Valor unitario del paquete con vigencia por fechas. Nunca se sobrescribe: se cierra la vigente
+/// (`vigente_hasta`) y se abre otra fila.
+model PaqueteBonoValor {
+  id                String    @id @default(uuid())
+  paquete_id        String
+  valor_parque      Int
+  valor_restaurante Int
+  vigente_desde     DateTime  @db.Date
+  vigente_hasta     DateTime? @db.Date
+  motivo_cambio     String?
+
+  paquete PaqueteBono @relation(fields: [paquete_id], references: [id])
+
+  creado_en       DateTime @default(now())
+  creado_por      String?
+  actualizado_en  DateTime @updatedAt
+  actualizado_por String?
+
+  @@unique([paquete_id, vigente_desde])
+  @@map("paquetes_bono_valores")
+}
+
+/// Lote impreso en el bono. Único por año (el número se repite entre años) y de una sola empresa.
+model LoteBono {
+  id            String  @id @default(uuid())
+  anio          Int
+  numero        Int
+  cliente_id    String
+  observaciones String?
+
+  cliente  ClienteCredito @relation(fields: [cliente_id], references: [id])
+  entregas EntregaBono[]
+
+  creado_en       DateTime @default(now())
+  creado_por      String?
+  actualizado_en  DateTime @updatedAt
+  actualizado_por String?
+
+  @@unique([anio, numero])
+  @@index([cliente_id])
+  @@map("lotes_bono")
+}
+
+/// Una entrega de bonos a la empresa (un lote puede tener varias en el año).
+model EntregaBono {
+  id            String   @id @default(uuid())
+  numero        Int      @unique @default(autoincrement())
+  lote_id       String
+  fecha_entrega DateTime @db.Date
+  /// Último día en que se puede redimir. Por defecto 31-dic del año de la entrega.
+  vence         DateTime @db.Date
+  /// Obligatorio si `vence` no es el 31-dic del año de la entrega (o si se cambió después).
+  motivo_vence  String?
+  observaciones String?
+
+  /// Totales guardados; se recalculan del detalle (cantidad × valor unitario).
+  cantidad_total    Int @default(0)
+  total_parque      Int @default(0)
+  total_restaurante Int @default(0)
+
+  estado           EstadoEntregaBono @default(activa)
+  motivo_anulacion String?
+  anulado_por      String?
+  anulado_en       DateTime?
+
+  /// Cierre por vencimiento: el saldo de cada línea quedó en VencimientoBono. Ya no se modifica.
+  cerrada_en  DateTime?
+  cerrada_por String?
+
+  lote          LoteBono             @relation(fields: [lote_id], references: [id])
+  detalle       EntregaBonoDetalle[]
+  cuenta_cobrar CuentaCobrar?
+
+  creado_en       DateTime @default(now())
+  creado_por      String?
+  actualizado_en  DateTime @updatedAt
+  actualizado_por String?
+
+  @@index([lote_id])
+  @@index([vence])
+  @@map("entregas_bono")
+}
+
+/// Línea de la entrega: paquete, cantidad y valores UNITARIOS del día de la entrega (foto).
+model EntregaBonoDetalle {
+  id                String  @id @default(uuid())
+  entrega_id        String
+  paquete_id        String
+  cantidad          Int
+  valor_parque      Int
+  valor_restaurante Int
+  /// Rótulo libre (p. ej. ADULTOS / NIÑOS dentro de una misma cortesía).
+  descripcion       String?
+
+  entrega     EntregaBono      @relation(fields: [entrega_id], references: [id])
+  paquete     PaqueteBono      @relation(fields: [paquete_id], references: [id])
+  redenciones RedencionBono[]
+  vencimiento VencimientoBono?
+
+  creado_en       DateTime @default(now())
+  creado_por      String?
+  actualizado_en  DateTime @updatedAt
+  actualizado_por String?
+
+  @@index([entrega_id])
+  @@index([paquete_id])
+  @@map("entregas_bono_detalle")
+}
+
+/// Bonos redimidos en taquilla (parte 2). Valores = unitario de la línea × cantidad.
+model RedencionBono {
+  id                String   @id @default(uuid())
+  detalle_id        String
+  fecha             DateTime @db.Date
+  cantidad          Int
+  valor_parque      Int
+  valor_restaurante Int
+  venta_id          String?
+  venta_detalle_id  String?
+
+  anulada          Boolean   @default(false)
+  motivo_anulacion String?
+  anulado_por      String?
+  anulado_en       DateTime?
+
+  detalle       EntregaBonoDetalle @relation(fields: [detalle_id], references: [id])
+  venta         Venta?             @relation(fields: [venta_id], references: [id])
+  venta_detalle VentaDetalle?      @relation(fields: [venta_detalle_id], references: [id])
+
+  creado_en       DateTime @default(now())
+  creado_por      String?
+  actualizado_en  DateTime @updatedAt
+  actualizado_por String?
+
+  @@index([detalle_id])
+  @@index([fecha])
+  @@index([venta_id])
+  @@map("redenciones_bono")
+}
+
+/// Saldo de una línea que venció sin redimirse: ingreso del parque. Uno por línea (idempotente).
+model VencimientoBono {
+  id                String   @id @default(uuid())
+  detalle_id        String   @unique
+  /// Fecha de vencimiento de la entrega (el ingreso se reconoce ese día).
+  fecha             DateTime @db.Date
+  cantidad          Int
+  valor_parque      Int
+  valor_restaurante Int
+
+  detalle EntregaBonoDetalle @relation(fields: [detalle_id], references: [id])
+
+  creado_en       DateTime @default(now())
+  creado_por      String?
+  actualizado_en  DateTime @updatedAt
+  actualizado_por String?
+
+  @@index([fecha])
+  @@map("vencimientos_bono")
 }
 
 // ------------------------- FACTURAS CARGADAS -------------------------

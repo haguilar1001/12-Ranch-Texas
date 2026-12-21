@@ -125,6 +125,7 @@ function definicionMenu(): SeccionDef[] {
             ["📬", "Cuentas por cobrar", "/admin/cxc", "Quién nos debe, vencimientos, abonos y anticipos", supervisor],
             ["🏪", "Arriendos", "/admin/cxc/arriendos", "Contratos con cuota mensual", supervisor],
             ["🔎", "Ventas por revisar", "/admin/cxc/revisar", "Ventas en Daviplata que pueden ser a crédito", supervisor],
+            ["🎫", "Bonos empresariales", "/admin/bonos", "Bonos prepagados a empresas: entregados, redimidos, vencidos y saldo", supervisor],
           ],
         },
       ],

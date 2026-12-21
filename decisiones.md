@@ -443,3 +443,68 @@ del responsable:
   fila al día, en el turno de la mañana, con lo del día completo.
 - Se puede llenar la planilla de un día pasado (queda a la hora del turno); nunca de un día futuro. Un turno ya
   registrado no se duplica; para corregirlo, el administrador anula el registro y se vuelve a llenar.
+
+## Bonos empresariales — capa de datos (parte 1) (2026-12-21)
+- **Qué es:** bonos de taquilla + restaurante que se venden prepagados a empresas (Comfamiliar, DIAN, Cajacopi,
+  Fincomercio…). La app arranca con los lotes de **2027**; el Excel de 2026 no se importa.
+- **Modelo:** `PaqueteBono` (catálogo) → `PaqueteBonoValor` (valor parque + restaurante con vigencia por fechas,
+  nunca se sobrescribe) · `LoteBono` (empresa + año + número) → `EntregaBono` (fecha, vence, totales, estado,
+  cierre) → `EntregaBonoDetalle` (paquete, cantidad y **valores unitarios fotografiados** del día de la entrega) →
+  `RedencionBono` (parte 2, taquilla) y `VencimientoBono` (lo que venció sin redimirse).
+- **Lote único por año** (`@@unique([anio, numero])`), no por empresa+año: en el Excel 2026 ningún número de lote
+  aparece en dos empresas el mismo año, y el cajero identifica el bono por el lote impreso, así que un número no puede
+  ser ambiguo. Un lote es de **una sola empresa** (se valida al registrar). Como en 2026 el mismo lote recibió
+  **varias entregas** (lote 3 en abril y julio; lote 109 y 10 en mayo y julio), el lote es una tabla y las entregas
+  cuelgan de él. Una entrega puede repetir paquete (CORTESIA ADULTOS / CORTESIA NIÑOS): la línea lleva `descripcion`.
+- **Saldo de una línea** = cantidad − redenciones no anuladas − vencimiento. Totales del encabezado de la entrega se
+  guardan y se recalculan del detalle.
+- **Vigencia:** por defecto el 31-dic del año de la entrega; el día del vencimiento todavía se redime. Se puede poner
+  otra fecha al registrar o cambiarla después (prórroga), siempre con motivo y **antes del cierre**.
+- **Estados:** vigente, por vencer (30 días o menos), vencido, agotado (todo redimido), anulado.
+- **Cartera:** la empresa paga al recibir. Al registrar la entrega, la pantalla ofrece (marcado por defecto) crear la
+  `CuentaCobrar` con origen nuevo `bonos`, solo por la **parte de PARQUE** (el restaurante le cobra aparte a la empresa; confirmado por el responsable el 2026-12-21) y vencimiento el mismo día
+  de la entrega; el pago se registra con los abonos de siempre, y si la empresa ya había pagado (anticipo) se cruza
+  solo. Es opcional porque hay entregas en $ 0 (cortesías, eventos) o ya cobradas por fuera.
+- **Vencidos = ingreso del parque.** `cerrarVencidos(hoy)` toma las entregas activas con `vence < hoy`, guarda por
+  línea el saldo como `VencimientoBono` (cantidad, valor parque, valor restaurante, fecha = vence) y marca la entrega
+  `cerrada_en/por`. Idempotente: reclama la entrega con un `updateMany … cerrada_en: null` y `VencimientoBono` es
+  único por línea. Una entrega cerrada ya no se anula ni cambia de vencimiento.
+- **Anulación** de una entrega: con motivo, sin redenciones activas y sin cierre. Anula también su cuenta por cobrar
+  (lo abonado vuelve a quedar a favor de la empresa). Nada se borra.
+- **Redención (parte 2):** el cajero escoge empresa + lote + paquete + cantidad; el servidor bloquea las líneas
+  (`FOR UPDATE`), reparte contra la entrega más vieja con saldo y rechaza lote vencido o cantidad mayor al saldo.
+  La fila queda ligada a `Venta`/`VentaDetalle`; al anular la venta se anulan sus redenciones. El restaurante se
+  consume en su propia caja: esta app solo guarda su valor para los reportes.
+- Migración `20261221120000_bonos_empresariales`: solo tablas nuevas, un valor de enum y una columna opcional en
+  `cuentas_cobrar` (con índice único, tabla pequeña): sin bloqueos largos sobre producción.
+
+## Bonos empresariales — pantallas de administración (parte 1) (2026-12-21)
+- Menú: **Finanzas → Clientes → Bonos empresariales** (`/admin/bonos`), nivel supervisor como cartera.
+- Rutas: `/admin/bonos` (KPI + líneas con filtros empresa/año/lote/estado), `/nueva` (entrega), `/lote/[anio]/[numero]`
+  (detalle, anular, cambiar vencimiento), `/paquetes` (catálogo y valores), `/cierre` (vista previa + cierre + ingresos
+  por vencimiento por rango), `/xlsx` (Excel de saldos con los mismos filtros: detalle, por empresa, por lote, por paquete).
+- Permisos: ver y registrar/anular entregas/cambiar vencimiento = **supervisor**; cambiar valores de paquetes y
+  **cerrar vencidos** = **administrador** (el cierre convierte saldo en ingreso y no se deshace).
+- La vista previa del cierre usa `previsualizarCierre` (puro, `lib/bonos/reportes.ts`), mismo criterio que `cerrarVencidos`.
+- Pendiente (parte 2): redención en taquilla.
+- Menú: migración `20261221130000_menu_bonos` marca `/admin/bonos` en los perfiles que ya tenían `/admin/cxc`
+  (sin ella, el administrador con perfil caía en /sin-acceso).
+- Probado contra la base local el 2026-12-21: entrega con CxC solo parque, cruce de anticipo, cierre (dos veces y en
+  paralelo, sin duplicar), anulación (devuelve el anticipo), rechazo de anular/prorrogar cerradas, Excel y pantallas.
+
+## Bonos empresariales — correcciones de la revisión (2026-12-21)
+- **Ingreso por vencidos = solo parque.** La empresa le paga al parque solo la parte de parque; el restaurante cobra
+  aparte. `VencimientoBono` sigue guardando `valor_restaurante`, pero en pantallas y en `ingresosPorVencimiento` sale
+  solo como columna informativa "restaurante (no es ingreso del parque)". Solo cuentan entregas activas.
+- **Concurrencia.** Orden fijo de bloqueo: primero la entrega (o las entregas del lote), después sus líneas
+  (`FOR UPDATE`). Lo siguen cierre, anulación, cambio de vencimiento y redención, así que un bono no puede quedar a la
+  vez redimido y vencido, ni anularse una entrega mientras se redime. La redención relee estado, cierre y vencimiento
+  después del bloqueo.
+- **Cierre:** el `updateMany` que reclama la entrega exige también `vence < hoy` (una entrega recién prorrogada no se
+  cierra en 0). Cada entrega va en su transacción y con su auditoría; si una falla, las demás siguen y la pantalla
+  muestra cuáles no se cerraron (volver a correrlo no repite lo cerrado).
+- **Anular / cambiar vencimiento** usan `updateMany` con `estado activa` y `cerrada_en null`; si la entrega cambió
+  mientras tanto, se avisa. Al anular, lo abonado a su cuenta por cobrar se cruza con otras pendientes.
+- Una cuenta por cobrar de origen `bonos` **no se anula desde Cartera**: se anula la entrega en Bonos empresariales.
+- Límites: máximo 20.000 bonos por línea, valor unitario hasta $ 10.000.000 y totales por debajo de $ 2.147.483.647
+  (columnas INTEGER).

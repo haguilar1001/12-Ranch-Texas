@@ -16,7 +16,7 @@ interface Detalle {
   abonos: { id: string; fecha: string; valor: number; aplicado: number; cuenta: string | null; referencia: string | null; anulado: boolean; motivo: string | null }[];
 }
 const TIPOS: [EntradaCliente["tipo"], string][] = [["empresa", "Empresa"], ["caja_compensacion", "Caja de compensación"], ["colegio", "Colegio"], ["plataforma", "Plataforma / web"], ["arrendatario", "Arrendatario"], ["persona", "Persona"], ["otro", "Otro"]];
-const ORIGEN: Record<string, string> = { taquilla: "Taquilla", arriendo: "Arriendo", manual: "Cuenta de cobro" };
+const ORIGEN: Record<string, string> = { taquilla: "Taquilla", arriendo: "Arriendo", manual: "Cuenta de cobro", bonos: "Bonos empresariales" };
 
 export default function CarteraClient({ hoy, edadInicial, resumen, clientes, cuentasPendientes, cuentasTesoreria, lineas, detalle }: {
   hoy: string; edadInicial: string | null; resumen: { total: number; vencido: number; aFavor: number; edades: Record<Edad, { n: number; total: number }> };
@@ -152,7 +152,7 @@ export default function CarteraClient({ hoy, edadInicial, resumen, clientes, cue
                       <td className="py-0.5">N.° {c.numero} · {c.concepto}<span className="ml-2 text-xs">{ORIGEN[c.origen]} · {fechaAMD(c.fecha)} · vence {fechaAMD(c.vence)}{c.estado === "pendiente" && c.diasVencida > 0 && <b className="text-red-700"> · vencida {c.diasVencida} días</b>}</span></td>
                       <td className="text-right text-xs">{formatearCOP(c.valor)}{c.abonado > 0 && <span className="ml-2 text-ranch-verde">abonado {formatearCOP(c.abonado)}</span>}</td>
                       <td className="text-right font-bold">{c.estado === "pagada" ? <span className="text-ranch-verde">Pagada</span> : formatearCOP(c.saldo)}</td>
-                      <td className="w-36 text-right">{c.estado === "pendiente" && c.origen !== "taquilla" && anularBoton(c.id, "cuenta")}</td>
+                      <td className="w-36 text-right">{c.estado === "pendiente" && c.origen !== "taquilla" && c.origen !== "bonos" && anularBoton(c.id, "cuenta")}</td>
                     </tr>
                   ))}
                   {!detalle.cuentas.length && <tr><td className="py-0.5 text-ranch-marron/40 normal-case">Sin cuentas.</td></tr>}

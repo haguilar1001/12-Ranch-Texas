@@ -73,6 +73,7 @@ export async function anularCuenta(id: string, motivo: string): Promise<Resultad
   const c = await prisma.cuentaCobrar.findUnique({ where: { id } });
   if (!c || c.estado === "anulada") return { ok: false, error: "No existe o ya estaba anulada." };
   if (c.venta_id) return { ok: false, error: "Esta cuenta es de una venta de taquilla: anula o corrige la venta en Caja." };
+  if (c.origen === "bonos" || c.entrega_bono_id) return { ok: false, error: "Esta cuenta es de una entrega de bonos: anúlala desde Bonos empresariales." };
   const m = motivo.trim().toUpperCase();
   await prisma.$transaction(async (tx) => {
     await tx.aplicacionAbono.updateMany({ where: { cuenta_cobrar_id: id, anulada: false }, data: { anulada: true, actualizado_por: s.id } });
