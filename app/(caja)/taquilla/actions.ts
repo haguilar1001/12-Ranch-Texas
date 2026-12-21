@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { obtenerSesion, tieneRol } from "@/lib/auth/sesion";
 import { registrarAuditoria } from "@/lib/audit";
@@ -10,6 +11,7 @@ import type { EntradaVenta, ResultadoVenta } from "@/lib/ventas/tipos";
 import { esCelularColombiano, esEmailValido } from "@/lib/contacto";
 import { saldosRedimibles, type SaldoRedimible } from "@/lib/bonos/bonos-bd";
 import { fechaBogota } from "@/lib/tiempo";
+import { CON_TILDE, SIN_TILDE, palabrasBusqueda } from "@/lib/clientes/busqueda";
 
 /**
  * Sin nombre y celular del comprador no hay venta.
@@ -57,6 +59,33 @@ export async function buscarClientePorCelular(celular: string): Promise<ClienteE
     select: { nombre: true, documento: true, email: true, razon_social: true, nit: true, activo: true },
   });
   return cliente?.activo ? cliente : null;
+}
+
+export interface ClienteSugerido extends ClienteEncontrado {
+  id: string;
+  celular: string;
+}
+
+/**
+ * Clientes activos cuyo nombre contiene TODAS las palabras digitadas, en cualquier orden y
+ * sin importar tildes. Los de actividad más reciente primero. Se quitan las tildes con
+ * `translate` (no pide la extensión `unaccent`) y se compara con `strpos`, así un "%" o un
+ * "_" digitado no actúa como comodín.
+ */
+export async function buscarClientesPorNombre(q: string): Promise<ClienteSugerido[]> {
+  const s = await obtenerSesion();
+  if (!s || !["cajero", "supervisor", "administrador"].includes(s.rol)) return [];
+
+  const palabras = palabrasBusqueda(String(q));
+  if (palabras.length === 0) return [];
+  const condiciones = palabras.map((p) => Prisma.sql`strpos(upper(translate(nombre, ${CON_TILDE}, ${SIN_TILDE})), ${p}) > 0`);
+
+  return prisma.$queryRaw<ClienteSugerido[]>`
+    SELECT id, nombre, celular, documento, email, razon_social, nit
+    FROM clientes
+    WHERE activo AND ${Prisma.join(condiciones, " AND ")}
+    ORDER BY actualizado_en DESC
+    LIMIT 8`;
 }
 
 /**

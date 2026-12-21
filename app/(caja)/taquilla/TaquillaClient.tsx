@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { registrarVenta, corregirVenta, buscarClientePorCelular, type ClienteEncontrado } from "./actions";
+import { registrarVenta, corregirVenta, buscarClientePorCelular, type ClienteEncontrado, type ClienteSugerido } from "./actions";
 import IconoTipo from "@/components/IconoTipo";
 import type { EntradaVenta, ResultadoVenta } from "@/lib/ventas/tipos";
 import { calcularTotales, validarVenta, type LineaVenta } from "@/lib/ventas/calculo";
@@ -11,6 +11,8 @@ import { formatearCOP, formatearMiles, parseCOP } from "@/lib/dinero/cop";
 import { medioInicial, montoPrepagado } from "@/lib/caja/medios";
 import { errorPrepagado, etiquetaBono } from "@/lib/bonos/taquilla";
 import RedimirBono, { type BonoTiquete } from "./RedimirBono";
+import NombreComprador from "./NombreComprador";
+import { campoAlElegir, type FichaCliente } from "@/lib/clientes/busqueda";
 
 /** Prefijo de las líneas de bono en la vista previa del tiquete (no son tipos de la botonera). */
 const PREFIJO_BONO = "bono:";
@@ -130,6 +132,8 @@ export default function TaquillaClient({
   // Cliente en el schema). `celularBuscado` evita repetir la búsqueda en cada blur.
   const [sugerenciaCliente, setSugerenciaCliente] = useState<ClienteEncontrado | null>(null);
   const [celularBuscado, setCelularBuscado] = useState<string | null>(null);
+  /** Última ficha que llenó el formulario: sus datos no se le pueden quedar a otra persona. */
+  const fichaRef = useRef<FichaCliente | null>(null);
   async function alSalirDeCelular() {
     const limpio = comprador.celular.replace(/\D/g, "");
     if (limpio.length < 7 || limpio === celularBuscado) return;
@@ -138,21 +142,38 @@ export default function TaquillaClient({
     // Si mientras esperaba la respuesta el cajero volvió a cambiar el celular, esta
     // respuesta ya no aplica a lo que hay escrito ahora.
     if (comprador.celular.replace(/\D/g, "") !== limpio) return;
+    // Mientras tanto se eligió a esa persona en la lista de nombres: ya está confirmada.
+    if (fichaRef.current?.celular === limpio) return;
     setSugerenciaCliente(encontrado);
+  }
+  /** Llena el comprador con la ficha que el cajero confirmó (lista de nombres o celular). */
+  function aplicarCliente(ficha: FichaCliente & { nombre: string }) {
+    // Si es otra persona que la anterior, lo que la anterior llenó no se arrastra.
+    const previa = fichaRef.current?.celular === ficha.celular ? null : fichaRef.current;
+    fichaRef.current = ficha;
+    setComprador((c) => ({
+      nombre: ficha.nombre,
+      celular: ficha.celular,
+      documento: campoAlElegir(c.documento, ficha.documento, previa?.documento),
+      email: campoAlElegir(c.email, ficha.email, previa?.email),
+    }));
+    if (ficha.razon_social && ficha.nit) {
+      setEsEmpresa(true);
+      setEmpresa({ razon_social: ficha.razon_social, nit: ficha.nit });
+    } else if (previa?.razon_social && empresa.razon_social === previa.razon_social && empresa.nit === previa.nit) {
+      setEsEmpresa(hayCredito);
+      setEmpresa({ razon_social: "", nit: "" });
+    }
+    setSugerenciaCliente(null);
   }
   function usarSugerencia() {
     if (!sugerenciaCliente) return;
-    setComprador((c) => ({
-      ...c,
-      nombre: sugerenciaCliente.nombre,
-      documento: sugerenciaCliente.documento ?? c.documento,
-      email: sugerenciaCliente.email ?? c.email,
-    }));
-    if (sugerenciaCliente.razon_social && sugerenciaCliente.nit) {
-      setEsEmpresa(true);
-      setEmpresa({ razon_social: sugerenciaCliente.razon_social, nit: sugerenciaCliente.nit });
-    }
-    setSugerenciaCliente(null);
+    aplicarCliente({ ...sugerenciaCliente, celular: comprador.celular.replace(/\D/g, "") });
+  }
+  function elegirPorNombre(cliente: ClienteSugerido) {
+    // Ese celular ya quedó confirmado: no se vuelve a preguntar al salir del campo.
+    setCelularBuscado(cliente.celular);
+    aplicarCliente(cliente);
   }
   const [cortesias, setCortesias] = useState<Cortesia[]>(() =>
     (correccion?.lineas ?? [])
@@ -428,7 +449,7 @@ export default function TaquillaClient({
     setCant({}); setCortesias([]); setDescuentos({}); setEscaneados({}); setBonos([]);
     setComprador({ nombre: "", documento: "", celular: "", email: "" });
     setEsEmpresa(false); setEmpresa({ razon_social: "", nit: "" });
-    setSugerenciaCliente(null); setCelularBuscado(null);
+    setSugerenciaCliente(null); setCelularBuscado(null); fichaRef.current = null;
     setPagos([{ key: nextKey(), medio_pago_id: medioInicial(medios)?.id ?? "", monto: "" }]);
     // Nueva llave: lo que venga es una venta distinta, no un reintento de la anterior.
     claveRef.current = nuevaClave();
@@ -594,18 +615,11 @@ export default function TaquillaClient({
               <span className="text-xs font-normal text-ranch-marron/45">es quien paga y firma</span>
             </h2>
             <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
-              <input
+              <NombreComprador
                 value={comprador.nombre}
-                onChange={(e) => setComprador({ ...comprador, nombre: e.target.value })}
-                placeholder="Nombre *"
+                onChange={(nombre) => setComprador((c) => ({ ...c, nombre }))}
+                onElegir={elegirPorNombre}
                 className={`rounded-lg border px-3 py-2 text-sm focus:outline-none ${faltaNombre ? "border-red-400 bg-red-50/50 focus:border-red-500" : "border-ranch-marron/25 focus:border-ranch-dorado"}`}
-              />
-              <input
-                value={comprador.documento}
-                onChange={(e) => setComprador({ ...comprador, documento: e.target.value })}
-                placeholder="Documento"
-                inputMode="numeric"
-                className="rounded-lg border border-ranch-marron/25 px-3 py-2 text-sm focus:border-ranch-dorado focus:outline-none"
               />
               <input
                 value={comprador.celular}
@@ -614,6 +628,13 @@ export default function TaquillaClient({
                 placeholder="Celular * (10 dígitos, empieza por 3)"
                 inputMode="tel"
                 className={`rounded-lg border px-3 py-2 text-sm focus:outline-none ${faltaCelular ? "border-red-400 bg-red-50/50 focus:border-red-500" : "border-ranch-marron/25 focus:border-ranch-dorado"}`}
+              />
+              <input
+                value={comprador.documento}
+                onChange={(e) => setComprador({ ...comprador, documento: e.target.value })}
+                placeholder="Documento"
+                inputMode="numeric"
+                className="rounded-lg border border-ranch-marron/25 px-3 py-2 text-sm focus:border-ranch-dorado focus:outline-none"
               />
               <input
                 value={comprador.email}
