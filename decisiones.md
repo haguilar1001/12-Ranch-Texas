@@ -582,3 +582,36 @@ del responsable:
   cruzan lotes en orden contrario, PostgreSQL detecta el interbloqueo y una de las dos falla con "intenta de nuevo";
   no se corrompe nada.
 
+
+## Bonos 2026: carga del saldo pendiente (2026-12-21)
+- **Qué se carga:** solo el saldo pendiente del Excel del dueño (datos al **2026-12-20**), para redimirlo en taquilla con
+  «Redimir bono» hasta el 31-dic-2026; lo que quede se cierra como ingreso del parque el 1-ene. No se cargan las
+  entregas ni las redenciones históricas.
+- **Cómo:** `npm run bonos:importar-2026 -- "<ruta.xlsx>"` (simulación) y luego con `--confirmar`. Lógica pura en
+  `lib/bonos/importar-2026.ts`, pruebas en `tests/bonos-importar-2026.test.ts`.
+- **Reglas:** por lote y paquete, saldo = entregado − redimido, nunca negativo (lote 109 niños: 11 entregados, 53
+  redimidos → 0). Dueño del lote = EMPRESA de VentaBonos (CONFAMILIAR = COMFAMILIAR). La tabla LOTES / EMPRESA de la
+  hoja Parametros **no** es un mapa lote → empresa (son dos listas sueltas: p. ej. pondría el lote 100 a COMFAMILIAR y
+  sus redenciones son cortesías de RANCH), así que no se usa. Lote 5 (ITALCOL): lo redimido como OPCION 1 / OPCION 4
+  cuenta contra REDENCIONES EVENTOS. Redenciones contra lotes o paquetes sin entrega en el Excel (1.341 bonos: lote 24
+  con 908, lotes 12, 13, 100, 103, 104, 107, 110, 112, 114, 115, 117–119 y 22 niños del lote 1) se ignoran.
+- **Cada lote** = una entrega (con `crearEntregaBono`: validación, bloqueos y auditoría de la app): lote 2026/N de la
+  empresa, fecha = la primera entrega del lote, vence 2026-12-31, una línea por paquete con cantidad = saldo,
+  **sin cuenta por cobrar** (ya está pagado), observación «SALDO PENDIENTE CARGADO DEL EXCEL AL 2026-12-20». El valor
+  unitario debe coincidir con el catálogo vigente a esa fecha; si no, el script no carga nada y lo dice. El beneficiario
+  del Excel (ITALCOL, RAMA JUDICIAL, BANCOLOMBIA) va en la descripción de la línea; el lote 121 (cortesías RAMA JUDICIAL)
+  queda a nombre de COMFAMILIAR, que es quien lo entregó y lo redime.
+- **Empresas:** se buscan por nombre (sin tildes, palabra completa); si no existen se crean sin NIT (cajas de
+  compensación como `caja_compensacion`). Si un nombre coincide con varios clientes, no se carga nada.
+- **Idempotente:** un lote 2026/N que ya existe no se toca. Los tipos viejos (Bono Comfamiliar, Bono Coomeva, Redención
+  Bono / `coomeva_qr`) se desactivan en la misma corrida, solo si todos los lotes quedaron cargados; `FIN_BONOS_VIEJOS`
+  sigue como respaldo.
+- **Resultado (Excel al 20-dic):** 3.619 bonos en 42 lotes, parque $ 191.310.000 (restaurante $ 110.892.000, informativo):
+  COMFAMILIAR 3.328, RANCH 115, DIAN 102, ECOFEST 35, FINCOMERCIO 24, CAJACOPI 15.
+- **Riesgos:** (1) lo que se haya redimido con los tipos viejos después del 20-dic no está en el Excel; el script cuenta
+  esas ventas y avisa, pero el descuento por lote es manual. (2) Las redenciones ignoradas (1.341) pueden ser bonos de
+  lotes con saldo anotados con otro número (los lotes 14, 22 y 36 no tienen ninguna redención): el saldo podría estar
+  de más. (3) Flujo de caja: estas entregas no tienen cuenta por cobrar, y el flujo aparta el PREPAGADO de las líneas
+  de bono empresarial; las redenciones del 21 al 31-dic de estos lotes no aparecen como entrada en el flujo (antes, con
+  los tipos viejos, sí). (4) El servidor de ventas no rechaza un tipo inactivo (solo la taquilla lo oculta al cargar la
+  página): una taquilla abierta desde antes puede seguir vendiendo un tipo viejo hasta recargar.

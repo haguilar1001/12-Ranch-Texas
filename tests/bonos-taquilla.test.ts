@@ -219,6 +219,13 @@ describe("revisión · corrección con bonos viejos retirados (5)", () => {
     expect(bonosViejosRetiradosEn(t, "2026-12-31")).toEqual([]);
     expect(bonosViejosRetiradosEn(t, "2027-01-01")).toEqual(["BONO COMFAMILIAR"]);
   });
+  it("un tipo viejo desactivado (carga del saldo 2026) se retira antes del corte; otros inactivos no", () => {
+    expect(bonoViejoRetirado("bono_comfamiliar", "2026-12-22", false)).toBe(true);
+    expect(bonoViejoRetirado("bono_comfamiliar", "2026-12-22", true)).toBe(false);
+    expect(bonoViejoRetirado("adulto", "2026-12-22", false)).toBe(false);
+    const t = [{ codigo: "bono_coomeva", nombre: "BONO COOMEVA", activo: false }, { codigo: "nino", nombre: "NIÑO", activo: false }];
+    expect(bonosViejosRetiradosEn(t, "2026-12-22")).toEqual(["BONO COOMEVA"]);
+  });
   it("el servidor no deja corregirla desde el 1-ene-2027", async () => {
     const r = await crearVenta(ctx("2027-01-01"), { lineas: [{ tipo_visitante_id: "t-web", cantidad: 1, tipo_linea: "pago", escaneado: true }], pagos: [{ medio_pago_id: "x", monto: 45_000 }] }, { ventaId: "v", motivo: "M" });
     expect(r.ok).toBe(false);

@@ -35,7 +35,8 @@
     "valorar:prepagos": "tsx scripts/valorar-prepagos.ts",
     "alimentar:auto": "tsx scripts/alimentar-automatico.ts",
     "despacho:correo": "tsx scripts/despacho-correo.ts",
-    "bonos:paquetes": "tsx scripts/paquetes-bono.ts"
+    "bonos:paquetes": "tsx scripts/paquetes-bono.ts",
+    "bonos:importar-2026": "tsx scripts/importar-bonos-2026.ts"
   },
   "prisma": {
     "seed": "tsx scripts/seed.ts"

@@ -469,3 +469,11 @@ Notas de la fase:
       original; flujo sin doble conteo de bonos; tope de PREPAGADO; corrección bloqueada con bonos viejos retirados
 - [ ] Producción: confirmar los códigos de los tipos viejos (`SELECT codigo, nombre FROM tipos_visitante WHERE nombre ILIKE '%bono%'`)
 - [ ] Prueba manual del cajero en taquilla con un lote real 2027
+
+## Bonos 2026 — carga del saldo pendiente (2026-12-21)
+- [x] `scripts/importar-bonos-2026.ts` (`npm run bonos:importar-2026 -- "<ruta.xlsx>" [--confirmar]`) + `lib/bonos/importar-2026.ts`
+- [x] Pruebas: `tests/bonos-importar-2026.test.ts` (normalización, saldo, lote 5, tope en 0, ignoradas)
+- [x] LOCAL: simulación, carga (42 lotes, 3.619 bonos, parque $ 191.310.000, 6 empresas creadas, 3 tipos viejos desactivados)
+      y segunda corrida sin cambios (idempotente)
+- [ ] Producción: correr la simulación, revisar empresas (que coincidan con los clientes existentes) y tipos; luego --confirmar
+- [ ] Decidir cómo entra al flujo de caja lo redimido del 21 al 31-dic de estos lotes (no tienen cuenta por cobrar)

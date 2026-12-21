@@ -7,7 +7,7 @@ import { diaOperativoDe } from "@/lib/tarifas/disponibilidad";
 import { etiquetaMedio } from "@/lib/caja/medios";
 import TaquillaClient, { type VentaACorregir } from "./TaquillaClient";
 import { fechaBogota } from "@/lib/tiempo";
-import { CODIGO_TIPO_BONO, FIN_BONOS_VIEJOS, bonosViejosRetiradosEn, tipoEnBotonera } from "@/lib/bonos/taquilla";
+import { CODIGO_TIPO_BONO, bonosViejosRetiradosEn, tipoEnBotonera } from "@/lib/bonos/taquilla";
 
 export const dynamic = "force-dynamic";
 
@@ -77,7 +77,7 @@ export default async function TaquillaPage({
     const v = await prisma.venta.findUnique({
       where: { id: corrige },
       include: {
-        detalle: { include: { tipo_visitante: { select: { codigo: true, nombre: true } } } },
+        detalle: { include: { tipo_visitante: { select: { codigo: true, nombre: true, activo: true } } } },
         pagos: true,
         redenciones_bono: {
           where: { anulada: false },
@@ -96,7 +96,7 @@ export default async function TaquillaPage({
     // Bonos viejos ya retirados: corregirla los dejaría por fuera (la taquilla ya no los ofrece).
     const viejos = bonosViejosRetiradosEn(v.detalle.map((d) => d.tipo_visitante), fechaBogota());
     if (viejos.length) {
-      return <Aviso texto={`Esa venta tiene ${viejos.join(", ")}, que ya no se recibe desde el ${FIN_BONOS_VIEJOS}: no se puede corregir sin perder esas personas. Solo se puede anular.`} />;
+      return <Aviso texto={`Esa venta tiene ${viejos.join(", ")}, que ya no se recibe en taquilla (se redime por lote): no se puede corregir sin perder esas personas. Solo se puede anular.`} />;
     }
 
     correccion = {

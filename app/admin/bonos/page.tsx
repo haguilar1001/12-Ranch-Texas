@@ -105,7 +105,7 @@ function Kpi({ t, v, sub, fuerte, alerta }: { t: string; v: string; sub?: string
   return (
     <div className={`rounded-2xl p-4 ${fuerte ? "bg-ranch-marron text-ranch-crema" : alerta ? "border-2 border-amber-300 bg-amber-50" : "border-2 border-ranch-marron/15 bg-white"}`}>
       <p className={`text-xs uppercase ${fuerte ? "opacity-70" : "text-ranch-marron/60"}`}>{t}</p>
-      <p className="text-2xl font-black sm:text-3xl">{v}</p>
+      <p className="whitespace-nowrap text-xl font-black tabular-nums sm:text-2xl lg:text-xl xl:text-2xl 2xl:text-3xl">{v}</p>
       {sub ? <p className="text-xs opacity-70">{sub}</p> : null}
     </div>
   );

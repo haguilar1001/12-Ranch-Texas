@@ -17,7 +17,7 @@ import {
 } from "../bonos/bonos-bd";
 import {
   CODIGO_TIPO_BONO, bonoViejoRetirado, bonosViejosRetiradosEn, errorPrepagado, lineasDeRedencion, normalizarBonos,
-  FIN_BONOS_VIEJOS, type EntradaBono,
+  type EntradaBono,
 } from "../bonos/taquilla";
 import { montoPrepagado } from "../caja/medios";
 import { registrarAuditoria } from "../audit";
@@ -69,7 +69,7 @@ export async function crearVenta(
   const tiposInfo = new Map(
     (await prisma.tipoVisitante.findMany({
       where: { id: { in: ids } },
-      select: { id: true, codigo: true, nombre: true, requiere_escaneo: true, permite_descuento: true, disponible_dias: true, solo_administrador: true, es_prepagado: true },
+      select: { id: true, codigo: true, nombre: true, activo: true, requiere_escaneo: true, permite_descuento: true, disponible_dias: true, solo_administrador: true, es_prepagado: true },
     })).map((t) => [t.id, t]),
   );
 
@@ -78,17 +78,17 @@ export async function crearVenta(
   for (const l of entradaLineas) {
     const t = tiposInfo.get(l.tipo_visitante_id);
     if (t?.codigo === CODIGO_TIPO_BONO) return { ok: false, error: "Los bonos empresariales se redimen con el botón «Redimir bono» (empresa y lote)." };
-    if (bonoViejoRetirado(t?.codigo, hoy)) {
-      return { ok: false, error: `${t!.nombre} ya no se recibe en taquilla (solo hasta el ${FIN_BONOS_VIEJOS}): redímelo con «Redimir bono» por empresa y lote.` };
+    if (bonoViejoRetirado(t?.codigo, hoy, t?.activo ?? true)) {
+      return { ok: false, error: `${t!.nombre} ya no se recibe en taquilla: redímelo con «Redimir bono» por empresa y lote.` };
     }
   }
   // Corregir una venta que tiene bonos viejos ya retirados los dejaría por fuera (la taquilla ya no
   // los ofrece): esa venta solo se puede anular.
   if (correccion) {
-    const det = await prisma.ventaDetalle.findMany({ where: { venta_id: correccion.ventaId }, select: { tipo_visitante: { select: { codigo: true, nombre: true } } } });
+    const det = await prisma.ventaDetalle.findMany({ where: { venta_id: correccion.ventaId }, select: { tipo_visitante: { select: { codigo: true, nombre: true, activo: true } } } });
     const viejos = bonosViejosRetiradosEn(det.map((d) => d.tipo_visitante), hoy);
     if (viejos.length) {
-      return { ok: false, error: `Esa venta tiene ${viejos.join(", ")}, que ya no se recibe desde el ${FIN_BONOS_VIEJOS}: no se puede corregir sin perder esas personas. Solo se puede anular.` };
+      return { ok: false, error: `Esa venta tiene ${viejos.join(", ")}, que ya no se recibe en taquilla (se redime por lote): no se puede corregir sin perder esas personas. Solo se puede anular.` };
     }
   }
 

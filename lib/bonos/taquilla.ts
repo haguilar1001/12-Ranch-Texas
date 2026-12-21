@@ -27,8 +27,12 @@ export const CODIGOS_BONOS_VIEJOS = ["bono_comfamiliar", "bono_coomeva", "redenc
 export const esBonoViejo = (codigo: string | null | undefined) =>
   !!codigo && (CODIGOS_BONOS_VIEJOS as readonly string[]).includes(codigo);
 
-/** ¿El tipo viejo ya no se acepta en `hoy` (YYYY-MM-DD Bogotá)? */
-export const bonoViejoRetirado = (codigo: string | null | undefined, hoy: string) => esBonoViejo(codigo) && hoy > FIN_BONOS_VIEJOS;
+/**
+ * ¿El tipo viejo ya no se acepta en `hoy` (YYYY-MM-DD Bogotá)? Se retira después del corte o en
+ * cuanto se desactiva (la carga del saldo 2026 los desactiva para redimir solo por lote).
+ */
+export const bonoViejoRetirado = (codigo: string | null | undefined, hoy: string, activo = true) =>
+  esBonoViejo(codigo) && (hoy > FIN_BONOS_VIEJOS || !activo);
 
 /**
  * ¿Sale el tipo como botón en la taquilla hoy? No salen el tipo de redención (entra solo por
@@ -140,8 +144,8 @@ export function errorPrepagado(pagos: { medio_pago_id: string; monto: number }[]
  * Tipos viejos de bono que tiene una venta y que ya no se reciben `hoy`. Corregirla los dejaría por fuera
  * (la taquilla ya no los ofrece), así que la corrección se bloquea: solo se puede anular.
  */
-export function bonosViejosRetiradosEn(tipos: { codigo: string; nombre: string }[], hoy: string): string[] {
-  return [...new Set(tipos.filter((t) => bonoViejoRetirado(t.codigo, hoy)).map((t) => t.nombre))];
+export function bonosViejosRetiradosEn(tipos: { codigo: string; nombre: string; activo?: boolean }[], hoy: string): string[] {
+  return [...new Set(tipos.filter((t) => bonoViejoRetirado(t.codigo, hoy, t.activo ?? true)).map((t) => t.nombre))];
 }
 
 /** Texto del bono en el tiquete: "Bono · EMPRESA · Lote 12/2027 · OPCION 1 ADULTO × 3". */
