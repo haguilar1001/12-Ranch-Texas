@@ -11,6 +11,8 @@
 //
 // Fechas como texto "YYYY-MM-DD" (día de Bogotá); dinero en pesos enteros.
 
+import { fechaBogota } from "../tiempo";
+
 export type Res<T> = { ok: true; datos: T } | { ok: false; error: string };
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
 const esFecha = (s: string | null | undefined): s is string => !!s && FECHA.test(s) && !Number.isNaN(Date.parse(`${s}T00:00:00Z`));
@@ -37,6 +39,30 @@ export function valorVigente(valores: ValorPaquete[], fecha: string): ValorPaque
   return [...valores]
     .filter((v) => v.vigenteDesde <= fecha && (!v.vigenteHasta || v.vigenteHasta >= fecha))
     .sort((a, b) => b.vigenteDesde.localeCompare(a.vigenteDesde))[0] ?? null;
+}
+
+/** Id con el que la pantalla nombra una tarifa de taquilla vendida en bonos (su paquete se crea con la primera entrega). */
+const PREFIJO_TARIFA = "tarifa:";
+export const idDeTarifa = (tipoId: string) => PREFIJO_TARIFA + tipoId;
+export const tipoDeTarifa = (paqueteId: string) => (paqueteId.startsWith(PREFIJO_TARIFA) ? paqueteId.slice(PREFIJO_TARIFA.length) : null);
+
+/**
+ * Tarifas de taquilla (vigencia por instante) como valores de paquete (vigencia por día de Bogotá):
+ * en cada día manda la tarifa que quedó rigiendo al cerrar el día. Restaurante en $0: la taquilla
+ * solo cobra parque.
+ */
+export function valoresDeTarifas(tarifas: { valor: number; desde: Date; hasta: Date | null }[]): ValorPaquete[] {
+  const ayer = (dia: string) => new Date(Date.parse(`${dia}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+  return [...tarifas]
+    .sort((a, b) => b.desde.getTime() - a.desde.getTime())
+    .map((t) => ({
+      valorParque: t.valor, valorRestaurante: 0, vigenteDesde: fechaBogota(t.desde),
+      // +1 s: una tarifa cerrada a las 23:59:59 sí cubrió ese día completo.
+      vigenteHasta: t.hasta ? ayer(fechaBogota(new Date(t.hasta.getTime() + 1000))) : null,
+    }))
+    .filter((v) => !v.vigenteHasta || v.vigenteHasta >= v.vigenteDesde)
+    // Dos que arrancan el mismo día: primero la que sigue abierta, como en taquilla (`valorVigente` toma la primera).
+    .sort((a, b) => b.vigenteDesde.localeCompare(a.vigenteDesde) || Number(!!a.vigenteHasta) - Number(!!b.vigenteHasta));
 }
 
 // ------------------------------------------------------------------ Saldos y estados
@@ -241,7 +267,29 @@ export function repartirRetoma(
 
 // ------------------------------------------------------------------ Validaciones de captura
 
-export interface LineaEntregaEntrada { paqueteId: string; cantidad: number; descripcion?: string | null }
+/** Descuento de una línea, solo sobre la parte de parque: % del valor de lista o pesos por bono. */
+export interface Descuento { tipo: "porcentaje" | "pesos"; valor: number }
+
+/**
+ * Valor de parque por bono ya con descuento. El % se redondea al peso POR BONO, para que
+ * cantidad × unitario dé exacto el total cobrado y lo que se redime.
+ */
+export function aplicarDescuento(valorLista: number, d: Descuento | null | undefined): Res<{ valorParque: number; descuento: number; porcentaje: number | null }> {
+  if (!d || d.valor === 0) return { ok: true, datos: { valorParque: valorLista, descuento: 0, porcentaje: null } };
+  if ((d.tipo !== "porcentaje" && d.tipo !== "pesos") || !Number.isFinite(d.valor) || d.valor < 0) return { ok: false, error: "Descuento inválido." };
+  if (valorLista === 0) return { ok: false, error: "Ese paquete no tiene valor de parque para descontar." };
+  if (d.tipo === "porcentaje") {
+    if (d.valor > 100) return { ok: false, error: "El descuento no puede pasar de 100 %." };
+    const porcentaje = Math.round(d.valor * 100) / 100;
+    const descuento = Math.round((valorLista * porcentaje) / 100);
+    return { ok: true, datos: { valorParque: valorLista - descuento, descuento, porcentaje } };
+  }
+  if (!Number.isInteger(d.valor)) return { ok: false, error: "El descuento en pesos va sin decimales." };
+  if (d.valor > valorLista) return { ok: false, error: "El descuento no puede ser mayor que el valor de parque del bono." };
+  return { ok: true, datos: { valorParque: valorLista - d.valor, descuento: d.valor, porcentaje: null } };
+}
+
+export interface LineaEntregaEntrada { paqueteId: string; cantidad: number; descripcion?: string | null; descuento?: Descuento | null }
 export interface EntregaEntrada {
   clienteId: string; lote: number; fechaEntrega: string;
   /** null = vigencia por defecto (31-dic del año de la entrega). */

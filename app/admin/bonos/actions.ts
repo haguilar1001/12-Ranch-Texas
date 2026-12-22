@@ -6,7 +6,7 @@ import { obtenerSesion, tieneRol } from "@/lib/auth/sesion";
 import { fechaBogota } from "@/lib/tiempo";
 import { formatearCOP } from "@/lib/dinero/cop";
 import { crearEntregaBono, anularEntregaBono, cambiarVencimientoEntrega, cambiarValorPaquete, cerrarVencidos } from "@/lib/bonos/bonos-bd";
-import { empresaConMismoNombre } from "@/lib/bonos/bonos";
+import { empresaConMismoNombre, type LineaEntregaEntrada } from "@/lib/bonos/bonos";
 import { guardarCliente, type EntradaCliente } from "../cxc/actions";
 
 export interface Resultado { ok: boolean; error?: string; aviso?: string; destino?: string }
@@ -22,14 +22,14 @@ const refrescar = () => ["/admin/bonos", "/admin/bonos/paquetes", "/admin/bonos/
 
 export interface EntradaEntrega {
   clienteId: string; lote: number; fechaEntrega: string; vence: string | null; motivoVence: string | null;
-  lineas: { paqueteId: string; cantidad: number; descripcion?: string | null }[];
+  lineas: LineaEntregaEntrada[];
   observaciones?: string | null; generarCuentaCobrar: boolean;
 }
 
 export async function registrarEntrega(e: EntradaEntrega): Promise<Resultado> {
   const s = await sesion("supervisor");
   if (!s) return { ok: false, error: "No autorizado." };
-  const r = await crearEntregaBono(e, s.id, fechaBogota());
+  const r = await crearEntregaBono(e, s.id, fechaBogota(), tieneRol(s.rol, "administrador"));
   if (!r.ok) return { ok: false, error: r.error };
   refrescar();
   return { ok: true, destino: `/admin/bonos/lote/${e.fechaEntrega.slice(0, 4)}/${e.lote}` };

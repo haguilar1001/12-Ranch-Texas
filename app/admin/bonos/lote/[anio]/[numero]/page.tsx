@@ -46,7 +46,9 @@ export default async function LotePage({ params }: { params: Promise<{ anio: str
             {l.lineas.map((x) => (
               <tr key={x.detalleId} className="border-t border-ranch-marron/10">
                 <td className="p-2">N.° {x.entregaNumero} · {fechaAMD(x.fechaEntrega)}</td>
-                <td className="p-2">{x.paquete}{x.descripcion ? <span className="text-ranch-marron/60"> · {x.descripcion}</span> : null}</td>
+                <td className="p-2">{x.paquete}{x.descripcion ? <span className="text-ranch-marron/60"> · {x.descripcion}</span> : null}
+                  {x.descuentoParque > 0 && <span className="block text-xs text-ranch-marron/60">Parque {formatearCOP(x.valorParque)} c/u · descuento {x.descuentoPorcentaje !== null ? `${String(x.descuentoPorcentaje).replace(".", ",")} % (${formatearCOP(x.descuentoParque)})` : formatearCOP(x.descuentoParque)}</span>}
+                </td>
                 <td className="p-2 text-right">{formatearMiles(x.cantidad)}</td><td className="p-2 text-right">{formatearMiles(x.redimido)}</td><td className="p-2 text-right">{formatearMiles(x.vencido)}</td><td className="p-2 text-right font-bold">{formatearMiles(x.saldo)}</td>
                 <td className="p-2 whitespace-nowrap">{fechaAMD(x.vence)}</td><td className="p-2">{ETIQUETA_ESTADO[x.estado]}</td>
               </tr>

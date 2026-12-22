@@ -334,9 +334,10 @@ model TipoVisitante {
   /// aplique descuentos por su cuenta. Se valida también en el servidor.
   solo_administrador Boolean @default(false)
 
-  tarifas  Tarifa[]
-  detalle  VentaDetalle[]
-  manillas Manilla[]
+  tarifas      Tarifa[]
+  detalle      VentaDetalle[]
+  manillas     Manilla[]
+  paquete_bono PaqueteBono?
 
   creado_en       DateTime @default(now())
   creado_por      String?
@@ -2969,6 +2970,10 @@ model PaqueteBono {
   orden       Int     @default(0)
   activo      Boolean @default(true)
 
+  /// Si el paquete es una tarifa de taquilla vendida en bonos: su valor sale de `tarifas`, no de `valores`.
+  tipo_visitante_id String?        @unique
+  tipo_visitante    TipoVisitante? @relation(fields: [tipo_visitante_id], references: [id])
+
   valores  PaqueteBonoValor[]
   detalles EntregaBonoDetalle[]
 
@@ -3069,8 +3074,13 @@ model EntregaBonoDetalle {
   entrega_id        String
   paquete_id        String
   cantidad          Int
+  /// Unitario NETO de parque (ya con descuento): lo que se cobra, se redime y vence.
   valor_parque      Int
   valor_restaurante Int
+  /// Descuento por bono en pesos, solo sobre parque. Valor de lista = valor_parque + descuento_parque.
+  descuento_parque  Int     @default(0)
+  /// Si el descuento se escribió en %, cuál fue (informativo; null = se escribió en pesos o no hubo).
+  descuento_porcentaje Float?
   /// Rótulo libre (p. ej. ADULTOS / NIÑOS dentro de una misma cortesía).
   descripcion       String?
 

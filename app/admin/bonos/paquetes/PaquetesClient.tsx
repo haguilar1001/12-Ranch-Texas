@@ -8,9 +8,11 @@ import { formatearCOP } from "@/lib/dinero/cop";
 import { fechaAMD } from "@/lib/tiempo";
 import type { ValorPaquete } from "@/lib/bonos/bonos";
 
-interface Paquete { id: string; nombre: string; descripcion: string | null; activo: boolean; valor: ValorPaquete | null; historial: ValorPaquete[] }
+interface Paquete { id: string; nombre: string; descripcion: string | null; activo: boolean; valor: ValorPaquete | null; historial: ValorPaquete[]; deTaquilla: boolean }
 
-export default function PaquetesClient({ hoy, puedeEditar, paquetes }: { hoy: string; puedeEditar: boolean; paquetes: Paquete[] }) {
+export default function PaquetesClient({ hoy, puedeEditar, paquetes: todos }: { hoy: string; puedeEditar: boolean; paquetes: Paquete[] }) {
+  const paquetes = todos.filter((p) => !p.deTaquilla);
+  const tarifas = todos.filter((p) => p.deTaquilla);
   const router = useRouter();
   const [abierto, setAbierto] = useState<string | null>(null);
   const [f, setF] = useState({ parque: "", restaurante: "", desde: hoy, motivo: "" });
@@ -66,6 +68,19 @@ export default function PaquetesClient({ hoy, puedeEditar, paquetes }: { hoy: st
           </section>
         ))}
         {paquetes.length === 0 && <p className="text-sm text-ranch-marron/60">No hay paquetes. Se cargan con <code>npm run bonos:paquetes</code>.</p>}
+      </div>
+
+      <h2 className="mb-1 mt-6 text-lg font-black text-ranch-marron">Tarifas de taquilla</h2>
+      <p className="mb-2 text-sm text-ranch-marron/60">También se venden en bonos, al precio de taquilla del día de la entrega y sin parte de restaurante. Si cambia la tarifa, cambia aquí sola.</p>
+      <div className="overflow-x-auto rounded-xl border border-ranch-marron/15 bg-white">
+        <table className="w-full text-sm">
+          <thead className="bg-ranch-marron/5 text-left text-xs uppercase text-ranch-marron/70"><tr><th className="p-2">Tarifa</th><th className="p-2 text-right">Parque</th></tr></thead>
+          <tbody>
+            {tarifas.map((p) => (
+              <tr key={p.id} className="border-t border-ranch-marron/10"><td className="p-2">{p.nombre}</td><td className="p-2 text-right font-bold">{p.valor ? formatearCOP(p.valor.valorParque) : "Sin tarifa vigente"}</td></tr>
+            ))}
+          </tbody>
+        </table>
       </div>
     </main>
   );

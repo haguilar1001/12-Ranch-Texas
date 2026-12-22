@@ -1,4 +1,4 @@
-import { empresaConMismoNombre } from "@/lib/bonos/bonos";
+import { aplicarDescuento, empresaConMismoNombre, idDeTarifa, tipoDeTarifa, valoresDeTarifas } from "@/lib/bonos/bonos";
 import { describe, expect, it } from "vitest";
 import {
   vigenciaPorDefecto, estaVencida, valorVigente, saldoLinea, cantidadActiva, estadoLinea, totalizar, totalesEntrega,
@@ -156,7 +156,7 @@ import { previsualizarCierre, porVencer, filasSaldoExcel, filasAgrupadasExcel, t
 describe("bonos · reportes de pantalla", () => {
   const base: LineaReporte = {
     cliente: "DIAN", anio: 2027, lote: 1, paquete: "OPCION 1", descripcion: null, entregaNumero: 1, fechaEntrega: "2027-02-01", vence: "2027-12-31",
-    cerrada: false, anulada: false, cantidad: 10, redimido: 4, vencido: 0, saldo: 6, valorParque: 55_000, valorRestaurante: 33_000, estado: "vigente",
+    cerrada: false, anulada: false, cantidad: 10, redimido: 4, vencido: 0, saldo: 6, valorParque: 55_000, valorRestaurante: 33_000, descuentoParque: 0, estado: "vigente",
   };
   const ls: LineaReporte[] = [
     base,
@@ -232,5 +232,62 @@ describe("empresa nueva desde la entrega", () => {
   it("un nombre distinto o vacío no coincide", () => {
     expect(empresaConMismoNombre("COMFAMILIAR ATLÁNTICO", ya)).toBeNull();
     expect(empresaConMismoNombre("", ya)).toBeNull();
+  });
+});
+
+describe("descuento de la entrega (solo parque)", () => {
+  const neto = (lista: number, tipo: "porcentaje" | "pesos", valor: number) => aplicarDescuento(lista, { tipo, valor });
+  it("sin descuento queda el valor de lista", () => {
+    expect(aplicarDescuento(55_000, null)).toEqual({ ok: true, datos: { valorParque: 55_000, descuento: 0, porcentaje: null } });
+    expect(neto(0, "pesos", 0).ok).toBe(true);
+  });
+  it("en % redondea al peso por bono", () => {
+    expect(neto(55_000, "porcentaje", 10)).toEqual({ ok: true, datos: { valorParque: 49_500, descuento: 5_500, porcentaje: 10 } });
+    expect(neto(55_555, "porcentaje", 12.5)).toEqual({ ok: true, datos: { valorParque: 48_611, descuento: 6_944, porcentaje: 12.5 } });
+    expect(neto(55_000, "porcentaje", 100)).toMatchObject({ datos: { valorParque: 0 } });
+  });
+  it("en pesos por bono", () => {
+    expect(neto(55_000, "pesos", 5_000)).toEqual({ ok: true, datos: { valorParque: 50_000, descuento: 5_000, porcentaje: null } });
+  });
+  it("rechaza lo que no cuadra", () => {
+    expect(neto(55_000, "porcentaje", 101).ok).toBe(false);
+    expect(neto(55_000, "pesos", 55_001).ok).toBe(false);
+    expect(neto(55_000, "pesos", 10.5).ok).toBe(false);
+    expect(neto(55_000, "pesos", -1).ok).toBe(false);
+    expect(neto(55_000, "porcentaje", NaN).ok).toBe(false);
+    expect(neto(0, "porcentaje", 10).ok).toBe(false);
+  });
+});
+
+describe("tarifas de taquilla vendidas en bonos", () => {
+  const t = (valor: number, desde: string, hasta: string | null) => ({ valor, desde: new Date(desde), hasta: hasta ? new Date(hasta) : null });
+  it("manda la tarifa que queda rigiendo al cerrar el día de Bogotá", () => {
+    const vs = valoresDeTarifas([
+      t(60_000, "2020-01-01T00:00:00Z", "2026-09-24T16:01:00Z"),
+      t(70_000, "2026-09-24T16:01:00Z", "2026-09-24T16:17:00Z"),
+      t(65_000, "2026-09-24T16:17:00Z", null),
+    ]);
+    expect(valorVigente(vs, "2026-09-23")?.valorParque).toBe(60_000);
+    expect(valorVigente(vs, "2026-09-24")?.valorParque).toBe(65_000);
+    expect(valorVigente(vs, "2027-01-01")).toMatchObject({ valorParque: 65_000, valorRestaurante: 0 });
+  });
+  it("usa el día de Bogotá, no el de UTC, y respeta un cierre a las 23:59:59", () => {
+    const vs = valoresDeTarifas([t(60_000, "2026-01-01T05:00:00Z", "2027-01-01T04:59:59Z"), t(66_000, "2027-01-01T05:00:00Z", null)]);
+    expect(valorVigente(vs, "2026-12-31")?.valorParque).toBe(60_000);
+    expect(valorVigente(vs, "2027-01-01")?.valorParque).toBe(66_000);
+  });
+  it("dos tarifas que arrancan el mismo día: vale la que sigue abierta", () => {
+    const cerrada = t(65_000, "2020-01-01T00:00:00Z", "2026-09-24T16:01:00Z"), abierta = t(60_000, "2020-01-01T00:00:00Z", null);
+    for (const vs of [[cerrada, abierta], [abierta, cerrada]]) {
+      expect(valorVigente(valoresDeTarifas(vs), "2026-12-22")?.valorParque).toBe(60_000);
+      expect(valorVigente(valoresDeTarifas(vs), "2025-01-01")?.valorParque).toBe(60_000);
+    }
+  });
+  it("una tarifa cerrada sin reemplazo deja de valer", () => {
+    expect(valorVigente(valoresDeTarifas([t(60_000, "2026-01-01T05:00:00Z", "2026-06-01T05:00:00Z")]), "2026-06-01")).toBeNull();
+  });
+  it("distingue el id de una tarifa del de un paquete", () => {
+    expect(tipoDeTarifa(idDeTarifa("abc"))).toBe("abc");
+    expect(tipoDeTarifa("9e73df28-8f31")).toBeNull();
   });
 });

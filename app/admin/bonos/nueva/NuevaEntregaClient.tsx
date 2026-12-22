@@ -5,11 +5,20 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { registrarEntrega, type EmpresaBono } from "../actions";
 import NuevaEmpresa from "./NuevaEmpresa";
-import { valorVigente, vigenciaPorDefecto, totalesEntrega, type ValorPaquete } from "@/lib/bonos/bonos";
+import { aplicarDescuento, valorVigente, vigenciaPorDefecto, totalesEntrega, type Descuento, type ValorPaquete } from "@/lib/bonos/bonos";
 import { formatearCOP, formatearMiles } from "@/lib/dinero/cop";
+import { formatearEntrada, parseNumero } from "@/lib/dinero/numero";
 
-interface Paquete { id: string; nombre: string; historial: ValorPaquete[] }
-interface Linea { paqueteId: string; cantidad: string; descripcion: string }
+interface Paquete { id: string; nombre: string; historial: ValorPaquete[]; deTaquilla: boolean }
+interface Linea { paqueteId: string; cantidad: string; descripcion: string; descTipo: Descuento["tipo"]; descValor: string }
+const LINEA_VACIA: Linea = { paqueteId: "", cantidad: "", descripcion: "", descTipo: "porcentaje", descValor: "" };
+
+const descuentoDe = (l: Linea): Descuento | null => {
+  const valor = parseNumero(l.descValor);
+  return valor ? { tipo: l.descTipo, valor } : null;
+};
+// En % el punto del teclado numérico también vale como decimal; en pesos el punto es de miles.
+const escribirDescuento = (tipo: Descuento["tipo"], t: string) => (tipo === "porcentaje" ? formatearEntrada(t.replace(".", ","), 2) : formatearEntrada(t));
 
 export default function NuevaEntregaClient({ hoy, empresas: registradas, paquetes }: { hoy: string; empresas: EmpresaBono[]; paquetes: Paquete[] }) {
   const router = useRouter();
@@ -18,7 +27,7 @@ export default function NuevaEntregaClient({ hoy, empresas: registradas, paquete
   const [creandoEmpresa, setCreandoEmpresa] = useState(false);
   const empresas = [...registradas, ...creadas.filter((c) => !registradas.some((r) => r.id === c.id))].sort((a, b) => a.nombre.localeCompare(b.nombre));
   const [f, setF] = useState({ clienteId: "", lote: "", fecha: hoy, vence: "", motivoVence: "", observaciones: "" });
-  const [lineas, setLineas] = useState<Linea[]>([{ paqueteId: "", cantidad: "", descripcion: "" }]);
+  const [lineas, setLineas] = useState<Linea[]>([LINEA_VACIA]);
   const [cxc, setCxc] = useState(true);
   const [msg, setMsg] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
@@ -32,9 +41,12 @@ export default function NuevaEntregaClient({ hoy, empresas: registradas, paquete
     const p = paquetes.find((x) => x.id === l.paqueteId);
     const v = p ? valorVigente(p.historial, f.fecha) : null;
     const cantidad = Number(l.cantidad) || 0;
-    return { p, v, cantidad };
+    const d = v ? aplicarDescuento(v.valorParque, descuentoDe(l)) : null;
+    const parque = d?.ok ? d.datos.valorParque : v?.valorParque ?? 0;
+    return { p, v, cantidad, parque, descuento: d?.ok ? d.datos.descuento : 0, errorDescuento: d && !d.ok ? d.error : null };
   });
-  const tot = totalesEntrega(calc.map((c) => ({ cantidad: c.cantidad, valorParque: c.v?.valorParque ?? 0, valorRestaurante: c.v?.valorRestaurante ?? 0 })));
+  const totalDescuento = calc.reduce((t, c) => t + c.cantidad * c.descuento, 0);
+  const tot = totalesEntrega(calc.map((c) => ({ cantidad: c.cantidad, valorParque: c.parque, valorRestaurante: c.v?.valorRestaurante ?? 0 })));
   // Con total de PARQUE $0 no hay nada que cobrar: se desmarca solo, salvo que el usuario ya lo haya decidido.
   const generarCxc = tot.parque > 0 && cxc;
   const campo = "w-full rounded border px-2 py-1 text-sm";
@@ -46,7 +58,7 @@ export default function NuevaEntregaClient({ hoy, empresas: registradas, paquete
     setOcupado(true);
     const r = await registrarEntrega({
       clienteId: f.clienteId, lote: f.lote.trim() === "" ? NaN : Number(f.lote), fechaEntrega: f.fecha, vence: cambiaVence ? vence : null, motivoVence: cambiaVence ? f.motivoVence : null,
-      lineas: lineas.map((l) => ({ paqueteId: l.paqueteId, cantidad: Number(l.cantidad), descripcion: l.descripcion || null })),
+      lineas: lineas.map((l) => ({ paqueteId: l.paqueteId, cantidad: Number(l.cantidad), descripcion: l.descripcion || null, descuento: descuentoDe(l) })),
       observaciones: f.observaciones || null, generarCuentaCobrar: generarCxc,
     });
     setOcupado(false);
@@ -55,10 +67,10 @@ export default function NuevaEntregaClient({ hoy, empresas: registradas, paquete
   }
 
   return (
-    <main className="mx-auto max-w-4xl p-4 sm:p-6">
+    <main className="mx-auto max-w-5xl p-4 sm:p-6">
       <Link href="/admin/bonos" className="text-sm underline">← Bonos empresariales</Link>
       <h1 className="mb-1 text-3xl font-black text-ranch-marron">Nueva entrega de bonos</h1>
-      <p className="mb-4 text-sm text-ranch-marron/60">Los valores salen del catálogo vigente en la fecha de entrega y quedan fijos en esta entrega aunque después cambie el catálogo.</p>
+      <p className="mb-4 text-sm text-ranch-marron/60">Los valores salen del catálogo vigente en la fecha de entrega y quedan fijos en esta entrega aunque después cambie el catálogo. El descuento es por bono y solo sobre la parte de parque.</p>
 
       <div className="grid grid-cols-1 gap-3 rounded-xl border border-ranch-marron/15 bg-white p-4 sm:grid-cols-2">
         <div className="text-sm sm:col-span-2">
@@ -101,7 +113,7 @@ export default function NuevaEntregaClient({ hoy, empresas: registradas, paquete
       <div className="overflow-x-auto rounded-xl border border-ranch-marron/15 bg-white">
         <table className="w-full text-sm">
           <thead className="bg-ranch-marron/5 text-left text-xs uppercase text-ranch-marron/70">
-            <tr><th className="p-2">Paquete</th><th className="p-2">Descripción</th><th className="p-2 w-24">Cantidad</th><th className="p-2 text-right">Parque</th><th className="p-2 text-right">Restaurante</th><th className="p-2 text-right">Total línea</th><th /></tr>
+            <tr><th className="p-2 min-w-48">Paquete</th><th className="p-2 min-w-20">Cantidad</th><th className="p-2">Descuento</th><th className="p-2 text-right">Parque</th><th className="p-2 text-right">Restaurante</th><th className="p-2 text-right">Total línea</th><th /></tr>
           </thead>
           <tbody>
             {lineas.map((l, i) => {
@@ -111,15 +123,29 @@ export default function NuevaEntregaClient({ hoy, empresas: registradas, paquete
                   <td className="p-2">
                     <select className={campo} value={l.paqueteId} onChange={(e) => setLinea(i, { paqueteId: e.target.value })}>
                       <option value="">Escoge…</option>
-                      {paquetes.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
+                      {[{ titulo: "Paquetes de bonos", ps: paquetes.filter((p) => !p.deTaquilla) }, { titulo: "Tarifas de taquilla", ps: paquetes.filter((p) => p.deTaquilla) }].map((g) => g.ps.length > 0 && (
+                        <optgroup key={g.titulo} label={g.titulo}>
+                          {g.ps.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
+                        </optgroup>
+                      ))}
                     </select>
                     {c.p && !c.v && <span className="text-xs text-red-700">Sin valor vigente a esa fecha</span>}
+                    <input aria-label="Descripción" className={`${campo} mt-1`} placeholder="Descripción (opcional)" value={l.descripcion} onChange={(e) => setLinea(i, { descripcion: e.target.value })} />
                   </td>
-                  <td className="p-2"><input className={campo} placeholder="opcional (ej. cortesía niños)" value={l.descripcion} onChange={(e) => setLinea(i, { descripcion: e.target.value })} /></td>
                   <td className="p-2"><input className={campo} inputMode="numeric" value={l.cantidad} onChange={(e) => setLinea(i, { cantidad: e.target.value.replace(/\D/g, "") })} /></td>
-                  <td className="p-2 text-right whitespace-nowrap">{c.v ? formatearCOP(c.v.valorParque * c.cantidad) : "—"}<div className="text-xs text-ranch-marron/50">{c.v ? `${formatearCOP(c.v.valorParque)} c/u` : ""}</div></td>
+                  <td className="p-2">
+                    <div className="flex">
+                      <input aria-label="Descuento por bono" className="w-20 rounded-l border px-2 py-1 text-right text-sm" inputMode="decimal" placeholder="0" value={l.descValor} onChange={(e) => setLinea(i, { descValor: escribirDescuento(l.descTipo, e.target.value) })} />
+                      <select aria-label="Tipo de descuento" className="rounded-r border border-l-0 px-1 py-1 text-sm" value={l.descTipo} onChange={(e) => setLinea(i, { descTipo: e.target.value as Descuento["tipo"], descValor: "" })}>
+                        <option value="porcentaje">%</option>
+                        <option value="pesos">$ c/u</option>
+                      </select>
+                    </div>
+                    {c.errorDescuento && <span className="text-xs text-red-700">{c.errorDescuento}</span>}
+                  </td>
+                  <td className="p-2 text-right whitespace-nowrap">{c.v ? formatearCOP(c.parque * c.cantidad) : "—"}<div className="text-xs text-ranch-marron/50">{c.v ? <>{c.descuento > 0 && <s className="mr-1">{formatearCOP(c.v.valorParque)}</s>}{formatearCOP(c.parque)} c/u</> : ""}</div></td>
                   <td className="p-2 text-right whitespace-nowrap">{c.v ? formatearCOP(c.v.valorRestaurante * c.cantidad) : "—"}<div className="text-xs text-ranch-marron/50">{c.v ? `${formatearCOP(c.v.valorRestaurante)} c/u` : ""}</div></td>
-                  <td className="p-2 text-right font-bold whitespace-nowrap">{c.v ? formatearCOP((c.v.valorParque + c.v.valorRestaurante) * c.cantidad) : "—"}</td>
+                  <td className="p-2 text-right font-bold whitespace-nowrap">{c.v ? formatearCOP((c.parque + c.v.valorRestaurante) * c.cantidad) : "—"}</td>
                   <td className="p-2">{lineas.length > 1 && <button type="button" className="text-red-700" onClick={() => setLineas((ls) => ls.filter((_, j) => j !== i))}>Quitar</button>}</td>
                 </tr>
               );
@@ -127,7 +153,8 @@ export default function NuevaEntregaClient({ hoy, empresas: registradas, paquete
           </tbody>
           <tfoot>
             <tr className="border-t-2 border-ranch-marron/20 font-bold">
-              <td className="p-2" colSpan={2}>Total · {formatearMiles(tot.cantidad)} bono(s)</td><td />
+              <td className="p-2">Total · {formatearMiles(tot.cantidad)} bono(s)</td><td />
+              <td className="p-2 whitespace-nowrap">{totalDescuento > 0 ? `− ${formatearCOP(totalDescuento)}` : ""}</td>
               <td className="p-2 text-right whitespace-nowrap">{formatearCOP(tot.parque)}</td>
               <td className="p-2 text-right whitespace-nowrap">{formatearCOP(tot.restaurante)}</td>
               <td className="p-2 text-right whitespace-nowrap">{formatearCOP(tot.total)}</td><td />
@@ -135,7 +162,7 @@ export default function NuevaEntregaClient({ hoy, empresas: registradas, paquete
           </tfoot>
         </table>
       </div>
-      <button type="button" className="mt-2 text-sm underline" onClick={() => setLineas((ls) => [...ls, { paqueteId: "", cantidad: "", descripcion: "" }])}>+ Agregar paquete</button>
+      <button type="button" className="mt-2 text-sm underline" onClick={() => setLineas((ls) => [...ls, LINEA_VACIA])}>+ Agregar paquete</button>
 
       <label className="mt-4 flex items-start gap-2 text-sm">
         <input type="checkbox" className="mt-1" checked={generarCxc} disabled={tot.parque === 0} onChange={(e) => { setCxc(e.target.checked); }} />
@@ -148,7 +175,7 @@ export default function NuevaEntregaClient({ hoy, empresas: registradas, paquete
 
       {msg && <p className="mt-3 rounded bg-red-50 p-2 text-sm text-red-800">{msg}</p>}
       <div className="mt-4 flex gap-3">
-        <button disabled={ocupado} onClick={guardar} className="rounded bg-ranch-marron px-4 py-2 font-bold text-ranch-crema disabled:opacity-50">{ocupado ? "Guardando…" : "Registrar entrega"}</button>
+        <button disabled={ocupado || calc.some((c) => c.errorDescuento)} onClick={guardar} className="rounded bg-ranch-marron px-4 py-2 font-bold text-ranch-crema disabled:opacity-50">{ocupado ? "Guardando…" : "Registrar entrega"}</button>
         <Link href="/admin/bonos" className="px-3 py-2 underline">Cancelar</Link>
       </div>
     </main>

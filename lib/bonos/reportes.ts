@@ -7,6 +7,8 @@ export interface LineaReporte {
   fechaEntrega: string; vence: string; cerrada: boolean; anulada: boolean;
   cantidad: number; redimido: number; vencido: number; saldo: number;
   valorParque: number; valorRestaurante: number; estado: EstadoBono;
+  /** Descuento de parque por bono, ya restado de `valorParque`. */
+  descuentoParque: number;
 }
 
 export interface PrevisualCierre {
@@ -48,12 +50,12 @@ export const ETIQUETA_ESTADO: Record<EstadoBono, string> = {
 export function filasSaldoExcel(lineas: LineaReporte[]): (string | number | null)[][] {
   const filas: (string | number | null)[][] = [[
     "Empresa", "Año", "Lote", "Entrega N.°", "Paquete", "Descripción", "Fecha entrega", "Vence", "Estado",
-    "Entregados", "Redimidos", "Vencidos", "Saldo", "Valor unit. parque", "Valor unit. restaurante", "Saldo $ parque", "Saldo $ restaurante",
+    "Entregados", "Redimidos", "Vencidos", "Saldo", "Valor unit. parque", "Valor unit. restaurante", "Saldo $ parque", "Saldo $ restaurante", "Descuento unit. parque (ya restado)",
   ]];
   const t = { e: 0, r: 0, v: 0, s: 0, sp: 0, sr: 0 };
   for (const l of lineas) {
     const sp = l.saldo * l.valorParque, sr = l.saldo * l.valorRestaurante;
-    filas.push([l.cliente, l.anio, l.lote, l.entregaNumero, l.paquete, l.descripcion, l.fechaEntrega, l.vence, ETIQUETA_ESTADO[l.estado], l.cantidad, l.redimido, l.vencido, l.saldo, l.valorParque, l.valorRestaurante, sp, sr]);
+    filas.push([l.cliente, l.anio, l.lote, l.entregaNumero, l.paquete, l.descripcion, l.fechaEntrega, l.vence, ETIQUETA_ESTADO[l.estado], l.cantidad, l.redimido, l.vencido, l.saldo, l.valorParque, l.valorRestaurante, sp, sr, l.descuentoParque]);
     if (!l.anulada) { t.e += l.cantidad; t.r += l.redimido; t.v += l.vencido; t.s += l.saldo; t.sp += sp; t.sr += sr; }
   }
   filas.push([]);

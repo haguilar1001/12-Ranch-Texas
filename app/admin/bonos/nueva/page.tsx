@@ -14,7 +14,7 @@ export default async function NuevaEntregaPage() {
   const hoy = fechaBogota();
   const [empresas, paquetes] = await Promise.all([
     prisma.clienteCredito.findMany({ where: { activo: true }, select: { id: true, nombre: true, nit: true }, orderBy: { nombre: "asc" } }),
-    catalogoPaquetes(hoy),
+    catalogoPaquetes(hoy, true, tieneRol(s.rol, "administrador")),
   ]);
-  return <NuevaEntregaClient hoy={hoy} empresas={empresas} paquetes={paquetes.map((p) => ({ id: p.id, nombre: p.nombre, historial: p.historial }))} />;
+  return <NuevaEntregaClient hoy={hoy} empresas={empresas} paquetes={paquetes.map((p) => ({ id: p.id, nombre: p.nombre, historial: p.historial, deTaquilla: p.deTaquilla }))} />;
 }

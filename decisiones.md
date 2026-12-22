@@ -615,3 +615,19 @@ del responsable:
   de bono empresarial; las redenciones del 21 al 31-dic de estos lotes no aparecen como entrada en el flujo (antes, con
   los tipos viejos, sí). (4) El servidor de ventas no rechaza un tipo inactivo (solo la taquilla lo oculta al cargar la
   página): una taquilla abierta desde antes puede seguir vendiendo un tipo viejo hasta recargar.
+
+## Descuento en la entrega de bonos (2026-12-22)
+- **Decisión del responsable:** el descuento se escribe por línea, en % o en pesos por bono, y aplica **solo a la parte
+  de parque**; el valor del restaurante no cambia.
+- **Cómo:** `entregas_bono_detalle.valor_parque` guarda el unitario **neto** (lo que se cobra, se redime y vence), así
+  que cuenta por cobrar, taquilla, cierre y reportes no cambian. `descuento_parque` guarda los pesos por bono (lista =
+  neto + descuento) y `descuento_porcentaje` el % si se escribió así. El % se redondea al peso por bono.
+- El servidor recalcula con el catálogo (`aplicarDescuento`); el formulario solo manda tipo y valor del descuento.
+
+## Tarifas de taquilla vendidas en bonos (2026-12-22)
+- **Decisión del responsable:** todas las tarifas de taquilla se pueden vender también en bonos.
+- **Cómo:** salen solas en «Nueva entrega» (grupo «Tarifas de taquilla»), con la tarifa vigente el día de la entrega
+  (`valoresDeTarifas`), restaurante $ 0. No se copian precios: el paquete (`paquetes_bono.tipo_visitante_id`) se crea
+  con la primera entrega y no tiene filas en `paquetes_bono_valores`; el valor se cambia solo en Tarifas.
+- Se excluyen «Bono empresarial» y los bonos viejos. Las tarifas «solo administrador» solo las vende en bonos un
+  administrador, igual que en taquilla.

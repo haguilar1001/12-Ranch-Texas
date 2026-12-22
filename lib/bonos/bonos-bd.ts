@@ -6,9 +6,10 @@ import { fechaBogota } from "@/lib/tiempo";
 import {
   validarEntrega, validarAnulacionEntrega, validarCambioVencimiento, validarValorPaquete, validarRedencion,
   valorVigente, totalesEntrega, totalizar, estadoLinea, saldoLinea, cantidadActiva, vencimientosPorRegistrar, estaVencida,
-  validarTotalesEntrega, entregaCerrable, ingresoVencidos, cantidadARevencer, repartirRetoma,
+  validarTotalesEntrega, aplicarDescuento, valoresDeTarifas, idDeTarifa, tipoDeTarifa, entregaCerrable, ingresoVencidos, cantidadARevencer, repartirRetoma,
   type EntregaEntrada, type EstadoBono, type Res, type Totales, type ValorPaquete,
 } from "./bonos";
+import { tipoEnBotonera } from "./taquilla";
 
 // Bonos empresariales: operaciones dentro de transacciones y consultas. La lógica está en ./bonos (pura).
 // Toda fecha que entra o sale es "YYYY-MM-DD" (día de Bogotá); `hoy` lo calcula quien llama con
@@ -50,23 +51,53 @@ const CAMBIO_CONCURRENTE = "La entrega cambió mientras tanto (ya se cerró por 
 
 // ------------------------------------------------------------------ Catálogo de paquetes
 
-export interface PaqueteVista { id: string; nombre: string; descripcion: string | null; orden: number; activo: boolean; valor: ValorPaquete | null; historial: ValorPaquete[] }
+export interface PaqueteVista { id: string; nombre: string; descripcion: string | null; orden: number; activo: boolean; valor: ValorPaquete | null; historial: ValorPaquete[]; /** Tarifa de taquilla: el valor se cambia en Tarifas, no aquí. */ deTaquilla: boolean }
 
 const aValor = (v: { valor_parque: number; valor_restaurante: number; vigente_desde: Date; vigente_hasta: Date | null }): ValorPaquete => ({
   valorParque: v.valor_parque, valorRestaurante: v.valor_restaurante, vigenteDesde: dia(v.vigente_desde), vigenteHasta: v.vigente_hasta ? dia(v.vigente_hasta) : null,
 });
 
-/** Paquetes con el valor vigente en `fecha` (y su historial). */
-export async function catalogoPaquetes(fecha: string, soloActivos = true): Promise<PaqueteVista[]> {
-  const ps = await prisma.paqueteBono.findMany({
-    where: soloActivos ? { activo: true } : {},
-    include: { valores: { orderBy: { vigente_desde: "desc" } } },
-    orderBy: [{ orden: "asc" }, { nombre: "asc" }],
-  });
-  return ps.map((p) => {
+const valoresDeTipo = (ts: { valor: number; vigente_desde: Date; vigente_hasta: Date | null }[]) =>
+  valoresDeTarifas(ts.map((t) => ({ valor: t.valor, desde: t.vigente_desde, hasta: t.vigente_hasta })));
+
+/** ¿Esta tarifa de taquilla se puede vender en bonos? Las "solo administrador" conservan esa regla. */
+const tipoVendibleEnBonos = (t: { codigo: string; activo: boolean; solo_administrador: boolean }, hoy: string, esAdmin: boolean) =>
+  t.activo && tipoEnBotonera(t.codigo, hoy) && (esAdmin || !t.solo_administrador);
+
+/** Paquetes propios de bonos y, después, las tarifas de taquilla, con el valor vigente en `fecha` (y su historial). */
+export async function catalogoPaquetes(fecha: string, soloActivos = true, esAdmin = false): Promise<PaqueteVista[]> {
+  const [ps, tipos] = await Promise.all([
+    prisma.paqueteBono.findMany({
+      where: { tipo_visitante_id: null, ...(soloActivos ? { activo: true } : {}) },
+      include: { valores: { orderBy: { vigente_desde: "desc" } } },
+      orderBy: [{ orden: "asc" }, { nombre: "asc" }],
+    }),
+    prisma.tipoVisitante.findMany({ where: { activo: true }, include: { tarifas: true }, orderBy: [{ orden: "asc" }, { nombre: "asc" }] }),
+  ]);
+  const deTaquilla = tipos.filter((t) => tipoVendibleEnBonos(t, fecha, esAdmin)).map((t) => {
+    const historial = valoresDeTipo(t.tarifas);
+    return { id: idDeTarifa(t.id), nombre: t.nombre, descripcion: null, orden: t.orden, activo: true, valor: valorVigente(historial, fecha), historial, deTaquilla: true };
+  }).filter((t) => t.historial.length > 0);
+  return [...ps.map((p) => {
     const historial = p.valores.map(aValor);
-    return { id: p.id, nombre: p.nombre, descripcion: p.descripcion, orden: p.orden, activo: p.activo, valor: valorVigente(historial, fecha), historial };
-  });
+    return { id: p.id, nombre: p.nombre, descripcion: p.descripcion, orden: p.orden, activo: p.activo, valor: valorVigente(historial, fecha), historial, deTaquilla: false };
+  }), ...deTaquilla];
+}
+
+/**
+ * Paquete de bono de una tarifa de taquilla; se crea la primera vez que se vende. Devuelve sus valores
+ * tomados de las tarifas.
+ */
+async function paqueteDeTarifaTx(tx: Tx, tipoId: string, usuarioId: string, hoy: string, esAdmin: boolean) {
+  const t = await tx.tipoVisitante.findUnique({ where: { id: tipoId }, include: { tarifas: true, paquete_bono: true } });
+  if (!t || !tipoVendibleEnBonos(t, hoy, esAdmin)) throw new ErrorBonos("Una de las tarifas de taquilla no existe, está inactiva o es solo del administrador.");
+  let p = t.paquete_bono;
+  if (!p) {
+    // El nombre es único: si ya hay un paquete propio con ese nombre, este se distingue.
+    const repetido = await tx.paqueteBono.findUnique({ where: { nombre: t.nombre }, select: { id: true } });
+    p = await tx.paqueteBono.create({ data: { nombre: repetido ? `${t.nombre} (TAQUILLA)` : t.nombre, orden: 1000 + t.orden, tipo_visitante_id: t.id, creado_por: usuarioId } });
+  }
+  return { id: p.id, nombre: p.nombre, activo: p.activo, valores: valoresDeTipo(t.tarifas) };
 }
 
 /** Nuevo valor de un paquete desde una fecha: cierra el vigente el día anterior y abre otra fila. */
@@ -76,6 +107,7 @@ export async function cambiarValorPaquete(paqueteId: string, v: { valorParque: n
   const r = await enTransaccion(async (tx) => {
     const p = await tx.paqueteBono.findUnique({ where: { id: paqueteId }, include: { valores: true } });
     if (!p) throw new ErrorBonos("El paquete no existe.");
+    if (p.tipo_visitante_id) throw new ErrorBonos("Este paquete es una tarifa de taquilla: su valor se cambia en Tarifas.");
     if (p.valores.some((x) => dia(x.vigente_desde) >= v.vigenteDesde)) throw new ErrorBonos("Ya hay un valor que arranca en esa fecha o después.");
     await tx.paqueteBonoValor.updateMany({
       where: { paquete_id: paqueteId, OR: [{ vigente_hasta: null }, { vigente_hasta: { gte: aFecha(v.vigenteDesde) } }] },
@@ -100,9 +132,9 @@ export interface EntregaNueva extends EntregaEntrada {
 
 /**
  * Registra una entrega de bonos. Los valores unitarios se toman del catálogo vigente en la fecha
- * de entrega (nunca del formulario). Crea el lote si no existe; si existe, debe ser de la misma empresa.
+ * de entrega, o de la tarifa de taquilla de ese día (nunca del formulario). Crea el lote si no existe; si existe, debe ser de la misma empresa.
  */
-export async function crearEntregaBono(e: EntregaNueva, usuarioId: string, hoy: string): Promise<Res<{ id: string; numero: number; loteId: string; total: number }>> {
+export async function crearEntregaBono(e: EntregaNueva, usuarioId: string, hoy: string, esAdmin = false): Promise<Res<{ id: string; numero: number; loteId: string; total: number }>> {
   const val = validarEntrega(e, hoy);
   if (!val.ok) return val;
   const { anio, vence, motivoVence } = val.datos;
@@ -111,13 +143,21 @@ export async function crearEntregaBono(e: EntregaNueva, usuarioId: string, hoy: 
     const cliente = await tx.clienteCredito.findUnique({ where: { id: e.clienteId } });
     if (!cliente || !cliente.activo) throw new ErrorBonos("La empresa no existe o está inactiva.");
 
-    const paquetes = await tx.paqueteBono.findMany({ where: { id: { in: [...new Set(e.lineas.map((l) => l.paqueteId))] } }, include: { valores: true } });
+    const ids = [...new Set(e.lineas.map((l) => l.paqueteId))];
+    const propios = await tx.paqueteBono.findMany({ where: { id: { in: ids.filter((x) => !tipoDeTarifa(x)) }, tipo_visitante_id: null }, include: { valores: true } });
+    const paquetes = new Map(propios.map((p) => [p.id, { id: p.id, nombre: p.nombre, activo: p.activo, valores: p.valores.map(aValor) }]));
+    for (const x of ids) {
+      const tipoId = tipoDeTarifa(x);
+      if (tipoId) paquetes.set(x, await paqueteDeTarifaTx(tx, tipoId, usuarioId, hoy, esAdmin));
+    }
     const lineas = e.lineas.map((l) => {
-      const p = paquetes.find((x) => x.id === l.paqueteId);
+      const p = paquetes.get(l.paqueteId);
       if (!p || !p.activo) throw new ErrorBonos("Uno de los paquetes no existe o está inactivo.");
-      const v = valorVigente(p.valores.map(aValor), e.fechaEntrega);
+      const v = valorVigente(p.valores, e.fechaEntrega);
       if (!v) throw new ErrorBonos(`El paquete ${p.nombre} no tiene valor vigente al ${e.fechaEntrega}.`);
-      return { paqueteId: p.id, cantidad: l.cantidad, descripcion: l.descripcion?.trim() || null, valorParque: v.valorParque, valorRestaurante: v.valorRestaurante };
+      const d = aplicarDescuento(v.valorParque, l.descuento);
+      if (!d.ok) throw new ErrorBonos(`${p.nombre}: ${d.error}`);
+      return { paqueteId: p.id, cantidad: l.cantidad, descripcion: l.descripcion?.trim() || null, ...d.datos, valorRestaurante: v.valorRestaurante };
     });
     const lim = validarTotalesEntrega(lineas);
     if (!lim.ok) throw new ErrorBonos(lim.error);
@@ -138,7 +178,8 @@ export async function crearEntregaBono(e: EntregaNueva, usuarioId: string, hoy: 
     });
     await tx.entregaBonoDetalle.createMany({
       data: lineas.map((l) => ({
-        entrega_id: ent.id, paquete_id: l.paqueteId, cantidad: l.cantidad, valor_parque: l.valorParque, valor_restaurante: l.valorRestaurante, descripcion: l.descripcion, creado_por: usuarioId,
+        entrega_id: ent.id, paquete_id: l.paqueteId, cantidad: l.cantidad, valor_parque: l.valorParque, valor_restaurante: l.valorRestaurante,
+        descuento_parque: l.descuento, descuento_porcentaje: l.porcentaje, descripcion: l.descripcion, creado_por: usuarioId,
       })),
     });
 
@@ -157,7 +198,7 @@ export async function crearEntregaBono(e: EntregaNueva, usuarioId: string, hoy: 
   if (r.ok) {
     await registrarAuditoria({
       usuario_id: usuarioId, entidad: "entrega_bono", entidad_id: r.datos.id, accion: "crear",
-      datos_despues: { lote: e.lote, anio, fechaEntrega: e.fechaEntrega, vence, lineas: e.lineas.map((l) => ({ ...l })), total: r.datos.total, cxc: e.generarCuentaCobrar },
+      datos_despues: { lote: e.lote, anio, fechaEntrega: e.fechaEntrega, vence, lineas: e.lineas.map((l) => ({ ...l, descuento: l.descuento ? { ...l.descuento } : null })), total: r.datos.total, cxc: e.generarCuentaCobrar },
     });
   }
   return r;
@@ -442,6 +483,8 @@ export interface LineaBonoVista {
   cantidad: number; redimido: number; vencido: number; saldo: number;
   /** Unitarios de la línea (foto del día de la entrega). */
   valorParque: number; valorRestaurante: number;
+  /** Descuento de parque por bono, ya restado de `valorParque`; `descuentoPorcentaje` si se escribió en %. */
+  descuentoParque: number; descuentoPorcentaje: number | null;
   estado: EstadoBono;
 }
 
@@ -469,7 +512,7 @@ export async function lineasBonos(hoy: string, f: FiltroBonos = {}): Promise<Lin
       clienteId: lo.cliente_id, cliente: lo.cliente.nombre, nit: lo.cliente.nit, paqueteId: d.paquete_id, paquete: d.paquete.nombre, descripcion: d.descripcion,
       fechaEntrega: dia(e.fecha_entrega), vence: base.vence, cerrada: !!e.cerrada_en, anulada: base.anulada,
       cantidad: d.cantidad, redimido: base.redimido, vencido: base.vencido, saldo: base.anulada ? 0 : saldoLinea(base),
-      valorParque: d.valor_parque, valorRestaurante: d.valor_restaurante, estado: estadoLinea(base, hoy),
+      valorParque: d.valor_parque, valorRestaurante: d.valor_restaurante, descuentoParque: d.descuento_parque, descuentoPorcentaje: d.descuento_porcentaje, estado: estadoLinea(base, hoy),
     };
   }).sort((a, b) => b.anio - a.anio || a.lote - b.lote || a.fechaEntrega.localeCompare(b.fechaEntrega) || a.paquete.localeCompare(b.paquete));
 }
