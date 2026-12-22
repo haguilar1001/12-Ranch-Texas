@@ -1,4 +1,4 @@
-import { aplicarDescuento, empresaConMismoNombre, idDeTarifa, tipoDeTarifa, valoresDeTarifas } from "@/lib/bonos/bonos";
+import { aplicarDescuento, empresaConMismoNombre, idDeTarifa, siguienteLote, tipoDeTarifa, valoresDeTarifas } from "@/lib/bonos/bonos";
 import { describe, expect, it } from "vitest";
 import {
   vigenciaPorDefecto, estaVencida, valorVigente, saldoLinea, cantidadActiva, estadoLinea, totalizar, totalesEntrega,
@@ -289,5 +289,14 @@ describe("tarifas de taquilla vendidas en bonos", () => {
   it("distingue el id de una tarifa del de un paquete", () => {
     expect(tipoDeTarifa(idDeTarifa("abc"))).toBe("abc");
     expect(tipoDeTarifa("9e73df28-8f31")).toBeNull();
+  });
+});
+
+describe("número de lote automático", () => {
+  it("año + consecutivo, sin contar los lotes viejos ni los de otro año", () => {
+    expect(siguienteLote(2026, [])).toBe(20260001);
+    expect(siguienteLote(2026, [0, 1, 121, 779])).toBe(20260001);
+    expect(siguienteLote(2026, [121, 20260001, 20260007, 20270003])).toBe(20260008);
+    expect(siguienteLote(2027, [20260008])).toBe(20270001);
   });
 });

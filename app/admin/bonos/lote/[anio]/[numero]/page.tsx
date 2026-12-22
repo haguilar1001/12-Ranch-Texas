@@ -6,6 +6,7 @@ import { formatearCOP, formatearMiles } from "@/lib/dinero/cop";
 import { consultaLote } from "@/lib/bonos/bonos-bd";
 import { ETIQUETA_ESTADO } from "@/lib/bonos/reportes";
 import AccionesEntrega from "./AccionesEntrega";
+import QrEntrega from "./QrEntrega";
 
 export const dynamic = "force-dynamic";
 
@@ -74,6 +75,10 @@ export default async function LotePage({ params }: { params: Promise<{ anio: str
               </p>
               {e.observaciones && <p className="text-sm text-ranch-marron/70">{e.observaciones}</p>}
               {anulada && e.motivoAnulacion && <p className="text-sm">Motivo de anulación: {e.motivoAnulacion}</p>}
+              {!anulada && !e.cerrada && (() => {
+                const ls = l.lineas.filter((x) => x.entregaId === e.id);
+                return <QrEntrega entregaId={e.id} qrs={ls.reduce((t, x) => t + x.qrs, 0)} saldo={ls.reduce((t, x) => t + x.saldo, 0)} correo={l.cliente.email} enviado={e.qrEnviadoA && e.qrEnviadoEn ? `Enviado a ${e.qrEnviadoA} el ${fechaAMD(e.qrEnviadoEn)}` : null} />;
+              })()}
               {!anulada && !e.cerrada && <AccionesEntrega entregaId={e.id} vence={e.vence} fechaEntrega={e.fechaEntrega} puedeAnular={!hayRedimidos} />}
               {e.redenciones.length > 0 && (
                 <table className="mt-2 w-full text-xs">

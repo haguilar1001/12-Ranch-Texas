@@ -3017,6 +3017,7 @@ model LoteBono {
 
   cliente  ClienteCredito @relation(fields: [cliente_id], references: [id])
   entregas EntregaBono[]
+  bonos_qr BonoQr[]
 
   creado_en       DateTime @default(now())
   creado_por      String?
@@ -3058,6 +3059,10 @@ model EntregaBono {
   detalle       EntregaBonoDetalle[]
   cuenta_cobrar CuentaCobrar?
 
+  /// Último envío de los QR por correo.
+  qr_enviado_a  String?
+  qr_enviado_en DateTime?
+
   creado_en       DateTime @default(now())
   creado_por      String?
   actualizado_en  DateTime @updatedAt
@@ -3088,6 +3093,7 @@ model EntregaBonoDetalle {
   paquete     PaqueteBono      @relation(fields: [paquete_id], references: [id])
   redenciones RedencionBono[]
   vencimiento VencimientoBono?
+  bonos_qr    BonoQr[]
 
   creado_en       DateTime @default(now())
   creado_por      String?
@@ -3109,6 +3115,8 @@ model RedencionBono {
   valor_restaurante Int
   venta_id          String?
   venta_detalle_id  String?
+  /// Bono escaneado (cantidad 1). Un índice único parcial impide dos redenciones activas del mismo QR.
+  bono_qr_id        String?
 
   anulada          Boolean   @default(false)
   motivo_anulacion String?
@@ -3118,6 +3126,7 @@ model RedencionBono {
   detalle       EntregaBonoDetalle @relation(fields: [detalle_id], references: [id])
   venta         Venta?             @relation(fields: [venta_id], references: [id])
   venta_detalle VentaDetalle?      @relation(fields: [venta_detalle_id], references: [id])
+  bono_qr       BonoQr?            @relation(fields: [bono_qr_id], references: [id])
 
   creado_en       DateTime @default(now())
   creado_por      String?
@@ -3127,7 +3136,30 @@ model RedencionBono {
   @@index([detalle_id])
   @@index([fecha])
   @@index([venta_id])
+  @@index([bono_qr_id])
   @@map("redenciones_bono")
+}
+
+/// Un bono con su QR (un solo uso). Usado = tiene una redención sin anular.
+model BonoQr {
+  id          String @id @default(uuid())
+  lote_id     String
+  detalle_id  String
+  /// Consecutivo dentro del lote (código visible: 20260001-0007).
+  consecutivo Int
+
+  lote        LoteBono           @relation(fields: [lote_id], references: [id])
+  detalle     EntregaBonoDetalle @relation(fields: [detalle_id], references: [id])
+  redenciones RedencionBono[]
+
+  creado_en       DateTime @default(now())
+  creado_por      String?
+  actualizado_en  DateTime @updatedAt
+  actualizado_por String?
+
+  @@unique([lote_id, consecutivo])
+  @@index([detalle_id])
+  @@map("bonos_qr")
 }
 
 /// Saldo de una línea que venció sin redimirse: ingreso del parque. Uno por línea (idempotente).

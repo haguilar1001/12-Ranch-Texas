@@ -74,7 +74,7 @@ describe("bonos en taquilla · corte de los tipos viejos", () => {
       pagos: [],
     });
     expect(r.ok).toBe(false);
-    if (!r.ok) expect(r.error).toMatch(/Redimir bono/);
+    if (!r.ok) expect(r.error).toMatch(/Bono sin QR/);
   });
   it("rechaza bonos mal armados antes de tocar la base", async () => {
     const r = await crearVenta(ctx("2027-03-01"), { lineas: [], bonos: [{ clienteId: "c", anio: 2027, lote: 3, paqueteId: "p", cantidad: 0 }], pagos: [] });

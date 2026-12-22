@@ -90,7 +90,7 @@ export default function RedimirBono({
     <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/40 p-4" role="dialog" aria-modal="true">
       <div className="w-full max-w-3xl rounded-2xl bg-white p-4 shadow-xl">
         <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-xl font-black text-ranch-marron">🎟️ Redimir bono empresarial</h2>
+          <h2 className="text-xl font-black text-ranch-marron">🎟️ Redimir bono sin QR</h2>
           <button onClick={onCerrar} className="h-11 rounded-xl px-4 text-lg font-bold text-ranch-marron/60 hover:bg-ranch-marron/10" aria-label="Cerrar">✕</button>
         </div>
 
@@ -104,7 +104,7 @@ export default function RedimirBono({
 
         {estado === "listo" && !clienteId && (
           <>
-            <p className="mb-2 text-sm text-ranch-marron/70">1. Escoge la empresa del bono (o escribe el número de lote).</p>
+            <p className="mb-2 text-sm text-ranch-marron/70">1. Escoge la empresa del bono (o escribe el número de lote). Los lotes con QR no salen aquí: se escanean.</p>
             <input
               autoFocus value={busqueda} onChange={(e) => setBusqueda(e.target.value)} placeholder="Buscar empresa, NIT o lote…"
               className="mb-3 w-full rounded-xl border-2 border-ranch-marron/25 px-4 py-3 text-lg focus:border-ranch-dorado focus:outline-none"

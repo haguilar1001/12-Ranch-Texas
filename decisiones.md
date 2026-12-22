@@ -631,3 +631,22 @@ del responsable:
   con la primera entrega y no tiene filas en `paquetes_bono_valores`; el valor se cambia solo en Tarifas.
 - Se excluyen «Bono empresarial» y los bonos viejos. Las tarifas «solo administrador» solo las vende en bonos un
   administrador, igual que en taquilla.
+
+## Número de lote automático (2026-12-22)
+- **Decisión del responsable:** el número de lote lo asigna la app: año de la entrega + consecutivo de 4 dígitos
+  (20260001, 20260002…; en 2027 arranca en 20270001). Los lotes cargados del Excel (0 a 121) no cambian.
+- El servidor lo asigna al guardar, con candado por año. Un número anulado no se reutiliza. Para otra entrega del
+  mismo lote se escoge el lote de la empresa en la lista.
+
+## QR por bono y envío por correo (2026-12-22)
+- **Decisión del responsable:** cada bono tiene su QR de un solo uso; a la empresa le llega un correo con un PDF (un
+  bono por página). Un lote con QR se redime **solo escaneando**; los entregados sin QR siguen por lote y fecha.
+- **Modelo:** `bonos_qr` (uno por bono, consecutivo por lote: 20260001-0007). Usado = tiene una `redenciones_bono` sin
+  anular con ese `bono_qr_id`; un índice único parcial impide dos. Al anular o corregir la venta el QR queda libre solo.
+- **Código:** `RTB` + id + HMAC-SHA256 truncado a 128 bits con `QR_HMAC_SECRET` (`lib/bonos/qr.ts`); solo letras y
+  números, por los lectores USB con teclado en otro idioma. No sirve como manilla. **Cambiar `QR_HMAC_SECRET` invalida
+  los QR ya enviados.**
+- **Generar QR** en una entrega ya registrada crea solo los que faltan según el saldo. El PDF y el correo llevan solo
+  los que no se han usado.
+- **Correo:** Brevo, con `BREVO_API_KEY` y `BREVO_SENDER_EMAIL` en el servicio de Railway (antes solo estaban en GitHub).
+- Verificación: `npx tsx scripts/verificar-bonos-qr.ts` (solo base local).

@@ -7,7 +7,8 @@ import { diaOperativoDe } from "@/lib/tarifas/disponibilidad";
 import { etiquetaMedio } from "@/lib/caja/medios";
 import TaquillaClient, { type VentaACorregir } from "./TaquillaClient";
 import { fechaBogota } from "@/lib/tiempo";
-import { CODIGO_TIPO_BONO, bonosViejosRetiradosEn, tipoEnBotonera } from "@/lib/bonos/taquilla";
+import { payloadBono } from "@/lib/bonos/qr";
+import { CODIGO_TIPO_BONO, codigoBono, bonosViejosRetiradosEn, tipoEnBotonera } from "@/lib/bonos/taquilla";
 
 export const dynamic = "force-dynamic";
 
@@ -81,7 +82,7 @@ export default async function TaquillaPage({
         pagos: true,
         redenciones_bono: {
           where: { anulada: false },
-          include: { detalle: { include: { paquete: { select: { nombre: true } }, entrega: { include: { lote: { include: { cliente: { select: { nombre: true } } } } } } } } },
+          include: { bono_qr: { select: { id: true, consecutivo: true } }, detalle: { include: { paquete: { select: { nombre: true } }, entrega: { include: { lote: { include: { cliente: { select: { nombre: true } } } } } } } } },
         },
         usuario: { select: { nombre: true } },
         turno: { include: { caja: { select: { nombre: true } } } },
@@ -116,7 +117,11 @@ export default async function TaquillaPage({
         motivo_descuento: d.motivo_descuento,
         autorizado_por: d.autorizado_por,
       })),
-      bonos: bonosDeVenta(v.redenciones_bono),
+      bonos: bonosDeVenta(v.redenciones_bono.filter((r) => !r.bono_qr)),
+      bonosQr: v.redenciones_bono.flatMap((r) => r.bono_qr ? [{
+        id: r.bono_qr.id, payload: payloadBono(r.bono_qr.id), cliente: r.detalle.entrega.lote.cliente.nombre, anio: r.detalle.entrega.lote.anio, lote: r.detalle.entrega.lote.numero,
+        paquete: r.detalle.paquete.nombre, codigo: codigoBono(r.detalle.entrega.lote.numero, r.bono_qr.consecutivo), valorParque: r.valor_parque,
+      }] : []),
       pagos: v.pagos.map((p) => ({ medio_pago_id: p.medio_pago_id, monto: p.monto })),
       comprador: {
         nombre: v.comprador_nombre ?? "",

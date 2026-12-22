@@ -1,5 +1,8 @@
 "use server";
 
+import { consultarQr } from "@/lib/bonos/qr-bd";
+import { leerPayloadBono } from "@/lib/bonos/qr";
+import type { BonoQrTiquete } from "@/lib/bonos/taquilla";
 import { revalidatePath } from "next/cache";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
@@ -103,11 +106,22 @@ export async function bonosRedimibles(corrigeVentaId?: string | null): Promise<{
   let devolver: Map<string, number> | undefined;
   if (corrigeVentaId) {
     if (!tieneRol(s.rol, "supervisor")) return { ok: false, error: "Solo un supervisor puede corregir una venta." };
-    const rs = await prisma.redencionBono.findMany({ where: { venta_id: corrigeVentaId, anulada: false }, select: { detalle_id: true, cantidad: true } });
+    const rs = await prisma.redencionBono.findMany({ where: { venta_id: corrigeVentaId, anulada: false, bono_qr_id: null }, select: { detalle_id: true, cantidad: true } });
     devolver = new Map();
     for (const r of rs) devolver.set(r.detalle_id, (devolver.get(r.detalle_id) ?? 0) + r.cantidad);
   }
   return { ok: true, hoy, filas: await saldosRedimibles(hoy, undefined, devolver) };
+}
+
+/** Revisa el QR de un bono al escanearlo. No lo gasta: eso pasa al registrar la venta, bajo bloqueo. */
+export async function leerBonoQr(codigo: string, corrigeVentaId?: string | null): Promise<{ ok: true; bono: BonoQrTiquete } | { ok: false; error: string }> {
+  const s = await obtenerSesion();
+  if (!s || !["cajero", "supervisor", "administrador"].includes(s.rol)) return { ok: false, error: "Tu rol no puede redimir bonos." };
+  if (corrigeVentaId && !tieneRol(s.rol, "supervisor")) return { ok: false, error: "Solo un supervisor puede corregir una venta." };
+  const id = leerPayloadBono(codigo);
+  if (!id) return { ok: false, error: "Ese código no es un bono del parque." };
+  const r = await consultarQr(id, fechaBogota(), corrigeVentaId ?? null);
+  return r.ok ? { ok: true, bono: r.datos } : r;
 }
 
 export async function registrarVenta(entrada: EntradaVenta): Promise<ResultadoVenta> {

@@ -1,5 +1,5 @@
 // Correo por la API HTTP de Brevo (Railway y GitHub bloquean SMTP). Sin clave no envía y lo dice.
-export async function enviarCorreo(e: { para: string[]; asunto: string; html: string }): Promise<{ ok: boolean; error?: string }> {
+export async function enviarCorreo(e: { para: string[]; asunto: string; html: string; adjuntos?: { nombre: string; contenido: Uint8Array }[] }): Promise<{ ok: boolean; error?: string }> {
   const clave = process.env.BREVO_API_KEY?.trim();
   if (!clave) return { ok: false, error: "Falta BREVO_API_KEY." };
   const para = e.para.map((x) => x.trim()).filter(Boolean);
@@ -13,6 +13,7 @@ export async function enviarCorreo(e: { para: string[]; asunto: string; html: st
       to: para.map((email) => ({ email })),
       subject: e.asunto,
       htmlContent: e.html,
+      ...(e.adjuntos?.length ? { attachment: e.adjuntos.map((a) => ({ name: a.nombre, content: Buffer.from(a.contenido).toString("base64") })) } : {}),
     }),
   });
   if (res.ok) return { ok: true };

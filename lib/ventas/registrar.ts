@@ -16,9 +16,11 @@ import {
   type FilaRedencion, type RedencionAnulada,
 } from "../bonos/bonos-bd";
 import {
-  CODIGO_TIPO_BONO, bonoViejoRetirado, bonosViejosRetiradosEn, errorPrepagado, lineasDeRedencion, normalizarBonos,
+  CODIGO_TIPO_BONO, bonoViejoRetirado, bonosViejosRetiradosEn, errorPrepagado, lineasDeRedencion, normalizarBonos, MAX_QR_POR_TIQUETE,
   type EntradaBono,
 } from "../bonos/taquilla";
+import { redimirQrsTx } from "../bonos/qr-bd";
+import { leerPayloadBono } from "../bonos/qr";
 import { montoPrepagado } from "../caja/medios";
 import { registrarAuditoria } from "../audit";
 
@@ -48,11 +50,17 @@ export async function crearVenta(
   correccion?: CorreccionVenta,
 ): Promise<ResultadoVenta> {
   const entradaLineas = entrada.lineas ?? [];
-  if (!entradaLineas.length && !entrada.bonos?.length) return { ok: false, error: "La venta no tiene líneas." };
+  if (!entradaLineas.length && !entrada.bonos?.length && !entrada.bonos_qr?.length) return { ok: false, error: "La venta no tiene líneas." };
   const hoy = ctx.hoy ?? fechaBogota();
   const nb = normalizarBonos(entrada.bonos);
   if (!nb.ok) return { ok: false, error: nb.error };
   const bonos: EntradaBono[] = nb.bonos;
+  const leidos = (entrada.bonos_qr ?? []).map((p) => leerPayloadBono(p));
+  if (leidos.some((x) => !x)) return { ok: false, error: "Uno de los QR no es un bono válido del parque." };
+  const qrs = [...new Set(leidos as string[])];
+  if (qrs.length !== leidos.length) return { ok: false, error: "El mismo QR está dos veces en el tiquete." };
+  if (qrs.length > MAX_QR_POR_TIQUETE) return { ok: false, error: `Máximo ${MAX_QR_POR_TIQUETE} QR por tiquete.` };
+  const hayBonos = bonos.length > 0 || qrs.length > 0;
 
   // ¿Este intento ya había entrado? Pasa cuando se cae el internet justo después de
   // que el servidor grabó: el cajero no vio respuesta y volvió a darle "Registrar".
@@ -77,9 +85,9 @@ export async function crearVenta(
   // bloqueo), nunca como línea suelta. Y los tipos viejos de bono se retiran solos después del corte.
   for (const l of entradaLineas) {
     const t = tiposInfo.get(l.tipo_visitante_id);
-    if (t?.codigo === CODIGO_TIPO_BONO) return { ok: false, error: "Los bonos empresariales se redimen con el botón «Redimir bono» (empresa y lote)." };
+    if (t?.codigo === CODIGO_TIPO_BONO) return { ok: false, error: "Los bonos empresariales se redimen escaneando su QR o con «Bono sin QR» (empresa y lote)." };
     if (bonoViejoRetirado(t?.codigo, hoy, t?.activo ?? true)) {
-      return { ok: false, error: `${t!.nombre} ya no se recibe en taquilla: redímelo con «Redimir bono» por empresa y lote.` };
+      return { ok: false, error: `${t!.nombre} ya no se recibe en taquilla: redímelo con «Bono sin QR» por empresa y lote.` };
     }
   }
   // Corregir una venta que tiene bonos viejos ya retirados los dejaría por fuera (la taquilla ya no
@@ -93,7 +101,7 @@ export async function crearVenta(
   }
 
   let tipoBono: { id: string; nombre: string } | null = null;
-  if (bonos.length) {
+  if (hayBonos) {
     tipoBono = await prisma.tipoVisitante.findUnique({ where: { codigo: CODIGO_TIPO_BONO }, select: { id: true, nombre: true } });
     if (!tipoBono) return { ok: false, error: "Falta el tipo de visitante de bonos empresariales: avísale al administrador (migración pendiente)." };
   }
@@ -138,7 +146,7 @@ export async function crearVenta(
   // PREPAGADO solo cubre lo que ya venía pago (bonos y tipos prepagados).
   const medioPrepagado = await prisma.medioPago.findUnique({ where: { codigo: "prepagado" }, select: { id: true } });
   const esLineaPrepagada = (id: string) => (!!tipoBono && id === tipoBono.id) || !!tiposInfo.get(id)?.es_prepagado;
-  if (!bonos.length) {
+  if (!hayBonos) {
     const val = validarVenta(lineas, entrada.pagos ?? []);
     if (!val.ok) return { ok: false, error: val.errores.join(" ") };
     const ep = errorPrepagado(entrada.pagos ?? [], medioPrepagado?.id ?? null, montoPrepagado(lineas, esLineaPrepagada));
@@ -198,6 +206,18 @@ export async function crearVenta(
       // Bonos empresariales: se redimen aquí, bajo bloqueo del lote (FOR UPDATE), y su precio es el
       // valor de PARQUE de la línea de entrega. Una línea de venta por cada valor distinto.
       const itemsBono: { linea: LineaVenta; redencionIds: string[] }[] = [];
+      const agregarLineasBono = (filas: FilaRedencion[]) => {
+        for (const g of lineasDeRedencion(filas)) {
+          itemsBono.push({
+            redencionIds: g.redencionIds,
+            linea: {
+              tipo_visitante_id: tipoBono!.id, codigo: CODIGO_TIPO_BONO, cantidad: g.cantidad,
+              valor_lista: g.valorParque, valor_cobrado: g.valorParque, tipo_linea: "pago",
+              escaneado: false, permite_descuento: false, disponible_hoy: true, permitido_rol: true,
+            },
+          });
+        }
+      };
       for (const b of bonos) {
         // En una corrección, primero se retoma lo que había redimido la original de ese lote y paquete;
         // solo lo que pase de ahí es redención nueva (con la fecha y el vencimiento de hoy).
@@ -213,21 +233,17 @@ export async function crearVenta(
           if (!r.ok) throw new ErrorVenta(`Bono del lote ${b.lote}/${b.anio}: ${r.error}`);
           filas.push(...r.datos.filas);
         }
-        for (const g of lineasDeRedencion(filas)) {
-          itemsBono.push({
-            redencionIds: g.redencionIds,
-            linea: {
-              tipo_visitante_id: tipoBono!.id, codigo: CODIGO_TIPO_BONO, cantidad: g.cantidad,
-              valor_lista: g.valorParque, valor_cobrado: g.valorParque, tipo_linea: "pago",
-              escaneado: false, permite_descuento: false, disponible_hoy: true, permitido_rol: true,
-            },
-          });
-        }
+        agregarLineasBono(filas);
+      }
+      if (qrs.length) {
+        const r = await redimirQrsTx(tx, qrs, devueltos, hoy, ctx.usuarioId);
+        if (!r.ok) throw new ErrorVenta(r.error);
+        agregarLineasBono(r.datos);
       }
       // Lo que la original redimió y la nueva no retomó: si su entrega ya se cerró, pasa a vencido (ingreso).
       if (devueltos.length) await revencerLineasTx(tx, devueltos.map((d) => d.detalleId), ctx.usuarioId);
       const todas: LineaVenta[] = [...lineas, ...itemsBono.map((i) => i.linea)];
-      if (bonos.length) {
+      if (hayBonos) {
         const val = validarVenta(todas, entrada.pagos ?? []);
         if (!val.ok) throw new ErrorVenta(val.errores.join(" ") + " (Si el valor del bono cambió, quítalo y vuelve a agregarlo.)");
         const ep = errorPrepagado(entrada.pagos ?? [], medioPrepagado?.id ?? null, montoPrepagado(todas, esLineaPrepagada));

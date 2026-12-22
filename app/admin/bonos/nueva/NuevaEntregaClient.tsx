@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { registrarEntrega, type EmpresaBono } from "../actions";
 import NuevaEmpresa from "./NuevaEmpresa";
-import { aplicarDescuento, valorVigente, vigenciaPorDefecto, totalesEntrega, type Descuento, type ValorPaquete } from "@/lib/bonos/bonos";
+import { anioDe, aplicarDescuento, siguienteLote, valorVigente, vigenciaPorDefecto, totalesEntrega, type Descuento, type ValorPaquete } from "@/lib/bonos/bonos";
 import { formatearCOP, formatearMiles } from "@/lib/dinero/cop";
 import { formatearEntrada, parseNumero } from "@/lib/dinero/numero";
 
@@ -20,7 +20,7 @@ const descuentoDe = (l: Linea): Descuento | null => {
 // En % el punto del teclado numérico también vale como decimal; en pesos el punto es de miles.
 const escribirDescuento = (tipo: Descuento["tipo"], t: string) => (tipo === "porcentaje" ? formatearEntrada(t.replace(".", ","), 2) : formatearEntrada(t));
 
-export default function NuevaEntregaClient({ hoy, empresas: registradas, paquetes }: { hoy: string; empresas: EmpresaBono[]; paquetes: Paquete[] }) {
+export default function NuevaEntregaClient({ hoy, empresas: registradas, lotes, paquetes }: { hoy: string; empresas: EmpresaBono[]; lotes: { anio: number; numero: number; clienteId: string }[]; paquetes: Paquete[] }) {
   const router = useRouter();
   // Empresas creadas aquí mismo: se suman a la lista sin recargar (y sin repetirlas si ya llegaron del servidor).
   const [creadas, setCreadas] = useState<EmpresaBono[]>([]);
@@ -29,12 +29,18 @@ export default function NuevaEntregaClient({ hoy, empresas: registradas, paquete
   const [f, setF] = useState({ clienteId: "", lote: "", fecha: hoy, vence: "", motivoVence: "", observaciones: "" });
   const [lineas, setLineas] = useState<Linea[]>([LINEA_VACIA]);
   const [cxc, setCxc] = useState(true);
+  const [conQr, setConQr] = useState(true);
   const [msg, setMsg] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
 
   const porDefecto = vigenciaPorDefecto(f.fecha || hoy);
   const vence = f.vence || porDefecto;
   const cambiaVence = vence !== porDefecto;
+  // `f.lote` vacío = lote nuevo: el número lo asigna el servidor al guardar; aquí solo se anticipa.
+  const anio = anioDe(f.fecha || hoy);
+  const lotesDelAnio = lotes.filter((l) => l.anio === anio);
+  const loteNuevo = siguienteLote(anio, lotesDelAnio.map((l) => l.numero));
+  const lotesEmpresa = lotesDelAnio.filter((l) => l.clienteId === f.clienteId);
 
   // Valores del catálogo a la fecha de entrega (solo lectura: el servidor los vuelve a tomar).
   const calc = lineas.map((l) => {
@@ -57,9 +63,9 @@ export default function NuevaEntregaClient({ hoy, empresas: registradas, paquete
     setMsg(null);
     setOcupado(true);
     const r = await registrarEntrega({
-      clienteId: f.clienteId, lote: f.lote.trim() === "" ? NaN : Number(f.lote), fechaEntrega: f.fecha, vence: cambiaVence ? vence : null, motivoVence: cambiaVence ? f.motivoVence : null,
+      clienteId: f.clienteId, lote: f.lote === "" ? null : Number(f.lote), fechaEntrega: f.fecha, vence: cambiaVence ? vence : null, motivoVence: cambiaVence ? f.motivoVence : null,
       lineas: lineas.map((l) => ({ paqueteId: l.paqueteId, cantidad: Number(l.cantidad), descripcion: l.descripcion || null, descuento: descuentoDe(l) })),
-      observaciones: f.observaciones || null, generarCuentaCobrar: generarCxc,
+      observaciones: f.observaciones || null, generarCuentaCobrar: generarCxc, conQr,
     });
     setOcupado(false);
     if (r.ok && r.destino) router.push(r.destino);
@@ -76,7 +82,7 @@ export default function NuevaEntregaClient({ hoy, empresas: registradas, paquete
         <div className="text-sm sm:col-span-2">
           <label htmlFor="empresa-bono">Empresa</label>
           <div className="flex gap-2">
-            <select id="empresa-bono" className={campo} value={f.clienteId} onChange={(e) => setF({ ...f, clienteId: e.target.value })}>
+            <select id="empresa-bono" className={campo} value={f.clienteId} onChange={(e) => setF({ ...f, clienteId: e.target.value, lote: "" })}>
               <option value="">Escoge la empresa…</option>
               {empresas.map((e) => <option key={e.id} value={e.id}>{e.nombre}{e.nit ? ` · ${e.nit}` : ""}</option>)}
             </select>
@@ -86,14 +92,22 @@ export default function NuevaEntregaClient({ hoy, empresas: registradas, paquete
         {creandoEmpresa && (
           <NuevaEmpresa
             onCancelar={() => setCreandoEmpresa(false)}
-            onCreada={(e) => { setCreadas((xs) => [...xs, e]); setF((x) => ({ ...x, clienteId: e.id })); setCreandoEmpresa(false); }}
+            onCreada={(e) => { setCreadas((xs) => [...xs, e]); setF((x) => ({ ...x, clienteId: e.id, lote: "" })); setCreandoEmpresa(false); }}
           />
         )}
-        <label className="text-sm">N.° de lote (el impreso en el bono)
-          <input className={campo} inputMode="numeric" value={f.lote} onChange={(e) => setF({ ...f, lote: e.target.value.replace(/\D/g, "") })} />
+        <label className="text-sm">N.° de lote (el que se imprime en el bono)
+          <select className={campo} value={f.lote} onChange={(e) => setF({ ...f, lote: e.target.value })}>
+            <option value="">{loteNuevo} · nuevo</option>
+            {lotesEmpresa.length > 0 && (
+              <optgroup label="Agregar a un lote que ya tiene esta empresa">
+                {lotesEmpresa.map((l) => <option key={l.numero} value={l.numero}>{l.numero}</option>)}
+              </optgroup>
+            )}
+          </select>
+          {f.lote === "" && <span className="text-xs text-ranch-marron/60">Automático. Se confirma al guardar: imprime los bonos con el número que quede registrado.</span>}
         </label>
         <label className="text-sm">Fecha de entrega
-          <input type="date" className={campo} max={hoy} value={f.fecha} onChange={(e) => setF({ ...f, fecha: e.target.value, vence: "" })} />
+          <input type="date" className={campo} max={hoy} value={f.fecha} onChange={(e) => setF({ ...f, fecha: e.target.value, vence: "", lote: e.target.value.slice(0, 4) === f.fecha.slice(0, 4) ? f.lote : "" })} />
         </label>
         <label className="text-sm">Vigencia (vence)
           <input type="date" className={campo} value={vence} min={f.fecha} onChange={(e) => setF({ ...f, vence: e.target.value })} />
@@ -170,6 +184,14 @@ export default function NuevaEntregaClient({ hoy, empresas: registradas, paquete
           <b>Generar cuenta por cobrar</b>. Cuenta por cobrar: <b>{formatearCOP(tot.parque)}</b> (solo parque; el restaurante se cobra aparte), con vencimiento el día de la entrega.
           {tot.parque === 0 && <span className="block text-xs text-ranch-marron/60">Sin valor de parque que cobrar: no se genera.</span>}
           <span className="block text-xs text-ranch-marron/60">Desmárcalo si ya se cobró por fuera. Si la empresa tiene un anticipo, se cruza solo.</span>
+        </span>
+      </label>
+
+      <label className="mt-3 flex items-start gap-2 text-sm">
+        <input type="checkbox" className="mt-1" checked={conQr} onChange={(e) => setConQr(e.target.checked)} />
+        <span>
+          <b>Generar un QR por bono</b> para enviarlos por correo a la empresa. Se redimen solo escaneando, una vez cada uno.
+          <span className="block text-xs text-ranch-marron/60">Desmárcalo si vas a entregar bonos impresos sin QR: esos se redimen por lote y fecha.</span>
         </span>
       </label>
 

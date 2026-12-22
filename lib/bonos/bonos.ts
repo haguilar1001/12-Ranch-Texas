@@ -22,6 +22,15 @@ export const DIAS_AVISO_VENCIMIENTO = 30;
 
 export const anioDe = (fecha: string) => Number(fecha.slice(0, 4));
 
+/**
+ * Número del siguiente lote automático del año: año + consecutivo de 4 dígitos (20260001, 20260002…).
+ * Solo cuentan los de ese formato: los lotes viejos escritos a mano (0 a 121 en 2026) no lo mueven.
+ */
+export function siguienteLote(anio: number, numeros: number[]): number {
+  const base = anio * 10_000;
+  return Math.max(base, ...numeros.filter((n) => n > base && n < base + 10_000)) + 1;
+}
+
 /** Vigencia por defecto: 31 de diciembre del año de la entrega. */
 export const vigenciaPorDefecto = (fechaEntrega: string) => `${fechaEntrega.slice(0, 4)}-12-31`;
 
@@ -291,7 +300,10 @@ export function aplicarDescuento(valorLista: number, d: Descuento | null | undef
 
 export interface LineaEntregaEntrada { paqueteId: string; cantidad: number; descripcion?: string | null; descuento?: Descuento | null }
 export interface EntregaEntrada {
-  clienteId: string; lote: number; fechaEntrega: string;
+  clienteId: string;
+  /** null = lote nuevo con número automático. */
+  lote: number | null;
+  fechaEntrega: string;
   /** null = vigencia por defecto (31-dic del año de la entrega). */
   vence: string | null; motivoVence: string | null;
   lineas: LineaEntregaEntrada[];
@@ -299,7 +311,7 @@ export interface EntregaEntrada {
 
 export function validarEntrega(e: EntregaEntrada, hoy: string): Res<{ anio: number; vence: string; motivoVence: string | null }> {
   if (!e.clienteId) return { ok: false, error: "Escoge la empresa." };
-  if (!Number.isInteger(e.lote) || e.lote < 0) return { ok: false, error: "El número de lote debe ser un entero (0 o más)." };
+  if (e.lote !== null && (!Number.isInteger(e.lote) || e.lote < 0)) return { ok: false, error: "El número de lote debe ser un entero (0 o más)." };
   if (!esFecha(e.fechaEntrega) || e.fechaEntrega > hoy) return { ok: false, error: "Fecha de entrega inválida (no puede ser futura)." };
   const porDefecto = vigenciaPorDefecto(e.fechaEntrega);
   const vence = e.vence ?? porDefecto;

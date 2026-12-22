@@ -67,7 +67,7 @@ export default async function BonosPage({ searchParams }: { searchParams: Promis
       <form method="get" className="mb-3 flex flex-wrap items-end gap-2 rounded-xl border border-ranch-marron/15 bg-white p-3 text-sm">
         <label>Empresa<br /><select name="empresa" defaultValue={sp.empresa ?? ""} className={campo}><option value="">Todas</option>{empresas.map((e) => <option key={e.id} value={e.id}>{e.nombre}</option>)}</select></label>
         <label>Año<br /><select name="anio" defaultValue={sp.anio ?? ""} className={campo}><option value="">Todos</option>{anios.map((a) => <option key={a} value={a}>{a}</option>)}</select></label>
-        <label>Lote<br /><input name="lote" defaultValue={sp.lote ?? ""} inputMode="numeric" className={`${campo} w-20`} /></label>
+        <label>Lote<br /><input name="lote" defaultValue={sp.lote ?? ""} inputMode="numeric" className={`${campo} w-28`} /></label>
         <label>Estado<br /><select name="estado" defaultValue={sp.estado ?? ""} className={campo}><option value="">Todos</option>{ESTADOS_BONO.map((e) => <option key={e.id} value={e.id}>{e.label}</option>)}</select></label>
         <button className="rounded bg-ranch-marron px-3 py-1 font-bold text-ranch-crema">Filtrar</button>
         <Link href="/admin/bonos" className="px-2 py-1 underline">Limpiar</Link>

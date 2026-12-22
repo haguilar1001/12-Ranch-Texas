@@ -34,6 +34,8 @@ export interface EntradaVenta {
    * El precio NO viene de aquí: el servidor lo toma de la línea de entrega del bono, bajo bloqueo.
    */
   bonos?: EntradaBono[];
+  /** Códigos QR de bonos escaneados: cada uno es un bono (una manilla) de un solo uso. */
+  bonos_qr?: string[];
   pagos: EntradaPago[];
   /**
    * Llave que identifica ESTE intento de registro. La taquilla la genera una vez por

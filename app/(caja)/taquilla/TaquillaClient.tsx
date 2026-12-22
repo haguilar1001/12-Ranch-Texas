@@ -9,7 +9,8 @@ import { calcularTotales, validarVenta, type LineaVenta } from "@/lib/ventas/cal
 import { esCelularColombiano, esEmailValido } from "@/lib/contacto";
 import { formatearCOP, formatearMiles, parseCOP } from "@/lib/dinero/cop";
 import { medioInicial, montoPrepagado } from "@/lib/caja/medios";
-import { errorPrepagado, etiquetaBono } from "@/lib/bonos/taquilla";
+import { errorPrepagado, etiquetaBono, type BonoQrTiquete } from "@/lib/bonos/taquilla";
+import EscanearBono from "./EscanearBono";
 import RedimirBono, { type BonoTiquete } from "./RedimirBono";
 import NombreComprador from "./NombreComprador";
 import { campoAlElegir, type FichaCliente } from "@/lib/clientes/busqueda";
@@ -79,6 +80,8 @@ export interface VentaACorregir {
   }[];
   /** Bonos empresariales que redimió la venta original: se vuelven a redimir al guardar. */
   bonos: Omit<BonoTiquete, "key">[];
+  /** Bonos que la original redimió escaneando el QR. */
+  bonosQr: BonoQrTiquete[];
   pagos: { medio_pago_id: string; monto: number }[];
   comprador: { nombre: string; documento: string; celular: string; email: string };
   /** Solo si la venta quedó a nombre de una empresa. */
@@ -191,6 +194,7 @@ export default function TaquillaClient({
   const [motivoCorreccion, setMotivoCorreccion] = useState("");
   // Bonos empresariales del tiquete. Para cambiar la cantidad se quita y se vuelve a agregar.
   const [bonos, setBonos] = useState<BonoTiquete[]>(() => (correccion?.bonos ?? []).map((b, i) => ({ ...b, key: -(i + 1000) })));
+  const [bonosQr, setBonosQr] = useState<BonoQrTiquete[]>(correccion?.bonosQr ?? []);
   const [pickerBono, setPickerBono] = useState(false);
   const [pagos, setPagos] = useState<FilaPago[]>(() =>
     correccion?.pagos.length
@@ -254,8 +258,13 @@ export default function TaquillaClient({
         ls.push({ tipo_visitante_id: `${PREFIJO_BONO}${b.key}`, cantidad: p.cantidad, valor_lista: p.valorParque, valor_cobrado: p.valorParque, tipo_linea: "pago" });
       }
     }
+    const qrPorValor = new Map<number, number>();
+    for (const b of bonosQr) qrPorValor.set(b.valorParque, (qrPorValor.get(b.valorParque) ?? 0) + 1);
+    for (const [valor, cantidad] of qrPorValor) {
+      ls.push({ tipo_visitante_id: `${PREFIJO_BONO}qr-${valor}`, cantidad, valor_lista: valor, valor_cobrado: valor, tipo_linea: "pago" });
+    }
     return ls;
-  }, [cant, descuentos, cortesias, tipos, tipoPorId, escaneados, bonos]);
+  }, [cant, descuentos, cortesias, tipos, tipoPorId, escaneados, bonos, bonosQr]);
 
   const totales = useMemo(() => calcularTotales(lineas), [lineas]);
 
@@ -446,7 +455,7 @@ export default function TaquillaClient({
   }
 
   function limpiar() {
-    setCant({}); setCortesias([]); setDescuentos({}); setEscaneados({}); setBonos([]);
+    setCant({}); setCortesias([]); setDescuentos({}); setEscaneados({}); setBonos([]); setBonosQr([]);
     setComprador({ nombre: "", documento: "", celular: "", email: "" });
     setEsEmpresa(false); setEmpresa({ razon_social: "", nit: "" });
     setSugerenciaCliente(null); setCelularBuscado(null); fichaRef.current = null;
@@ -480,6 +489,7 @@ export default function TaquillaClient({
       clave_idempotencia: claveRef.current,
       // Las líneas de bono no viajan como líneas: el servidor las arma desde `bonos` con su precio.
       bonos: bonos.map((b) => ({ clienteId: b.clienteId, anio: b.anio, lote: b.lote, paqueteId: b.paqueteId, cantidad: b.cantidad })),
+      bonos_qr: bonosQr.map((b) => b.payload),
       lineas: lineas.filter((l) => !l.tipo_visitante_id.startsWith(PREFIJO_BONO)).map((l) => ({
         tipo_visitante_id: l.tipo_visitante_id, cantidad: l.cantidad, tipo_linea: l.tipo_linea,
         motivo_cortesia_id: l.motivo_cortesia_id ?? null, beneficiario: l.beneficiario ?? null,
@@ -840,13 +850,26 @@ export default function TaquillaClient({
                 onClick={() => setPickerBono(true)}
                 className="min-h-[3rem] rounded-xl bg-ranch-dorado px-5 py-2 text-base font-bold text-white hover:opacity-90 active:scale-95"
               >
-                + Redimir bono
+                + Bono sin QR
               </button>
             </div>
-            {bonos.length === 0 && (
-              <p className="text-sm text-ranch-marron/50">Sin bonos. Escoge la empresa y el lote impreso en el bono. Se necesita internet.</p>
+            <EscanearBono enTiquete={bonosQr} corrigeVentaId={correccion?.id ?? null} onLeido={(b) => setBonosQr((prev) => (prev.some((x) => x.id === b.id) ? prev : [...prev, b]))} />
+            {bonos.length === 0 && bonosQr.length === 0 && (
+              <p className="text-sm text-ranch-marron/50">Sin bonos. Escanea el QR; si el bono no trae QR, usa «Bono sin QR» y escoge la empresa y el lote impreso. Se necesita internet.</p>
             )}
             <div className="space-y-2">
+              {bonosQr.map((b) => (
+                <div key={b.id} className="flex items-center justify-between gap-2 rounded-lg bg-ranch-crema/40 px-3 py-2">
+                  <span className="text-sm font-semibold text-ranch-marron">QR {b.codigo} · {b.cliente} · {b.paquete}</span>
+                  <span className="flex items-center gap-2">
+                    <span className="text-sm font-bold">{formatearCOP(b.valorParque)}</span>
+                    <button
+                      onClick={() => setBonosQr((prev) => prev.filter((x) => x.id !== b.id))}
+                      className="h-10 rounded-lg bg-red-100 px-3 text-sm font-semibold text-red-700 hover:bg-red-200"
+                    >Quitar</button>
+                  </span>
+                </div>
+              ))}
               {bonos.map((b) => (
                 <div key={b.key} className="flex items-center justify-between gap-2 rounded-lg bg-ranch-crema/40 px-3 py-2">
                   <span className="text-sm font-semibold text-ranch-marron">{etiquetaBono(b)}</span>

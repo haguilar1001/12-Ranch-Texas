@@ -148,6 +148,15 @@ export function bonosViejosRetiradosEn(tipos: { codigo: string; nombre: string; 
   return [...new Set(tipos.filter((t) => bonoViejoRetirado(t.codigo, hoy, t.activo ?? true)).map((t) => t.nombre))];
 }
 
+/** Un bono escaneado, ya puesto en el tiquete. */
+export interface BonoQrTiquete { id: string; payload: string; cliente: string; anio: number; lote: number; paquete: string; codigo: string; valorParque: number }
+
+/** Código visible de un bono con QR: lote + consecutivo ("20260001-0007"). */
+export const codigoBono = (lote: number, consecutivo: number) => `${lote}-${String(consecutivo).padStart(4, "0")}`;
+
+/** Tope de QR por tiquete (cada uno es una manilla). */
+export const MAX_QR_POR_TIQUETE = 500;
+
 /** Texto del bono en el tiquete: "Bono · EMPRESA · Lote 12/2027 · OPCION 1 ADULTO × 3". */
 export const etiquetaBono = (b: { cliente: string; lote: number; anio: number; paquete: string; cantidad: number }) =>
   `Bono · ${b.cliente} · Lote ${b.lote}/${b.anio} · ${b.paquete} × ${b.cantidad}`;

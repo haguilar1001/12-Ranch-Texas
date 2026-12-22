@@ -6,10 +6,11 @@ import { fechaBogota } from "@/lib/tiempo";
 import {
   validarEntrega, validarAnulacionEntrega, validarCambioVencimiento, validarValorPaquete, validarRedencion,
   valorVigente, totalesEntrega, totalizar, estadoLinea, saldoLinea, cantidadActiva, vencimientosPorRegistrar, estaVencida,
-  validarTotalesEntrega, aplicarDescuento, valoresDeTarifas, idDeTarifa, tipoDeTarifa, entregaCerrable, ingresoVencidos, cantidadARevencer, repartirRetoma,
+  validarTotalesEntrega, aplicarDescuento, siguienteLote, valoresDeTarifas, idDeTarifa, tipoDeTarifa, entregaCerrable, ingresoVencidos, cantidadARevencer, repartirRetoma,
   type EntregaEntrada, type EstadoBono, type Res, type Totales, type ValorPaquete,
 } from "./bonos";
 import { tipoEnBotonera } from "./taquilla";
+import { generarQrsTx } from "./qr-bd";
 
 // Bonos empresariales: operaciones dentro de transacciones y consultas. La lógica está en ./bonos (pura).
 // Toda fecha que entra o sale es "YYYY-MM-DD" (día de Bogotá); `hoy` lo calcula quien llama con
@@ -128,13 +129,16 @@ export interface EntregaNueva extends EntregaEntrada {
   observaciones?: string | null;
   /** Crea la cuenta por cobrar a la empresa (origen "bonos") solo por la parte de PARQUE, vence el día de la entrega. */
   generarCuentaCobrar: boolean;
+  /** Crea un QR por bono: ese lote se redime solo escaneando. */
+  conQr?: boolean;
 }
 
 /**
  * Registra una entrega de bonos. Los valores unitarios se toman del catálogo vigente en la fecha
- * de entrega, o de la tarifa de taquilla de ese día (nunca del formulario). Crea el lote si no existe; si existe, debe ser de la misma empresa.
+ * de entrega, o de la tarifa de taquilla de ese día (nunca del formulario). Con `lote` null crea uno nuevo con número automático;
+ * con número, lo crea si no existe y si existe debe ser de la misma empresa.
  */
-export async function crearEntregaBono(e: EntregaNueva, usuarioId: string, hoy: string, esAdmin = false): Promise<Res<{ id: string; numero: number; loteId: string; total: number }>> {
+export async function crearEntregaBono(e: EntregaNueva, usuarioId: string, hoy: string, esAdmin = false): Promise<Res<{ id: string; numero: number; loteId: string; lote: number; total: number }>> {
   const val = validarEntrega(e, hoy);
   if (!val.ok) return val;
   const { anio, vence, motivoVence } = val.datos;
@@ -163,12 +167,19 @@ export async function crearEntregaBono(e: EntregaNueva, usuarioId: string, hoy: 
     if (!lim.ok) throw new ErrorBonos(lim.error);
     const tot = totalesEntrega(lineas);
 
-    let lote = await tx.loteBono.findUnique({ where: { anio_numero: { anio, numero: e.lote } } });
+    let numeroLote = e.lote;
+    if (numeroLote === null) {
+      // Candado por año: dos entregas a la vez no toman el mismo consecutivo.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`lote_bono|${anio}`}))`;
+      const usados = await tx.loteBono.findMany({ where: { anio }, select: { numero: true } });
+      numeroLote = siguienteLote(anio, usados.map((x) => x.numero));
+    }
+    let lote = await tx.loteBono.findUnique({ where: { anio_numero: { anio, numero: numeroLote } } });
     if (lote && lote.cliente_id !== e.clienteId) {
       const otro = await tx.clienteCredito.findUnique({ where: { id: lote.cliente_id }, select: { nombre: true } });
-      throw new ErrorBonos(`El lote ${e.lote} de ${anio} ya es de ${otro?.nombre ?? "otra empresa"}.`);
+      throw new ErrorBonos(`El lote ${numeroLote} de ${anio} ya es de ${otro?.nombre ?? "otra empresa"}.`);
     }
-    lote ??= await tx.loteBono.create({ data: { anio, numero: e.lote, cliente_id: e.clienteId, creado_por: usuarioId } });
+    lote ??= await tx.loteBono.create({ data: { anio, numero: numeroLote, cliente_id: e.clienteId, creado_por: usuarioId } });
 
     const ent = await tx.entregaBono.create({
       data: {
@@ -183,22 +194,27 @@ export async function crearEntregaBono(e: EntregaNueva, usuarioId: string, hoy: 
       })),
     });
 
+    if (e.conQr) {
+      const q = await generarQrsTx(tx, ent.id, usuarioId);
+      if (!q.ok) throw new ErrorBonos(q.error);
+    }
+
     // La empresa le paga al parque solo la parte de parque; el restaurante le cobra aparte (2026-12-21).
     if (e.generarCuentaCobrar && tot.parque > 0) {
       await tx.cuentaCobrar.create({
         data: {
           cliente_id: e.clienteId, origen: "bonos", entrega_bono_id: ent.id, fecha: aFecha(e.fechaEntrega), vence: aFecha(e.fechaEntrega),
-          concepto: `BONOS LOTE ${e.lote}/${anio} · ENTREGA N.° ${ent.numero} · ${tot.cantidad} BONOS`, valor: tot.parque, creado_por: usuarioId,
+          concepto: `BONOS LOTE ${numeroLote}/${anio} · ENTREGA N.° ${ent.numero} · ${tot.cantidad} BONOS`, valor: tot.parque, creado_por: usuarioId,
         },
       });
       await aplicarSaldoAFavorTx(tx, e.clienteId, usuarioId);
     }
-    return { id: ent.id, numero: ent.numero, loteId: lote.id, total: tot.total };
+    return { id: ent.id, numero: ent.numero, loteId: lote.id, lote: numeroLote, total: tot.total };
   });
   if (r.ok) {
     await registrarAuditoria({
       usuario_id: usuarioId, entidad: "entrega_bono", entidad_id: r.datos.id, accion: "crear",
-      datos_despues: { lote: e.lote, anio, fechaEntrega: e.fechaEntrega, vence, lineas: e.lineas.map((l) => ({ ...l, descuento: l.descuento ? { ...l.descuento } : null })), total: r.datos.total, cxc: e.generarCuentaCobrar },
+      datos_despues: { lote: r.datos.lote, anio, fechaEntrega: e.fechaEntrega, vence, lineas: e.lineas.map((l) => ({ ...l, descuento: l.descuento ? { ...l.descuento } : null })), total: r.datos.total, cxc: e.generarCuentaCobrar, conQr: !!e.conQr },
     });
   }
   return r;
@@ -355,11 +371,13 @@ export async function registrarRedencionTx(tx: Tx, r: RedencionEntrada): Promise
   // Se leen DESPUÉS de los bloqueos: estado, cierre y vencimiento actualizados.
   const lineas = await tx.entregaBonoDetalle.findMany({
     where: { id: { in: ids.map((x) => x.id) } },
-    include: { entrega: { select: { fecha_entrega: true, vence: true, cerrada_en: true, estado: true } }, redenciones: { select: { cantidad: true, anulada: true } }, vencimiento: { select: { cantidad: true } } },
+    include: { entrega: { select: { fecha_entrega: true, vence: true, cerrada_en: true, estado: true } }, redenciones: { select: { cantidad: true, anulada: true } }, vencimiento: { select: { cantidad: true } }, _count: { select: { bonos_qr: true } } },
   });
+  // Una línea con QR se redime solo escaneando: por lote su saldo no cuenta.
+  if (lineas.length && lineas.every((l) => l._count.bonos_qr > 0)) return { ok: false, error: "Esos bonos tienen QR: se redimen escaneando el código de cada uno." };
   const v = validarRedencion(r.cantidad, lineas.map((l) => ({
     id: l.id, fechaEntrega: dia(l.entrega.fecha_entrega), vence: dia(l.entrega.vence), anulada: l.entrega.estado !== "activa",
-    saldo: l.entrega.cerrada_en ? 0 : saldoLinea({ cantidad: l.cantidad, redimido: cantidadActiva(l.redenciones), vencido: l.vencimiento?.cantidad ?? 0 }),
+    saldo: l.entrega.cerrada_en || l._count.bonos_qr > 0 ? 0 : saldoLinea({ cantidad: l.cantidad, redimido: cantidadActiva(l.redenciones), vencido: l.vencimiento?.cantidad ?? 0 }),
   })), r.fecha);
   if (!v.ok) return v;
   const out = { redencionIds: [] as string[], valorParque: 0, valorRestaurante: 0, filas: [] as FilaRedencion[] };
@@ -379,6 +397,8 @@ export async function registrarRedencionTx(tx: Tx, r: RedencionEntrada): Promise
 export interface RedencionAnulada {
   detalleId: string; entregaId: string; clienteId: string; anio: number; lote: number; paqueteId: string;
   fechaEntrega: string; cantidad: number; fecha: string; valorParqueUnitario: number; valorRestauranteUnitario: number;
+  /** Si se redimió escaneando: solo lo retoma ese mismo QR (ver redimirQrsTx). */
+  bonoQrId: string | null;
 }
 
 /**
@@ -404,7 +424,7 @@ export async function anularRedencionesConDetalleTx(tx: Tx, ventaId: string, mot
   return rs.map((r) => ({
     detalleId: r.detalle_id, entregaId: r.detalle.entrega.id, clienteId: r.detalle.entrega.lote.cliente_id, anio: r.detalle.entrega.lote.anio,
     lote: r.detalle.entrega.lote.numero, paqueteId: r.detalle.paquete_id, fechaEntrega: dia(r.detalle.entrega.fecha_entrega), cantidad: r.cantidad, fecha: dia(r.fecha),
-    valorParqueUnitario: r.detalle.valor_parque, valorRestauranteUnitario: r.detalle.valor_restaurante,
+    valorParqueUnitario: r.detalle.valor_parque, valorRestauranteUnitario: r.detalle.valor_restaurante, bonoQrId: r.bono_qr_id,
   }));
 }
 
@@ -456,7 +476,7 @@ export async function anularRedencionesVentaTx(tx: Tx, ventaId: string, motivo: 
  * vencimiento no choca con "lote vencido" ni cuenta como redención nueva. `pool` se consume.
  */
 export async function retomarRedencionesTx(tx: Tx, pool: RedencionAnulada[], b: { clienteId: string; anio: number; lote: number; paqueteId: string; cantidad: number }, usuarioId: string): Promise<{ tomado: number; filas: FilaRedencion[] }> {
-  const aplic = repartirRetoma(b, pool);
+  const aplic = repartirRetoma(b, pool.map((p) => (p.bonoQrId ? { ...p, cantidad: 0 } : p)));
   const filas: FilaRedencion[] = [];
   for (const a of aplic) {
     const o = pool[a.indice];
@@ -485,6 +505,8 @@ export interface LineaBonoVista {
   valorParque: number; valorRestaurante: number;
   /** Descuento de parque por bono, ya restado de `valorParque`; `descuentoPorcentaje` si se escribió en %. */
   descuentoParque: number; descuentoPorcentaje: number | null;
+  /** QR creados para la línea (0 = se redime por lote). */
+  qrs: number;
   estado: EstadoBono;
 }
 
@@ -502,6 +524,7 @@ export async function lineasBonos(hoy: string, f: FiltroBonos = {}): Promise<Lin
       entrega: { include: { lote: { include: { cliente: { select: { nombre: true, nit: true } } } } } },
       redenciones: { select: { cantidad: true, anulada: true } },
       vencimiento: { select: { cantidad: true } },
+      _count: { select: { bonos_qr: true } },
     },
   });
   return ds.map((d) => {
@@ -512,7 +535,7 @@ export async function lineasBonos(hoy: string, f: FiltroBonos = {}): Promise<Lin
       clienteId: lo.cliente_id, cliente: lo.cliente.nombre, nit: lo.cliente.nit, paqueteId: d.paquete_id, paquete: d.paquete.nombre, descripcion: d.descripcion,
       fechaEntrega: dia(e.fecha_entrega), vence: base.vence, cerrada: !!e.cerrada_en, anulada: base.anulada,
       cantidad: d.cantidad, redimido: base.redimido, vencido: base.vencido, saldo: base.anulada ? 0 : saldoLinea(base),
-      valorParque: d.valor_parque, valorRestaurante: d.valor_restaurante, descuentoParque: d.descuento_parque, descuentoPorcentaje: d.descuento_porcentaje, estado: estadoLinea(base, hoy),
+      valorParque: d.valor_parque, valorRestaurante: d.valor_restaurante, descuentoParque: d.descuento_parque, descuentoPorcentaje: d.descuento_porcentaje, qrs: d._count.bonos_qr, estado: estadoLinea(base, hoy),
     };
   }).sort((a, b) => b.anio - a.anio || a.lote - b.lote || a.fechaEntrega.localeCompare(b.fechaEntrega) || a.paquete.localeCompare(b.paquete));
 }
@@ -558,7 +581,7 @@ export async function consultaLote(anio: number, numero: number, hoy: string) {
   const lote = await prisma.loteBono.findUnique({
     where: { anio_numero: { anio, numero } },
     include: {
-      cliente: { select: { id: true, nombre: true, nit: true } },
+      cliente: { select: { id: true, nombre: true, nit: true, email: true } },
       entregas: {
         orderBy: { fecha_entrega: "asc" },
         include: {
@@ -582,7 +605,7 @@ export async function consultaLote(anio: number, numero: number, hoy: string) {
     entregas: lote.entregas.map((e) => ({
       id: e.id, numero: e.numero, fechaEntrega: dia(e.fecha_entrega), vence: dia(e.vence), motivoVence: e.motivo_vence, observaciones: e.observaciones,
       estado: e.estado, motivoAnulacion: e.motivo_anulacion, cerrada: !!e.cerrada_en, cantidad: e.cantidad_total, totalParque: e.total_parque, totalRestaurante: e.total_restaurante,
-      cuentaCobrar: e.cuenta_cobrar,
+      cuentaCobrar: e.cuenta_cobrar, qrEnviadoA: e.qr_enviado_a, qrEnviadoEn: e.qr_enviado_en ? fechaBogota(e.qr_enviado_en) : null,
       redenciones: e.detalle.flatMap((d) => d.redenciones.map((x) => ({
         id: x.id, detalleId: d.id, paquete: d.paquete.nombre, fecha: dia(x.fecha), cantidad: x.cantidad, valorParque: x.valor_parque, valorRestaurante: x.valor_restaurante,
         ventaNumero: x.venta?.numero_venta ?? null, ventaId: x.venta_id, ventaFecha: x.venta ? fechaBogota(x.venta.creado_en) : null,
@@ -609,7 +632,7 @@ export async function saldosRedimibles(hoy: string, clienteId?: string, devolver
   const ls = (await lineasBonos(hoy, { clienteId }))
     .map((l) => {
       const retoma = !l.anulada ? devolver?.get(l.detalleId) ?? 0 : 0;
-      const normal = !l.cerrada && !estaVencida(l.vence, hoy) ? l.saldo : 0;
+      const normal = l.qrs === 0 && !l.cerrada && !estaVencida(l.vence, hoy) ? l.saldo : 0;
       return { ...l, saldo: normal + retoma, retoma };
     })
     .filter((l) => l.saldo > 0);
