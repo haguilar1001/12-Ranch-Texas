@@ -2,7 +2,7 @@
 
 import { consultarQr } from "@/lib/bonos/qr-bd";
 import { leerPayloadBono } from "@/lib/bonos/qr";
-import type { BonoQrTiquete } from "@/lib/bonos/taquilla";
+import { esSoloBonos, type BonoQrTiquete } from "@/lib/bonos/taquilla";
 import { revalidatePath } from "next/cache";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
@@ -17,7 +17,8 @@ import { fechaBogota } from "@/lib/tiempo";
 import { CON_TILDE, SIN_TILDE, palabrasBusqueda } from "@/lib/clientes/busqueda";
 
 /**
- * Sin nombre y celular del comprador no hay venta.
+ * Sin nombre y celular del comprador no hay venta. Excepción: un tiquete de solo bonos empresariales
+ * va a nombre de la empresa y el celular es opcional.
  *
  * Es política de taquilla, no del núcleo: por eso se valida aquí, en la puerta, y no
  * dentro de `crearVenta` —que también usan los scripts de prueba e importación—. Y se
@@ -26,8 +27,8 @@ import { CON_TILDE, SIN_TILDE, palabrasBusqueda } from "@/lib/clientes/busqueda"
 function validarComprador(e: EntradaVenta): string | null {
   if (!e.comprador_nombre?.trim()) return "Falta el nombre del comprador: es obligatorio para registrar la venta.";
   const celular = e.comprador_celular ?? "";
-  if (!celular.trim()) return "Falta el celular del comprador: es obligatorio para registrar la venta.";
-  if (!esCelularColombiano(celular)) return "El celular debe tener 10 dígitos y empezar por 3.";
+  if (!celular.trim() && !esSoloBonos(e)) return "Falta el celular del comprador: es obligatorio para registrar la venta.";
+  if (celular.trim() && !esCelularColombiano(celular)) return "El celular debe tener 10 dígitos y empezar por 3.";
   if (e.comprador_email?.trim() && !esEmailValido(e.comprador_email)) return "El correo del comprador no es válido.";
   // Empresa: o se dan los dos datos, o ninguno — una razón social sin NIT (o al
   // revés) no sirve para el recibo de caja.

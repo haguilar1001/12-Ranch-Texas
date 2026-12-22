@@ -151,6 +151,14 @@ export function bonosViejosRetiradosEn(tipos: { codigo: string; nombre: string; 
 /** Un bono escaneado, ya puesto en el tiquete. */
 export interface BonoQrTiquete { id: string; payload: string; cliente: string; anio: number; lote: number; paquete: string; codigo: string; valorParque: number }
 
+/**
+ * Tiquete con solo bonos empresariales (sin entradas ni cortesías): el comprador es la empresa y el
+ * celular es opcional. Con cualquier otra línea, el celular vuelve a ser obligatorio.
+ */
+export function esSoloBonos(e: { lineas: unknown[]; bonos?: unknown[]; bonos_qr?: unknown[] }): boolean {
+  return e.lineas.length === 0 && (e.bonos?.length ?? 0) + (e.bonos_qr?.length ?? 0) > 0;
+}
+
 /** Código visible de un bono con QR: lote + consecutivo ("20260001-0007"). */
 export const codigoBono = (lote: number, consecutivo: number) => `${lote}-${String(consecutivo).padStart(4, "0")}`;
 

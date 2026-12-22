@@ -195,6 +195,37 @@ export default function TaquillaClient({
   // Bonos empresariales del tiquete. Para cambiar la cantidad se quita y se vuelve a agregar.
   const [bonos, setBonos] = useState<BonoTiquete[]>(() => (correccion?.bonos ?? []).map((b, i) => ({ ...b, key: -(i + 1000) })));
   const [bonosQr, setBonosQr] = useState<BonoQrTiquete[]>(correccion?.bonosQr ?? []);
+  /** Empresa que llenó el nombre del comprador al agregar el primer bono; null si no llenó nada. */
+  const autoBonoRef = useRef<string | null>(null);
+  function ponerEmpresaDelBono(nombre: string) {
+    // Solo si el cajero no ha escrito nada: lo que él digitó manda.
+    setComprador((c) => {
+      if (c.nombre.trim() || c.celular.trim()) return c;
+      autoBonoRef.current = nombre;
+      return { ...c, nombre };
+    });
+  }
+  /** Sin bonos, la empresa que se llenó sola no se queda en la venta de otra persona. */
+  function soltarEmpresaDelBono(quedan: number) {
+    const auto = autoBonoRef.current;
+    if (quedan > 0 || !auto) return;
+    autoBonoRef.current = null;
+    setComprador((c) => (c.nombre === auto ? { ...c, nombre: "" } : c));
+  }
+  function agregarBonoQr(b: BonoQrTiquete) {
+    setBonosQr((prev) => (prev.some((x) => x.id === b.id) ? prev : [...prev, b]));
+    ponerEmpresaDelBono(b.cliente);
+  }
+  function quitarBonoQr(id: string) {
+    const quedan = bonosQr.filter((x) => x.id !== id);
+    setBonosQr(quedan);
+    soltarEmpresaDelBono(quedan.length + bonos.length);
+  }
+  function quitarBono(key: number) {
+    const quedan = bonos.filter((x) => x.key !== key);
+    setBonos(quedan);
+    soltarEmpresaDelBono(quedan.length + bonosQr.length);
+  }
   const [pickerBono, setPickerBono] = useState(false);
   const [pagos, setPagos] = useState<FilaPago[]>(() =>
     correccion?.pagos.length
@@ -365,7 +396,9 @@ export default function TaquillaClient({
   // que ser uno colombiano de verdad (10 dígitos, empieza por 3): así el cliente
   // maestro (buscarClientePorCelular) tiene una llave confiable.
   const faltaNombre = comprador.nombre.trim() === "";
-  const faltaCelular = !esCelularColombiano(comprador.celular);
+  // Excepción: un tiquete de solo bonos va a nombre de la empresa y el celular es opcional (si se escribe, válido).
+  const soloBonos = lineas.length > 0 && lineas.every((l) => l.tipo_visitante_id.startsWith(PREFIJO_BONO));
+  const faltaCelular = !(soloBonos && comprador.celular.trim() === "") && !esCelularColombiano(comprador.celular);
   const emailInvalido = comprador.email.trim() !== "" && !esEmailValido(comprador.email);
   // Con el toggle de empresa prendido, los dos datos son obligatorios: una razón
   // social sin NIT (o al revés) no sirve para el recibo de caja.
@@ -458,7 +491,7 @@ export default function TaquillaClient({
     setCant({}); setCortesias([]); setDescuentos({}); setEscaneados({}); setBonos([]); setBonosQr([]);
     setComprador({ nombre: "", documento: "", celular: "", email: "" });
     setEsEmpresa(false); setEmpresa({ razon_social: "", nit: "" });
-    setSugerenciaCliente(null); setCelularBuscado(null); fichaRef.current = null;
+    setSugerenciaCliente(null); setCelularBuscado(null); fichaRef.current = null; autoBonoRef.current = null;
     setPagos([{ key: nextKey(), medio_pago_id: medioInicial(medios)?.id ?? "", monto: "" }]);
     // Nueva llave: lo que venga es una venta distinta, no un reintento de la anterior.
     claveRef.current = nuevaClave();
@@ -635,7 +668,7 @@ export default function TaquillaClient({
                 value={comprador.celular}
                 onChange={(e) => setComprador({ ...comprador, celular: e.target.value.replace(/\D/g, "").slice(0, 10) })}
                 onBlur={alSalirDeCelular}
-                placeholder="Celular * (10 dígitos, empieza por 3)"
+                placeholder={soloBonos ? "Celular (opcional con bonos)" : "Celular * (10 dígitos, empieza por 3)"}
                 inputMode="tel"
                 className={`rounded-lg border px-3 py-2 text-sm focus:outline-none ${faltaCelular ? "border-red-400 bg-red-50/50 focus:border-red-500" : "border-ranch-marron/25 focus:border-ranch-dorado"}`}
               />
@@ -853,7 +886,7 @@ export default function TaquillaClient({
                 + Bono sin QR
               </button>
             </div>
-            <EscanearBono enTiquete={bonosQr} corrigeVentaId={correccion?.id ?? null} onLeido={(b) => setBonosQr((prev) => (prev.some((x) => x.id === b.id) ? prev : [...prev, b]))} />
+            <EscanearBono enTiquete={bonosQr} corrigeVentaId={correccion?.id ?? null} onLeido={agregarBonoQr} />
             {bonos.length === 0 && bonosQr.length === 0 && (
               <p className="text-sm text-ranch-marron/50">Sin bonos. Escanea el QR; si el bono no trae QR, usa «Bono sin QR» y escoge la empresa y el lote impreso. Se necesita internet.</p>
             )}
@@ -864,7 +897,7 @@ export default function TaquillaClient({
                   <span className="flex items-center gap-2">
                     <span className="text-sm font-bold">{formatearCOP(b.valorParque)}</span>
                     <button
-                      onClick={() => setBonosQr((prev) => prev.filter((x) => x.id !== b.id))}
+                      onClick={() => quitarBonoQr(b.id)}
                       className="h-10 rounded-lg bg-red-100 px-3 text-sm font-semibold text-red-700 hover:bg-red-200"
                     >Quitar</button>
                   </span>
@@ -876,7 +909,7 @@ export default function TaquillaClient({
                   <span className="flex items-center gap-2">
                     <span className="text-sm font-bold">{formatearCOP(b.partes.reduce((t, p) => t + p.valorParque * p.cantidad, 0))}</span>
                     <button
-                      onClick={() => setBonos((prev) => prev.filter((x) => x.key !== b.key))}
+                      onClick={() => quitarBono(b.key)}
                       className="h-10 rounded-lg bg-red-100 px-3 text-sm font-semibold text-red-700 hover:bg-red-200"
                     >Quitar</button>
                   </span>
@@ -889,7 +922,7 @@ export default function TaquillaClient({
               enTiquete={bonos}
               corrigeVentaId={correccion?.id ?? null}
               onCerrar={() => setPickerBono(false)}
-              onAgregar={(b) => { setBonos((prev) => [...prev, { ...b, key: nextKey() }]); setPickerBono(false); }}
+              onAgregar={(b) => { setBonos((prev) => [...prev, { ...b, key: nextKey() }]); ponerEmpresaDelBono(b.cliente); setPickerBono(false); }}
             />
           )}
 
@@ -1119,6 +1152,18 @@ export default function TaquillaClient({
             <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">
               Falta escanear en la aplicación de bonos: {porEscanear.map((t) => t.nombre).join(", ")}. Marca el
               cuadrito de la tarjeta cuando lo hayas verificado.
+            </p>
+          )}
+
+          {lineas.length > 0 && (faltaComprador || faltaBeneficiario) && (
+            <p role="status" className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-900">
+              Para registrar falta: {[
+                faltaNombre && "el nombre del comprador",
+                faltaCelular && "el celular del comprador (10 dígitos, empieza por 3)",
+                emailInvalido && "corregir el correo del comprador",
+                faltaEmpresa && "la razón social o el NIT de la empresa",
+                faltaBeneficiario && "el beneficiario de la cortesía",
+              ].filter(Boolean).join(", ")}.
             </p>
           )}
 

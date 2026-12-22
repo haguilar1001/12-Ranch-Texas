@@ -36,7 +36,7 @@ export default function EscanearBono({ enTiquete, corrigeVentaId, onLeido }: {
     try {
       const r = await leerBonoQr(codigo, corrigeVentaId);
       if (!r.ok) { setMsg({ ok: false, t: r.error }); return; }
-      if (vistos.current.has(r.bono.id)) { setMsg({ ok: false, t: `El bono ${r.bono.codigo} ya está en este tiquete.` }); return; }
+      if (vistos.current.has(r.bono.id)) { setMsg({ ok: true, t: `✓ ${r.bono.codigo} ya está en este tiquete; no se suma dos veces.` }); return; }
       vistos.current.add(r.bono.id);
       onLeido(r.bono);
       setMsg({ ok: true, t: `✓ ${r.bono.codigo} · ${r.bono.paquete} · ${r.bono.cliente}` });
@@ -49,7 +49,8 @@ export default function EscanearBono({ enTiquete, corrigeVentaId, onLeido }: {
     const codigo = texto.trim();
     if (!codigo) return;
     const ahora = Date.now();
-    if (codigo === ultimo.current.codigo && ahora - ultimo.current.t < 2500) return;
+    // Mientras la cámara siga viendo el mismo QR no se vuelve a preguntar por él.
+    if (codigo === ultimo.current.codigo && ahora - ultimo.current.t < 2500) { ultimo.current.t = ahora; return; }
     ultimo.current = { codigo, t: ahora };
     cola.current = cola.current.then(() => leer(codigo));
   }

@@ -650,3 +650,6 @@ del responsable:
   los que no se han usado.
 - **Correo:** Brevo, con `BREVO_API_KEY` y `BREVO_SENDER_EMAIL` en el servicio de Railway (antes solo estaban en GitHub).
 - Verificación: `npx tsx scripts/verificar-bonos-qr.ts` (solo base local).
+- **Comprador (2026-12-22):** al agregar un bono, si el cajero no ha escrito nada, el nombre se llena con la empresa. En un
+  tiquete de solo bonos el celular es opcional; con otra entrada o cortesía vuelve a ser obligatorio. Decisión del
+  responsable: interesa la empresa, no quién vino.
