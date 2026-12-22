@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { obtenerSesion, tieneRol } from "@/lib/auth/sesion";
 import { fechaBogota, fechaAMD } from "@/lib/tiempo";
-import { formatearCOP } from "@/lib/dinero/cop";
+import { formatearCOP, formatearMiles } from "@/lib/dinero/cop";
 import { lineasBonos, ingresosPorVencimiento } from "@/lib/bonos/bonos-bd";
 import { previsualizarCierre } from "@/lib/bonos/reportes";
 import CierreClient from "./CierreClient";
@@ -48,14 +48,14 @@ export default async function CierrePage({ searchParams }: { searchParams: Promi
             {ing.porEmpresa.length === 0 && <tr><td colSpan={4} className="p-4 text-center text-ranch-marron/60">No hay vencimientos cerrados en ese rango.</td></tr>}
             {ing.porEmpresa.map((x) => (
               <tr key={x.clienteId} className="border-t border-ranch-marron/10">
-                <td className="p-2">{x.cliente}</td><td className="p-2 text-right">{x.cantidad}</td>
+                <td className="p-2">{x.cliente}</td><td className="p-2 text-right">{formatearMiles(x.cantidad)}</td>
                 <td className="p-2 text-right font-bold">{formatearCOP(x.ingresoParque)}</td><td className="p-2 text-right text-ranch-marron/50">{formatearCOP(x.restauranteInformativo)}</td>
               </tr>
             ))}
           </tbody>
           {ing.porEmpresa.length > 0 && (
             <tfoot><tr className="border-t-2 border-ranch-marron/20 font-bold">
-              <td className="p-2">Total</td><td className="p-2 text-right">{ing.total.cantidad}</td>
+              <td className="p-2">Total</td><td className="p-2 text-right">{formatearMiles(ing.total.cantidad)}</td>
               <td className="p-2 text-right">{formatearCOP(ing.total.ingresoParque)}</td><td className="p-2 text-right font-normal text-ranch-marron/50">{formatearCOP(ing.total.restauranteInformativo)}</td>
             </tr></tfoot>
           )}

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { obtenerSesion, tieneRol } from "@/lib/auth/sesion";
 import { fechaBogota, fechaAMD } from "@/lib/tiempo";
-import { formatearCOP } from "@/lib/dinero/cop";
+import { formatearCOP, formatearMiles } from "@/lib/dinero/cop";
 import { consultaLote } from "@/lib/bonos/bonos-bd";
 import { ETIQUETA_ESTADO } from "@/lib/bonos/reportes";
 import AccionesEntrega from "./AccionesEntrega";
@@ -29,10 +29,10 @@ export default async function LotePage({ params }: { params: Promise<{ anio: str
       </p>
 
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-5">
-        <Caja t="Entregados" v={String(t.entregado)} />
-        <Caja t="Redimidos" v={String(t.redimido)} />
-        <Caja t="Vencidos" v={String(t.vencido)} />
-        <Caja t="Saldo" v={String(t.saldo)} fuerte />
+        <Caja t="Entregados" v={formatearMiles(t.entregado)} />
+        <Caja t="Redimidos" v={formatearMiles(t.redimido)} />
+        <Caja t="Vencidos" v={formatearMiles(t.vencido)} />
+        <Caja t="Saldo" v={formatearMiles(t.saldo)} fuerte />
         <Caja t="Saldo en $" v={formatearCOP(t.valorSaldo.parque + t.valorSaldo.restaurante)} sub={`parque ${formatearCOP(t.valorSaldo.parque)} · restaurante ${formatearCOP(t.valorSaldo.restaurante)}`} />
       </div>
 
@@ -47,7 +47,7 @@ export default async function LotePage({ params }: { params: Promise<{ anio: str
               <tr key={x.detalleId} className="border-t border-ranch-marron/10">
                 <td className="p-2">N.° {x.entregaNumero} · {fechaAMD(x.fechaEntrega)}</td>
                 <td className="p-2">{x.paquete}{x.descripcion ? <span className="text-ranch-marron/60"> · {x.descripcion}</span> : null}</td>
-                <td className="p-2 text-right">{x.cantidad}</td><td className="p-2 text-right">{x.redimido}</td><td className="p-2 text-right">{x.vencido}</td><td className="p-2 text-right font-bold">{x.saldo}</td>
+                <td className="p-2 text-right">{formatearMiles(x.cantidad)}</td><td className="p-2 text-right">{formatearMiles(x.redimido)}</td><td className="p-2 text-right">{formatearMiles(x.vencido)}</td><td className="p-2 text-right font-bold">{formatearMiles(x.saldo)}</td>
                 <td className="p-2 whitespace-nowrap">{fechaAMD(x.vence)}</td><td className="p-2">{ETIQUETA_ESTADO[x.estado]}</td>
               </tr>
             ))}
@@ -64,7 +64,7 @@ export default async function LotePage({ params }: { params: Promise<{ anio: str
             <section key={e.id} className={`rounded-xl border p-3 ${anulada ? "border-gray-300 bg-gray-50 text-gray-500" : "border-ranch-marron/15 bg-white"}`}>
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <h3 className="font-black text-ranch-marron">Entrega N.° {e.numero} · {fechaAMD(e.fechaEntrega)}{anulada ? " · ANULADA" : ""}{e.cerrada ? " · cerrada por vencimiento" : ""}</h3>
-                <span className="text-sm">{e.cantidad} bono(s) · parque {formatearCOP(e.totalParque)} · restaurante {formatearCOP(e.totalRestaurante)}</span>
+                <span className="text-sm">{formatearMiles(e.cantidad)} bono(s) · parque {formatearCOP(e.totalParque)} · restaurante {formatearCOP(e.totalRestaurante)}</span>
               </div>
               <p className="text-sm">
                 Vence {fechaAMD(e.vence)}{e.motivoVence ? ` (${e.motivoVence})` : ""}
@@ -79,7 +79,7 @@ export default async function LotePage({ params }: { params: Promise<{ anio: str
                   <tbody>
                     {e.redenciones.map((r) => (
                       <tr key={r.id} className={`border-t border-ranch-marron/10 ${r.anulada ? "text-gray-400 line-through" : ""}`}>
-                        <td className="py-1">{fechaAMD(r.fecha)}</td><td>{r.paquete}</td><td className="text-right">{r.cantidad}</td>
+                        <td className="py-1">{fechaAMD(r.fecha)}</td><td>{r.paquete}</td><td className="text-right">{formatearMiles(r.cantidad)}</td>
                         <td className="text-right">{formatearCOP(r.valorParque)}</td><td className="text-right">{formatearCOP(r.valorRestaurante)}</td><td>{r.ventaId ? <Link href={`/imprimir/venta/${r.ventaId}`} className="underline">#{r.ventaNumero} · {r.ventaFecha ? fechaAMD(r.ventaFecha) : ""}</Link> : "—"}{r.anulada && r.motivoAnulacion ? <span className="block no-underline">{r.motivoAnulacion}</span> : null}</td>
                       </tr>
                     ))}

@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { obtenerSesion, tieneRol } from "@/lib/auth/sesion";
 import { fechaBogota, fechaAMD } from "@/lib/tiempo";
-import { formatearCOP } from "@/lib/dinero/cop";
+import { formatearCOP, formatearMiles } from "@/lib/dinero/cop";
 import { lineasBonos } from "@/lib/bonos/bonos-bd";
 import { totalizar, ESTADOS_BONO, type EstadoBono } from "@/lib/bonos/bonos";
 import { porVencer, ETIQUETA_ESTADO } from "@/lib/bonos/reportes";
@@ -51,16 +51,16 @@ export default async function BonosPage({ searchParams }: { searchParams: Promis
       <p className="mb-4 text-sm text-ranch-marron/60">Bonos de taquilla y restaurante vendidos por adelantado a empresas. Lo que vence sin redimirse es ingreso del parque{esAdmin ? "" : " (lo cierra el administrador)"}.</p>
 
       <div className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-5">
-        <Kpi t="Bonos entregados" v={String(t.entregado)} />
-        <Kpi t="Redimidos" v={String(t.redimido)} />
-        <Kpi t="Vencidos (cerrados)" v={String(t.vencido)} />
-        <Kpi t="Saldo por redimir" v={String(t.saldo)} fuerte />
-        <Kpi t="Vencen en 30 días o menos" v={String(pv.cantidad)} sub={formatearCOP(pv.valor)} alerta={pv.cantidad > 0} />
+        <Kpi t="Bonos entregados" v={formatearMiles(t.entregado)} />
+        <Kpi t="Redimidos" v={formatearMiles(t.redimido)} />
+        <Kpi t="Vencidos (cerrados)" v={formatearMiles(t.vencido)} />
+        <Kpi t="Saldo por redimir" v={formatearMiles(t.saldo)} fuerte />
+        <Kpi t="Vencen en 30 días o menos" v={formatearMiles(pv.cantidad)} sub={formatearCOP(pv.valor)} alerta={pv.cantidad > 0} />
       </div>
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Kpi t="Saldo en $ parque" v={formatearCOP(t.valorSaldo.parque)} />
         <Kpi t="Saldo en $ restaurante" v={formatearCOP(t.valorSaldo.restaurante)} />
-        <Kpi t="Vencido sin cerrar" v={String(t.saldoVencidoSinCerrar)} sub="bonos con fecha pasada, pendientes de cierre" alerta={t.saldoVencidoSinCerrar > 0} />
+        <Kpi t="Vencido sin cerrar" v={formatearMiles(t.saldoVencidoSinCerrar)} sub="bonos con fecha pasada, pendientes de cierre" alerta={t.saldoVencidoSinCerrar > 0} />
         <Kpi t="Ingreso por vencidos (parque)" v={formatearCOP(t.valorVencido.parque)} sub={`restaurante ${formatearCOP(t.valorVencido.restaurante)} (no es ingreso del parque)`} />
       </div>
 
@@ -88,8 +88,8 @@ export default async function BonosPage({ searchParams }: { searchParams: Promis
                 <td className="p-2">{l.paquete}{l.descripcion ? <span className="text-ranch-marron/60"> · {l.descripcion}</span> : null}</td>
                 <td className="p-2 whitespace-nowrap">{fechaAMD(l.fechaEntrega)}</td>
                 <td className="p-2 whitespace-nowrap">{fechaAMD(l.vence)}</td>
-                <td className="p-2 text-right">{l.cantidad}</td><td className="p-2 text-right">{l.redimido}</td><td className="p-2 text-right">{l.vencido}</td>
-                <td className="p-2 text-right font-bold">{l.saldo}</td>
+                <td className="p-2 text-right">{formatearMiles(l.cantidad)}</td><td className="p-2 text-right">{formatearMiles(l.redimido)}</td><td className="p-2 text-right">{formatearMiles(l.vencido)}</td>
+                <td className="p-2 text-right font-bold">{formatearMiles(l.saldo)}</td>
                 <td className="p-2 text-right whitespace-nowrap">{formatearCOP(l.saldo * (l.valorParque + l.valorRestaurante))}</td>
                 <td className="p-2"><span className={`rounded-full px-2 py-0.5 text-xs font-bold ${COLOR[l.estado]}`}>{ETIQUETA_ESTADO[l.estado]}</span></td>
               </tr>

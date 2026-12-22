@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { bonosRedimibles } from "./actions";
 import type { SaldoRedimible } from "@/lib/bonos/bonos-bd";
 import { claveBono, previsualizarRedencion } from "@/lib/bonos/taquilla";
-import { formatearCOP } from "@/lib/dinero/cop";
+import { formatearCOP, formatearMiles } from "@/lib/dinero/cop";
 import { fechaAMD } from "@/lib/tiempo";
 
 /** Un bono ya puesto en el tiquete. `partes` = cuántos a cada valor de parque (reparto FIFO). */
@@ -117,7 +117,7 @@ export default function RedimirBono({
                   className="flex min-h-[3.5rem] items-center justify-between rounded-xl border-2 border-ranch-marron/15 px-4 py-2 text-left hover:border-ranch-dorado active:scale-[0.99]"
                 >
                   <span className="font-bold text-ranch-marron">{e.cliente}</span>
-                  <span className="text-sm text-ranch-marron/60">{e.saldo} por redimir</span>
+                  <span className="text-sm text-ranch-marron/60">{formatearMiles(e.saldo)} por redimir</span>
                 </button>
               ))}
             </div>
@@ -144,7 +144,7 @@ export default function RedimirBono({
                         <td className="font-semibold">{f.paquete}</td>
                         <td>{[...new Set(f.lineas.map((l) => fechaAMD(l.fechaEntrega)))].join(" · ")}</td>
                         <td>{fechaAMD(f.vence)}</td>
-                        <td className="text-right font-bold">{disp}{disp !== f.saldo && <span className="block text-[11px] font-normal text-ranch-marron/50">{f.saldo - disp} ya en el tiquete</span>}</td>
+                        <td className="text-right font-bold">{formatearMiles(disp)}{disp !== f.saldo && <span className="block text-[11px] font-normal text-ranch-marron/50">{formatearMiles(f.saldo - disp)} ya en el tiquete</span>}</td>
                         <td className="pl-2 text-right">
                           <button
                             disabled={disp <= 0} onClick={() => { setFila(f); setCantidad(1); }}
@@ -168,7 +168,7 @@ export default function RedimirBono({
             </div>
             <div className="rounded-xl bg-ranch-crema/50 p-3 text-ranch-marron">
               <p className="font-bold">{fila.cliente} · Lote {fila.lote}/{fila.anio} · {fila.paquete}</p>
-              <p className="text-sm text-ranch-marron/70">Vence {fechaAMD(fila.vence)} · quedan {maximo} por redimir</p>
+              <p className="text-sm text-ranch-marron/70">Vence {fechaAMD(fila.vence)} · quedan {formatearMiles(maximo)} por redimir</p>
             </div>
             <div className="my-4 flex items-center justify-center gap-3">
               <button onClick={() => setCantidad((c) => Math.max(1, c - 1))} className="h-14 w-14 rounded-xl bg-ranch-marron/10 text-3xl font-bold text-ranch-marron active:scale-95" aria-label="Uno menos">−</button>
@@ -192,7 +192,7 @@ export default function RedimirBono({
               }}
               className="w-full rounded-xl bg-ranch-verde px-4 py-4 text-lg font-bold text-white disabled:opacity-40"
             >
-              Agregar {cantidad} bono{cantidad === 1 ? "" : "s"} al tiquete
+              Agregar {formatearMiles(cantidad)} bono{cantidad === 1 ? "" : "s"} al tiquete
             </button>
           </>
         )}

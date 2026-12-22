@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { registrarEntrega } from "../actions";
 import { valorVigente, vigenciaPorDefecto, totalesEntrega, type ValorPaquete } from "@/lib/bonos/bonos";
-import { formatearCOP } from "@/lib/dinero/cop";
+import { formatearCOP, formatearMiles } from "@/lib/dinero/cop";
 
 interface Paquete { id: string; nombre: string; historial: ValorPaquete[] }
 interface Linea { paqueteId: string; cantidad: string; descripcion: string }
@@ -113,7 +113,7 @@ export default function NuevaEntregaClient({ hoy, empresas, paquetes }: { hoy: s
           </tbody>
           <tfoot>
             <tr className="border-t-2 border-ranch-marron/20 font-bold">
-              <td className="p-2" colSpan={2}>Total · {tot.cantidad} bono(s)</td><td />
+              <td className="p-2" colSpan={2}>Total · {formatearMiles(tot.cantidad)} bono(s)</td><td />
               <td className="p-2 text-right whitespace-nowrap">{formatearCOP(tot.parque)}</td>
               <td className="p-2 text-right whitespace-nowrap">{formatearCOP(tot.restaurante)}</td>
               <td className="p-2 text-right whitespace-nowrap">{formatearCOP(tot.total)}</td><td />
