@@ -23,7 +23,7 @@ async function sesion() {
 
 export interface EntradaCliente { nombre: string; nit?: string; tipo: (typeof TIPOS)[number]; plazo: number; contacto?: string; telefono?: string; email?: string; observaciones?: string; activo?: boolean }
 
-export async function guardarCliente(id: string | null, e: EntradaCliente): Promise<Resultado> {
+export async function guardarCliente(id: string | null, e: EntradaCliente): Promise<Resultado & { id?: string }> {
   const s = await sesion();
   if (!s) return { ok: false, error: "No autorizado." };
   const nombre = e.nombre?.trim().toUpperCase();
@@ -39,7 +39,7 @@ export async function guardarCliente(id: string | null, e: EntradaCliente): Prom
   const c = id ? await prisma.clienteCredito.update({ where: { id }, data: { ...data, actualizado_por: s.id } }) : await prisma.clienteCredito.create({ data: { ...data, creado_por: s.id } });
   await registrarAuditoria({ usuario_id: s.id, entidad: "cliente_credito", entidad_id: c.id, accion: id ? "editar" : "crear", datos_despues: { nombre, nit, plazo: e.plazo } });
   refrescar();
-  return { ok: true };
+  return { ok: true, id: c.id };
 }
 
 // ------------------------------------------------------------------ Cuentas de cobro

@@ -1,10 +1,13 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { prisma } from "@/lib/db";
 import { obtenerSesion, tieneRol } from "@/lib/auth/sesion";
 import { fechaBogota } from "@/lib/tiempo";
 import { formatearCOP } from "@/lib/dinero/cop";
 import { crearEntregaBono, anularEntregaBono, cambiarVencimientoEntrega, cambiarValorPaquete, cerrarVencidos } from "@/lib/bonos/bonos-bd";
+import { empresaConMismoNombre } from "@/lib/bonos/bonos";
+import { guardarCliente, type EntradaCliente } from "../cxc/actions";
 
 export interface Resultado { ok: boolean; error?: string; aviso?: string; destino?: string }
 
@@ -30,6 +33,24 @@ export async function registrarEntrega(e: EntradaEntrega): Promise<Resultado> {
   if (!r.ok) return { ok: false, error: r.error };
   refrescar();
   return { ok: true, destino: `/admin/bonos/lote/${e.fechaEntrega.slice(0, 4)}/${e.lote}` };
+}
+
+export interface EmpresaBono { id: string; nombre: string; nit: string | null }
+
+/**
+ * Crea la empresa sin salir de "Nueva entrega". Es el mismo cliente de Cuentas por cobrar (mismas
+ * validaciones y auditoría). Además no deja repetir el nombre: una empresa duplicada partiría en
+ * dos sus lotes y su cartera.
+ */
+export async function crearEmpresa(e: { nombre: string; nit: string; tipo: EntradaCliente["tipo"]; contacto: string; telefono: string; email: string }): Promise<Resultado & { empresa?: EmpresaBono }> {
+  const s = await sesion("supervisor");
+  if (!s) return { ok: false, error: "No autorizado." };
+  const igual = empresaConMismoNombre(e.nombre, await prisma.clienteCredito.findMany({ select: { nombre: true, activo: true } }));
+  if (igual) return { ok: false, error: igual.activo ? `${igual.nombre} ya existe: escógela en la lista.` : `${igual.nombre} ya existe pero está inactiva: actívala en Cuentas por cobrar.` };
+  const r = await guardarCliente(null, { ...e, plazo: 30 });
+  if (!r.ok || !r.id) return { ok: false, error: r.error ?? "No se pudo crear la empresa." };
+  const empresa = await prisma.clienteCredito.findUnique({ where: { id: r.id }, select: { id: true, nombre: true, nit: true } });
+  return empresa ? { ok: true, empresa } : { ok: false, error: "No se pudo crear la empresa." };
 }
 
 export async function anularEntrega(entregaId: string, motivo: string): Promise<Resultado> {

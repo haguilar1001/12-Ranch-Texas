@@ -3,15 +3,20 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { registrarEntrega } from "../actions";
+import { registrarEntrega, type EmpresaBono } from "../actions";
+import NuevaEmpresa from "./NuevaEmpresa";
 import { valorVigente, vigenciaPorDefecto, totalesEntrega, type ValorPaquete } from "@/lib/bonos/bonos";
 import { formatearCOP, formatearMiles } from "@/lib/dinero/cop";
 
 interface Paquete { id: string; nombre: string; historial: ValorPaquete[] }
 interface Linea { paqueteId: string; cantidad: string; descripcion: string }
 
-export default function NuevaEntregaClient({ hoy, empresas, paquetes }: { hoy: string; empresas: { id: string; nombre: string; nit: string | null }[]; paquetes: Paquete[] }) {
+export default function NuevaEntregaClient({ hoy, empresas: registradas, paquetes }: { hoy: string; empresas: EmpresaBono[]; paquetes: Paquete[] }) {
   const router = useRouter();
+  // Empresas creadas aquí mismo: se suman a la lista sin recargar (y sin repetirlas si ya llegaron del servidor).
+  const [creadas, setCreadas] = useState<EmpresaBono[]>([]);
+  const [creandoEmpresa, setCreandoEmpresa] = useState(false);
+  const empresas = [...registradas, ...creadas.filter((c) => !registradas.some((r) => r.id === c.id))].sort((a, b) => a.nombre.localeCompare(b.nombre));
   const [f, setF] = useState({ clienteId: "", lote: "", fecha: hoy, vence: "", motivoVence: "", observaciones: "" });
   const [lineas, setLineas] = useState<Linea[]>([{ paqueteId: "", cantidad: "", descripcion: "" }]);
   const [cxc, setCxc] = useState(true);
@@ -56,13 +61,22 @@ export default function NuevaEntregaClient({ hoy, empresas, paquetes }: { hoy: s
       <p className="mb-4 text-sm text-ranch-marron/60">Los valores salen del catálogo vigente en la fecha de entrega y quedan fijos en esta entrega aunque después cambie el catálogo.</p>
 
       <div className="grid grid-cols-1 gap-3 rounded-xl border border-ranch-marron/15 bg-white p-4 sm:grid-cols-2">
-        <label className="text-sm sm:col-span-2">Empresa
-          <select className={campo} value={f.clienteId} onChange={(e) => setF({ ...f, clienteId: e.target.value })}>
-            <option value="">Escoge la empresa…</option>
-            {empresas.map((e) => <option key={e.id} value={e.id}>{e.nombre}{e.nit ? ` · ${e.nit}` : ""}</option>)}
-          </select>
-          <span className="text-xs text-ranch-marron/60">¿No está? Créala en <Link href="/admin/cxc" className="underline">Cuentas por cobrar</Link> (botón de nuevo cliente) y vuelve.</span>
-        </label>
+        <div className="text-sm sm:col-span-2">
+          <label htmlFor="empresa-bono">Empresa</label>
+          <div className="flex gap-2">
+            <select id="empresa-bono" className={campo} value={f.clienteId} onChange={(e) => setF({ ...f, clienteId: e.target.value })}>
+              <option value="">Escoge la empresa…</option>
+              {empresas.map((e) => <option key={e.id} value={e.id}>{e.nombre}{e.nit ? ` · ${e.nit}` : ""}</option>)}
+            </select>
+            {!creandoEmpresa && <button type="button" onClick={() => setCreandoEmpresa(true)} className="shrink-0 rounded border border-ranch-marron/30 px-3 py-1 font-bold text-ranch-marron">+ Nueva empresa</button>}
+          </div>
+        </div>
+        {creandoEmpresa && (
+          <NuevaEmpresa
+            onCancelar={() => setCreandoEmpresa(false)}
+            onCreada={(e) => { setCreadas((xs) => [...xs, e]); setF((x) => ({ ...x, clienteId: e.id })); setCreandoEmpresa(false); }}
+          />
+        )}
         <label className="text-sm">N.° de lote (el impreso en el bono)
           <input className={campo} inputMode="numeric" value={f.lote} onChange={(e) => setF({ ...f, lote: e.target.value.replace(/\D/g, "") })} />
         </label>

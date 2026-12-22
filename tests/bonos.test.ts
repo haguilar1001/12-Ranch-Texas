@@ -1,3 +1,4 @@
+import { empresaConMismoNombre } from "@/lib/bonos/bonos";
 import { describe, expect, it } from "vitest";
 import {
   vigenciaPorDefecto, estaVencida, valorVigente, saldoLinea, cantidadActiva, estadoLinea, totalizar, totalesEntrega,
@@ -219,5 +220,17 @@ describe("bonos · revisión: cierre, ingreso y límites", () => {
     expect(validarTotalesEntrega([{ cantidad: 20_000, valorParque: 100_000, valorRestaurante: 33_000 }]).ok).toBe(false); // 2.660 millones en una línea
     expect(validarTotalesEntrega(Array.from({ length: 2 }, () => ({ cantidad: 15_000, valorParque: 55_000, valorRestaurante: 33_000 }))).ok).toBe(false); // 2.640 millones en total
     expect(validarValorPaquete({ valorParque: 10_000_001, valorRestaurante: 0, vigenteDesde: "2027-01-01", motivo: "Nuevo" }).ok).toBe(false);
+  });
+});
+
+describe("empresa nueva desde la entrega", () => {
+  const ya = [{ nombre: "COMFAMILIAR" }, { nombre: "INVERSIONES PEÑA S.A.S." }];
+  it("reconoce el mismo nombre sin importar tildes, mayúsculas, puntos ni espacios", () => {
+    expect(empresaConMismoNombre(" comfamiliar ", ya)?.nombre).toBe("COMFAMILIAR");
+    expect(empresaConMismoNombre("Inversiones  Pena S.A.S", ya)?.nombre).toBe("INVERSIONES PEÑA S.A.S.");
+  });
+  it("un nombre distinto o vacío no coincide", () => {
+    expect(empresaConMismoNombre("COMFAMILIAR ATLÁNTICO", ya)).toBeNull();
+    expect(empresaConMismoNombre("", ya)).toBeNull();
   });
 });

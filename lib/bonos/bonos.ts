@@ -295,3 +295,13 @@ export function validarValorPaquete(v: { valorParque: number; valorRestaurante: 
   if ((v.motivo ?? "").trim().length < 3) return { ok: false, error: "Escribe el motivo del cambio de valor." };
   return { ok: true, datos: null };
 }
+
+// ------------------------------------------------------------------ Empresas
+
+const claveNombre = (n: string) => n.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim();
+
+/** La empresa ya registrada con el mismo nombre, sin contar tildes, mayúsculas, puntos ni espacios de más. */
+export function empresaConMismoNombre<T extends { nombre: string }>(nombre: string, existentes: T[]): T | null {
+  const k = claveNombre(nombre ?? "");
+  return k ? existentes.find((x) => claveNombre(x.nombre) === k) ?? null : null;
+}
