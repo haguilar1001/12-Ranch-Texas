@@ -653,3 +653,11 @@ del responsable:
 - **Comprador (2026-12-22):** al agregar un bono, si el cajero no ha escrito nada, el nombre se llena con la empresa. En un
   tiquete de solo bonos el celular es opcional; con otra entrada o cortesía vuelve a ser obligatorio. Decisión del
   responsable: interesa la empresa, no quién vino.
+
+## Bonos 2026: actualización con el Excel del 22-dic (2026-12-22)
+- Con `scripts/actualizar-bonos-2026.ts` se descontaron **769** redenciones de 20 lotes (sin venta: esas entradas ya se
+  vendieron con los tipos viejos; fecha = la del Excel, hasta el 20-dic) y se cargó el **lote 24** de COMFAMILIAR
+  (1.579 entregados − 1.211 redimidos = 368), confirmado por el responsable. Saldo: 3.218 bonos, parque $ 169.585.000.
+- Se ignoran 452 redenciones del Excel sin entrega. Lote 34 adulto: 48 redimidos de 47, queda en 0.
+- **Desde aquí la app es la fuente:** si la taquilla ya redimió bonos de un lote en la app, el script se detiene,
+  porque el mismo bono podría estar también en el Excel.
